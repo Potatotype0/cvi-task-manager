@@ -1,0 +1,52 @@
+import { Loader2 } from 'lucide-react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'sonner'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { PeoplePage } from '@/features/people/PeoplePage'
+import { ProjectPage } from '@/features/projects/ProjectPage'
+import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { MyTasksPage } from '@/features/tasks/MyTasksPage'
+import { useT } from '@/i18n'
+import { Layout } from './Layout'
+
+export function App() {
+  const { session, me, loading, signOut } = useAuth()
+  const { t, locale } = useT()
+
+  let body
+  if (loading) {
+    body = <div className="flex h-screen items-center justify-center text-muted"><Loader2 className="size-6 animate-spin" /></div>
+  } else if (!session) {
+    body = <LoginPage />
+  } else if (!me || !me.active) {
+    body = (
+      <div className="flex h-screen flex-col items-center justify-center gap-3 text-center">
+        <p className="text-muted">{t('errors.notAllowed')}</p>
+        <button className="text-gold" onClick={signOut}>{t('nav.signOut')}</button>
+      </div>
+    )
+  } else {
+    body = (
+      // Hash routes work on any static host without server rewrites.
+      <HashRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<MyTasksPage />} />
+            <Route path="projects" element={<ProjectsPage />} />
+            <Route path="projects/:id" element={<ProjectPage />} />
+            {me.role === 'admin' && <Route path="people" element={<PeoplePage />} />}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </HashRouter>
+    )
+  }
+
+  return (
+    <>
+      {body}
+      <Toaster position={locale === 'ar' ? 'bottom-left' : 'bottom-right'} theme="system" richColors closeButton dir={locale === 'ar' ? 'rtl' : 'ltr'} />
+    </>
+  )
+}

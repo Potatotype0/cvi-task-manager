@@ -1,0 +1,171 @@
+import { ArrowLeft, Columns3, LayoutList, Plus, Settings, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { EmptyState, Skeleton } from '@/components/ui/bits'
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { Input, Select } from '@/components/ui/input'
+import { useMe } from '@/features/auth/AuthProvider'
+import { useTasks } from '@/features/tasks/api'
+import { Board } from '@/features/tasks/Board'
+import { NewTaskDialog, type NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
+import { TaskTable } from '@/features/tasks/TaskTable'
+import { useT } from '@/i18n'
+import { cn } from '@/lib/cn'
+import { managesProject } from '@/lib/permissions'
+import { STATUSES, type TaskStatus } from '@/lib/types'
+import { useColumns, useDeleteColumn, useDeletePhase, usePhases, useProject, useSaveColumn, useSavePhase, useSaveProject } from './api'
+import { ProjectDialog } from './ProjectDialog'
+
+export function ProjectPage() {
+  const { id = '' } = useParams()
+  const { t, pick } = useT()
+  const me = useMe()
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'list' ? 'list' : 'board'
+  const { data: project, isLoading } = useProject(id)
+  const { data: tasks = [] } = useTasks(id)
+  const { data: phases = [] } = usePhases(id)
+  const { data: columns = [] } = useColumns(id)
+  const [phase, setPhase] = useState('')
+  const [newTask, setNewTask] = useState<NewTaskDefaults | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [structure, setStructure] = useState(false)
+
+  const visible = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase)), [tasks, phase])
+
+  if (isLoading) return <div className="p-6"><Skeleton className="h-10 w-72" /></div>
+  if (!project) return <EmptyState title={t('errors.notAllowed')} />
+
+  const manage = managesProject(me, project) || project.created_by === me.id
+  const done = visible.filter((x) => x.status === 'done').length
+  const setView = (v: string) => setParams((p) => { p.set('view', v); return p })
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-3 pb-3 pt-5 sm:px-6">
+        <Link to="/projects" className="mb-2 inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
+          <ArrowLeft className="size-3.5 rtl:-scale-x-100" /> {t('projects.title')}
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="bidi truncate text-xl font-semibold">{project.name}</h1>
+            <p className="text-xs text-muted">{t('projects.progress', { done, total: visible.length })}{project.client_name && ` · ${project.client_name}`}</p>
+          </div>
+          {manage && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Settings /></Button>
+            </>
+          )}
+          <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="flex rounded-md border border-border p-0.5">
+            {(['board', 'list'] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)}
+                className={cn('flex items-center gap-1.5 rounded px-3 py-1 text-sm text-muted', view === v && 'bg-raised text-fg')}>
+                {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
+              </button>
+            ))}
+          </div>
+          <Select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-8 w-auto">
+            <option value="">{t('projects.allPhases')}</option>
+            {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
+          </Select>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1">
+        {view === 'board'
+          ? <Board columns={columns} tasks={visible} onAdd={(col) => setNewTask({ projectId: id, status: col.status, columnId: col.id, phaseId: phase || null })} />
+          : <TaskTable tasks={visible} project={project} phases={phases} />}
+      </div>
+
+      <NewTaskDialog open={!!newTask} onOpenChange={(o) => !o && setNewTask(null)} defaults={newTask ?? {}} />
+      <ProjectDialog open={editing} onOpenChange={setEditing} project={project} />
+      <StructureDialog open={structure} onOpenChange={setStructure} projectId={id} />
+    </div>
+  )
+}
+
+/** Rename/add/remove phases and extra board columns. */
+function StructureDialog({ open, onOpenChange, projectId }: { open: boolean; onOpenChange: (o: boolean) => void; projectId: string }) {
+  const { t, locale, pick } = useT()
+  const { data: phases = [] } = usePhases(projectId)
+  const { data: columns = [] } = useColumns(projectId)
+  const { data: project } = useProject(projectId)
+  const savePhase = useSavePhase(projectId)
+  const delPhase = useDeletePhase(projectId)
+  const saveCol = useSaveColumn(projectId)
+  const delCol = useDeleteColumn(projectId)
+  const saveProject = useSaveProject()
+  const [phaseName, setPhaseName] = useState('')
+  const [colName, setColName] = useState('')
+  const [colStatus, setColStatus] = useState<TaskStatus>('in_progress')
+  const nameField = locale === 'ar' ? 'name_ar' : 'name_en'
+
+  const addPhase = () => {
+    if (!phaseName.trim()) return
+    savePhase.mutate({ name_ar: phaseName.trim(), name_en: phaseName.trim(), position: phases.length + 1 })
+    setPhaseName('')
+  }
+  const addColumn = () => {
+    if (!colName.trim()) return
+    const core = columns.find((c) => c.is_core && c.status === colStatus)
+    saveCol.mutate({ name_ar: colName.trim(), name_en: colName.trim(), status: colStatus, position: (core?.position ?? 0) + 5 })
+    setColName('')
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('projects.settings')} className="max-w-xl">
+      <div className="space-y-6">
+        <section>
+          <h3 className="mb-2 text-sm font-semibold">{t('projects.phases')}</h3>
+          <ul className="space-y-1">
+            {phases.map((p) => (
+              <li key={p.id} className="group flex items-center gap-2">
+                <span className="w-5 text-xs text-muted">{p.position}</span>
+                <Input defaultValue={pick(p)} key={pick(p)} className="bidi h-8" dir="auto"
+                  onBlur={(e) => e.target.value.trim() && e.target.value !== pick(p) && savePhase.mutate({ id: p.id, [nameField]: e.target.value.trim() })} />
+                <button onClick={() => delPhase.mutate(p.id)} className="rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex gap-2">
+            <Input value={phaseName} onChange={(e) => setPhaseName(e.target.value)} placeholder={t('projects.phaseName')} className="h-8" dir="auto"
+              onKeyDown={(e) => e.key === 'Enter' && addPhase()} />
+            <Button size="sm" onClick={addPhase}><Plus /> {t('projects.addPhase')}</Button>
+          </div>
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-sm font-semibold">{t('projects.columns')}</h3>
+          <ul className="space-y-1">
+            {columns.filter((c) => !c.is_core).map((c) => (
+              <li key={c.id} className="flex items-center gap-2 text-sm">
+                <span className="bidi flex-1">{pick(c)}</span>
+                <span className="text-xs text-muted">{t('projects.columnStatus')} {t(`status.${c.status}`)}</span>
+                <button onClick={() => delCol.mutate(c.id)} className="rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Input value={colName} onChange={(e) => setColName(e.target.value)} placeholder={t('projects.columnName')} className="h-8 flex-1" dir="auto" />
+            <Select value={colStatus} onChange={(e) => setColStatus(e.target.value as TaskStatus)} className="h-8 w-36">
+              {STATUSES.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
+            </Select>
+            <Button size="sm" onClick={addColumn}><Plus /> {t('projects.addColumn')}</Button>
+          </div>
+        </section>
+
+        {project && (
+          <Button variant="ghost" className="text-muted"
+            onClick={() => saveProject.mutate({ id: project.id, name: project.name, archived_at: project.archived_at ? null : new Date().toISOString() })}>
+            {project.archived_at ? t('projects.unarchive') : t('projects.archive')}
+          </Button>
+        )}
+      </div>
+    </Dialog>
+  )
+}

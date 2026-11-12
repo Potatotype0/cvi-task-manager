@@ -1,0 +1,47 @@
+import * as DM from '@radix-ui/react-dropdown-menu'
+import * as P from '@radix-ui/react-popover'
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/cn'
+
+const panel = 'z-50 min-w-[180px] rounded-md border border-border bg-surface p-1 shadow-xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+
+export function Menu({ trigger, children, align = 'end' }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end' }) {
+  return (
+    <DM.Root>
+      <DM.Trigger asChild>{trigger}</DM.Trigger>
+      <DM.Portal>
+        <DM.Content align={align} sideOffset={4} className={panel}>{children}</DM.Content>
+      </DM.Portal>
+    </DM.Root>
+  )
+}
+
+export function MenuItem({ children, onSelect, danger, active }: { children: ReactNode; onSelect?: () => void; danger?: boolean; active?: boolean }) {
+  return (
+    <DM.Item
+      onSelect={onSelect}
+      className={cn(
+        'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-raised [&_svg]:size-4',
+        danger && 'text-danger',
+        active && 'text-gold',
+      )}
+    >
+      {children}
+    </DM.Item>
+  )
+}
+
+export const MenuSeparator = () => <DM.Separator className="my-1 h-px bg-border" />
+
+export function Popover({ trigger, children, open, onOpenChange, className, align = 'start' }: {
+  trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (o: boolean) => void; className?: string; align?: 'start' | 'end'
+}) {
+  return (
+    <P.Root open={open} onOpenChange={onOpenChange}>
+      <P.Trigger asChild>{trigger}</P.Trigger>
+      <P.Portal>
+        <P.Content align={align} sideOffset={4} className={cn(panel, 'p-2', className)}>{children}</P.Content>
+      </P.Portal>
+    </P.Root>
+  )
+}

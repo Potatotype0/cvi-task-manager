@@ -1,0 +1,98 @@
+{
+  "app": { "name": "مهام CVI", "tagline": "مهام فريق CVI Arch" },
+  "nav": {
+    "myTasks": "مهامي", "projects": "المشاريع", "people": "الأشخاص", "signOut": "تسجيل الخروج",
+    "language": "English", "themeDark": "الوضع الداكن", "themeLight": "الوضع الفاتح", "menu": "القائمة"
+  },
+  "auth": {
+    "title": "تسجيل الدخول", "username": "اسم المستخدم", "password": "كلمة المرور", "signIn": "دخول",
+    "passwordNote": "كلمات المرور يصدرها مدير النظام ويمكنه الاطلاع عليها. اطلبها منه إذا نسيتها.",
+    "notConfigured": "التطبيق غير متصل بقاعدة البيانات بعد. أضف VITE_SUPABASE_URL و VITE_SUPABASE_KEY."
+  },
+  "common": {
+    "save": "حفظ", "cancel": "إلغاء", "create": "إنشاء", "delete": "حذف", "edit": "تعديل", "close": "إغلاق",
+    "add": "إضافة", "search": "بحث", "none": "لا يوجد", "loading": "جارٍ التحميل…", "unassigned": "غير مُسنَدة",
+    "all": "الكل", "optional": "اختياري", "required": "إلزامي", "yes": "نعم", "no": "لا",
+    "moveToTrash": "نقل إلى المهملات", "back": "رجوع", "saved": "تم الحفظ", "more": "المزيد", "you": "أنت"
+  },
+  "status": { "todo": "للتنفيذ", "in_progress": "قيد العمل", "in_review": "للمراجعة", "done": "منجزة" },
+  "priority": { "urgent": "عاجلة", "high": "عالية", "medium": "متوسطة", "low": "منخفضة" },
+  "projectType": {
+    "residential": "سكني", "commercial": "تجاري", "industrial": "صناعي",
+    "infrastructure": "بنى تحتية", "interior": "تصميم داخلي"
+  },
+  "projectStatus": {
+    "planning": "تخطيط", "active": "نشط", "on_hold": "متوقف مؤقتاً", "completed": "مكتمل", "cancelled": "ملغى"
+  },
+  "role": { "admin": "مدير النظام", "manager": "مدير", "member": "موظف", "guest": "ضيف" },
+  "myTasks": {
+    "title": "مهامي", "overdue": "متأخرة", "today": "اليوم", "week": "هذا الأسبوع", "later": "لاحقاً",
+    "none": "بدون موعد", "review": "بانتظار مراجعتي", "doneRecently": "أُنجزت مؤخراً",
+    "emptyTitle": "لا توجد مهام لديك", "emptyHint": "ستظهر هنا المهام المُسنَدة إليك مرتبة حسب موعد التسليم.",
+    "newTask": "مهمة جديدة"
+  },
+  "projects": {
+    "title": "المشاريع", "new": "مشروع جديد", "empty": "لا توجد مشاريع بعد",
+    "emptyHint": "المدراء ينشئون المشاريع. يرى الموظف المشروع عندما تُسنَد إليه مهمة فيه.",
+    "name": "اسم المشروع", "code": "الرمز", "client": "العميل", "location": "الموقع", "type": "النوع",
+    "status": "الحالة", "start": "البداية", "end": "النهاية", "budget": "الساعات المخططة", "lead": "قائد المشروع",
+    "department": "القسم", "trackHours": "تسجيل الساعات إلزامي", "board": "اللوحة", "list": "القائمة",
+    "phases": "المراحل", "columns": "أعمدة إضافية", "addColumn": "إضافة عمود", "columnName": "اسم العمود",
+    "columnStatus": "يُحسب كـ", "addPhase": "إضافة مرحلة", "phaseName": "اسم المرحلة",
+    "progress": "{{done}} من {{total}} منجزة", "settings": "إعدادات المشروع", "archived": "مؤرشف",
+    "showArchived": "إظهار المؤرشفة", "archive": "أرشفة المشروع", "unarchive": "استعادة المشروع",
+    "noPhase": "بدون مرحلة", "allPhases": "كل المراحل"
+  },
+  "task": {
+    "new": "مهمة جديدة", "title": "العنوان", "titlePlaceholder": "ما المطلوب إنجازه؟",
+    "description": "الوصف", "descriptionPlaceholder": "أضف التفاصيل والروابط وأرقام المخططات…",
+    "status": "الحالة", "priority": "الأولوية", "assignees": "المسؤولون", "reviewer": "المراجِع",
+    "approval": "تحتاج موافقة", "approvalHint": "يوافق المراجِع قبل إغلاق المهمة.",
+    "start": "البداية", "due": "التسليم", "estimate": "التقدير (ساعة)", "tags": "الوسوم", "tagsHint": "افصل بينها بفاصلة",
+    "project": "المشروع", "phase": "المرحلة", "department": "القسم", "parent": "جزء من",
+    "subtasks": "مهام فرعية", "addSubtask": "إضافة مهمة فرعية", "checklist": "قائمة التحقق", "addItem": "إضافة بند",
+    "needsProof": "يحتاج صورة/ملف إثبات", "attachProof": "إرفاق إثبات", "proofAttached": "تم إرفاق الإثبات",
+    "attachments": "الملفات", "upload": "رفع ملفات", "dropHint": "اسحب الملفات هنا أو اضغط للرفع",
+    "comments": "التعليقات", "reply": "رد", "writeComment": "اكتب تعليقاً… استخدم @ للإشارة إلى شخص",
+    "send": "إرسال", "activity": "السجل", "sendToReview": "إرسال للمراجعة", "approve": "موافقة",
+    "requestChanges": "طلب تعديلات", "changesComment": "ما الذي يجب تعديله؟", "reviewHistory": "المراجعات",
+    "createdBy": "أنشأها {{name}}", "noProject": "بدون مشروع", "copyLink": "نسخ الرابط",
+    "linkCopied": "تم نسخ الرابط", "trashed": "نُقلت إلى المهملات", "created": "تم إنشاء المهمة",
+    "markDone": "تحديد كمنجزة", "reopen": "إعادة فتح", "waitingReview": "بانتظار مراجعة {{name}}",
+    "blankTitle": "مهمة بلا عنوان", "assignMe": "أسندها إليّ"
+  },
+  "activity": {
+    "created": "أنشأ المهمة", "assigned": "أسند المهمة إلى {{name}}", "unassigned": "أزال {{name}}",
+    "reviewed_approved": "وافق على المهمة", "reviewed_changes_requested": "طلب تعديلات",
+    "changed": "غيّر {{field}}", "changedTo": "غيّر {{field}} إلى {{value}}",
+    "fields": {
+      "title": "العنوان", "status": "الحالة", "column_id": "العمود", "priority": "الأولوية",
+      "project_id": "المشروع", "phase_id": "المرحلة", "department_id": "القسم", "reviewer_id": "المراجِع",
+      "approval_required": "الموافقة", "start_date": "تاريخ البداية", "due_date": "موعد التسليم",
+      "estimate_hours": "التقدير", "tags": "الوسوم", "parent_id": "المهمة الأم", "deleted_at": "المهملات",
+      "description": "الوصف"
+    }
+  },
+  "people": {
+    "title": "الأشخاص", "add": "إضافة شخص", "import": "استيراد قائمة", "username": "اسم المستخدم",
+    "fullName": "الاسم الكامل", "role": "الدور", "department": "القسم", "phone": "الهاتف",
+    "password": "كلمة المرور", "resetPassword": "كلمة مرور جديدة", "deactivate": "إيقاف الوصول",
+    "activate": "إعادة الوصول", "removed": "بلا وصول", "created": "تم إنشاء {{n}} حساب",
+    "importHint": "شخص في كل سطر: اسم المستخدم، الاسم الكامل، الدور، القسم، الهاتف. الدور وما بعده اختياري.",
+    "importExample": "karrar, كرار علي, member, Visualization, 0770 000 0000",
+    "passwordsTitle": "كلمات المرور للتسليم", "passwordsHint": "يمكنك رؤيتها في أي وقت من هذه الصفحة.",
+    "copyAll": "نسخ الكل", "show": "إظهار", "hide": "إخفاء", "noDepartment": "بدون قسم",
+    "confirmDeactivate": "إيقاف وصول {{name}}؟ ستبقى مهامه كما هي.", "failedFor": "تعذّر إنشاء {{name}}: {{error}}"
+  },
+  "bulk": { "selected": "تم تحديد {{n}}", "clear": "إلغاء التحديد" },
+  "errors": {
+    "checklist": "أكمل البنود الإلزامية في قائمة التحقق (مع الإثبات) أولاً.",
+    "needsApproval": "هذه المهمة تحتاج موافقة المراجِع لإغلاقها. أرسلها للمراجعة بدلاً من ذلك.",
+    "commentRequired": "اكتب ما الذي يجب تعديله.",
+    "notInvited": "اسم المستخدم هذا لم يُضَف من قِبل مدير النظام.",
+    "badLogin": "اسم المستخدم أو كلمة المرور غير صحيحة.",
+    "notAllowed": "ليست لديك صلاحية لهذا الإجراء.",
+    "offline": "لا يوجد اتصال. حاول مجدداً عند عودة الإنترنت.",
+    "generic": "حدث خطأ ما. حاول مجدداً."
+  }
+}

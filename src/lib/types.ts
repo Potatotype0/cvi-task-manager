@@ -1,0 +1,110 @@
+// Row shapes of supabase/migrations/0001_core.sql.
+// Replace with `supabase gen types` output once the CLI is linked to staging.
+
+export type Role = 'admin' | 'manager' | 'member' | 'guest'
+export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'done'
+export type Priority = 'urgent' | 'high' | 'medium' | 'low'
+export type ProjectType = 'residential' | 'commercial' | 'industrial' | 'infrastructure' | 'interior'
+export type ProjectStatus = 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled'
+
+export const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done']
+export const PRIORITIES: Priority[] = ['urgent', 'high', 'medium', 'low']
+export const PROJECT_TYPES: ProjectType[] = ['residential', 'commercial', 'industrial', 'infrastructure', 'interior']
+export const PROJECT_STATUSES: ProjectStatus[] = ['planning', 'active', 'on_hold', 'completed', 'cancelled']
+export const ROLES: Role[] = ['admin', 'manager', 'member']
+
+export interface Department { id: string; name_ar: string; name_en: string; position: number }
+
+export interface Profile {
+  id: string
+  username: string
+  full_name: string
+  role: Role
+  department_id: string | null
+  phone: string | null
+  avatar_path: string | null
+  locale: 'ar' | 'en'
+  theme: 'dark' | 'light' | 'system'
+  capacity_hours_week: number
+  active: boolean
+}
+
+export interface Invite { username: string; full_name: string; role: Role; department_id: string | null; phone: string | null }
+
+export interface Project {
+  id: string
+  code: string | null
+  name: string
+  client_name: string | null
+  location: string | null
+  type: ProjectType
+  status: ProjectStatus
+  start_date: string | null
+  end_date: string | null
+  budget_hours: number | null
+  cover_path: string | null
+  lead_id: string | null
+  department_id: string | null
+  track_hours: boolean
+  archived_at: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export interface Phase { id: string; project_id: string; name_ar: string; name_en: string; position: number; start_date: string | null; end_date: string | null }
+
+export interface BoardColumn { id: string; project_id: string; status: TaskStatus; name_ar: string; name_en: string; position: number; is_core: boolean }
+
+export interface Task {
+  id: string
+  number: number
+  title: string
+  description: unknown | null
+  status: TaskStatus
+  column_id: string | null
+  priority: Priority
+  project_id: string | null
+  phase_id: string | null
+  department_id: string | null
+  parent_id: string | null
+  reviewer_id: string | null
+  approval_required: boolean
+  start_date: string | null
+  due_date: string | null
+  estimate_hours: number | null
+  tags: string[]
+  sort_order: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
+  completed_at: string | null
+  deleted_at: string | null
+  task_assignees?: { user_id: string }[]
+}
+
+export interface ChecklistItem {
+  id: string; task_id: string; position: number; text: string; required: boolean; needs_proof: boolean
+  done: boolean; done_by: string | null; done_at: string | null; proof_path: string | null
+}
+
+export interface Comment {
+  id: string; task_id: string; parent_id: string | null; author_id: string; body: string
+  created_at: string; edited_at: string | null; deleted_at: string | null
+  comment_reactions?: { user_id: string; emoji: string }[]
+}
+
+export interface Attachment {
+  id: string; task_id: string; comment_id: string | null; path: string; name: string
+  mime: string | null; size_bytes: number | null; uploaded_by: string | null; created_at: string
+}
+
+export interface Review { id: string; task_id: string; reviewer_id: string | null; decision: 'approved' | 'changes_requested'; comment: string | null; created_at: string }
+
+export interface Activity {
+  id: number; task_id: string | null; project_id: string | null; actor_id: string | null
+  action: 'created' | 'changed' | 'assigned' | 'unassigned' | 'reviewed' | 'commented'
+  field: string | null; old_value: string | null; new_value: string | null; created_at: string
+}
+
+export const assigneeIds = (t: Task) => (t.task_assignees ?? []).map((a) => a.user_id)
+export const taskKey = (t: Pick<Task, 'number'>) => `CVI-${t.number}`

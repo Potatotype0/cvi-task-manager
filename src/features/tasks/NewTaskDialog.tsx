@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { Field, Input, Select } from '@/components/ui/input'
+import { useMe } from '@/features/auth/AuthProvider'
+import { usePhases, useProjects } from '@/features/projects/api'
+import { useT } from '@/i18n'
+import { addWorkdays, todayISO } from '@/lib/dates'
+import { canAssignOthers, managesProject } from '@/lib/permissions'
+import { PRIORITIES, type Priority, type TaskStatus } from '@/lib/types'
+import { useCreateTask } from './api'
+import { DateInput, PeoplePicker } from './pickers'
+import { useTaskPanel } from './TaskPanel'
+
+export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null }
+
+export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults }) {
+  const { t, pick } = useT()
+  const me = useMe()
+  const create = useCreateTask()
+  const panel = useTaskPanel()
+  const { data: projects = [] } = useProjects()
+  const [title, setTitle] = useState('')
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [phaseId, setPhaseId] = useState<string | null>(null)
+  const [assignees, setAssignees] = useState<string[]>([])
+  const [reviewer, setReviewer] = useState<string[]>([])
+  const [priority, setPriority] = useState<Priority>('medium')
+  const [due, setDue] = useState<string | null>(null)
+  const [approval, setApproval] = useState(true)
+  const { data: phases = [] } = usePhases(projectId)
+  const assignOthers = canAssignOthers(me)
+
+  useEffect(() => {
+    if (!open) return
+    setTitle('')
+    setProjectId(defaults.projectId ?? null)
+    setPhaseId(defaults.phaseId ?? null)
+    // From My Tasks the task is for me; on a project board the manager picks someone.
+    setAssignees(assignOthers && defaults.projectId ? [] : [me.id])
+    setReviewer([me.id])
+    setPriority('medium')
+    setDue(addWorkdays(todayISO(), 2))
+    setApproval(assignOthers) // a personal to-do doesn't need approval
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Members add tasks only to projects they can see; managers to projects they manage or see.
+  const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === defaults.projectId))
+
+  const submit = () => {
+    if (!title.trim()) return
+    create.mutate({
+      title: title.trim(), project_id: projectId, phase_id: phaseId, priority, due_date: due,
+      status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
+      assignees, reviewer_id: approval ? reviewer[0] ?? me.id : null, approval_required: approval,
+    }, {
+      onSuccess: (task) => {
+        toast.success(t('task.created'), { action: { label: t('common.more'), onClick: () => panel.open(task.id) } })
+        onOpenChange(false)
+      },
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
+      footer={<>
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+        <Button variant="primary" onClick={submit} disabled={!title.trim() || create.isPending}>{t('common.create')}</Button>
+      </>}>
+      <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
+        <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
+          value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('task.project')}>
+            <Select value={projectId ?? ''} onChange={(e) => { setProjectId(e.target.value || null); setPhaseId(null) }}>
+              <option value="">{t('task.noProject')}</option>
+              {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('task.phase')}>
+            <Select value={phaseId ?? ''} onChange={(e) => setPhaseId(e.target.value || null)} disabled={!projectId}>
+              <option value="">{t('projects.noPhase')}</option>
+              {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('task.assignees')}>
+            <div className="flex h-9 items-center rounded-md border border-border px-1">
+              <PeoplePicker value={assignees} onChange={setAssignees} filter={assignOthers ? undefined : (p) => p.id === me.id} />
+            </div>
+          </Field>
+          <Field label={t('task.priority')}>
+            <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{t(`priority.${p}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('task.due')}>
+            <div className="flex h-9 items-center rounded-md border border-border"><DateInput value={due} onChange={setDue} className="w-full" /></div>
+          </Field>
+          <Field label={t('task.reviewer')}>
+            <div className="flex h-9 items-center rounded-md border border-border px-1">
+              <PeoplePicker multiple={false} value={reviewer} onChange={setReviewer} disabled={!approval} />
+            </div>
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} className="accent-[hsl(var(--gold))]" />
+          {t('task.approval')} <span className="text-xs text-muted">— {t('task.approvalHint')}</span>
+        </label>
+      </div>
+    </Dialog>
+  )
+}

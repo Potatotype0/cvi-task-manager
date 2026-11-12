@@ -1,0 +1,62 @@
+import { FileText, Loader2, Trash2, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { useMe } from '@/features/auth/AuthProvider'
+import { useT } from '@/i18n'
+import { cn } from '@/lib/cn'
+import type { Attachment } from '@/lib/types'
+import { useAttachments, useDeleteAttachment, useSignedUrls, useUploadAttachments } from './api'
+
+const isImage = (a: Attachment) => (a.mime ?? '').startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(a.name)
+const size = (n: number | null) => (n == null ? '' : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`)
+
+export function Files({ taskId, canManage }: { taskId: string; canManage: boolean }) {
+  const { t } = useT()
+  const me = useMe()
+  const { data: files = [] } = useAttachments(taskId)
+  const upload = useUploadAttachments(taskId)
+  const del = useDeleteAttachment(taskId)
+  const urls = useSignedUrls(files.map((f) => f.path))
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+
+  const send = (list: FileList | null) => list && list.length && upload.mutate([...list])
+
+  return (
+    <section>
+      <h3 className="mb-2 text-sm font-semibold">{t('task.attachments')}</h3>
+      {files.length > 0 && (
+        <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {files.map((f) => {
+            const url = urls.data?.[f.path]
+            return (
+              <div key={f.id} className="group relative overflow-hidden rounded-md border border-border bg-raised">
+                <a href={url} target="_blank" rel="noreferrer" className="block">
+                  {isImage(f) && url
+                    ? <img src={url} alt={f.name} className="h-24 w-full object-cover" loading="lazy" />
+                    : <div className="flex h-24 items-center justify-center"><FileText className="size-8 text-muted" /></div>}
+                  <div className="truncate px-2 py-1 text-xs" dir="auto" title={f.name}>{f.name}</div>
+                  <div className="px-2 pb-1 text-[10px] text-muted">{size(f.size_bytes)}</div>
+                </a>
+                {(canManage || f.uploaded_by === me.id) && (
+                  <button onClick={() => del.mutate(f)}
+                    className="absolute end-1 top-1 hidden rounded bg-black/60 p-1 text-white group-hover:block"><Trash2 className="size-3.5" /></button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <input ref={input} type="file" multiple hidden onChange={(e) => { send(e.target.files); e.target.value = '' }} />
+      <button
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files) }}
+        className={cn('flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border py-3 text-sm text-muted hover:border-gold/60 hover:text-fg',
+          over && 'border-gold bg-gold/10')}>
+        {upload.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+        {t('task.dropHint')}
+      </button>
+    </section>
+  )
+}

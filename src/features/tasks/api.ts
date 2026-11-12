@@ -1,0 +1,254 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import i18n from '@/i18n'
+import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
+import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
+
+const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
+const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
+
+const TASK_SELECT = '*, task_assignees(user_id)'
+
+/** Every task the signed-in person may see (the database filters), optionally one project. */
+export function useTasks(projectId?: string) {
+  return useQuery({
+    queryKey: ['tasks', projectId ?? 'all'],
+    queryFn: async () => {
+      let q = supabase.from('tasks').select(TASK_SELECT).is('deleted_at', null)
+      if (projectId) q = q.eq('project_id', projectId)
+      return ok(await q.order('sort_order')) as Task[]
+    },
+  })
+}
+
+export function useTask(id: string | null) {
+  return useQuery({
+    queryKey: ['task', id], enabled: !!id,
+    queryFn: async () => ok(await supabase.from('tasks').select(TASK_SELECT).eq('id', id!).maybeSingle()) as Task | null,
+  })
+}
+
+export function useSubtasks(parentId: string | null) {
+  return useQuery({
+    queryKey: ['subtasks', parentId], enabled: !!parentId,
+    queryFn: async () => ok(await supabase.from('tasks').select(TASK_SELECT).eq('parent_id', parentId!).is('deleted_at', null).order('created_at')) as Task[],
+  })
+}
+
+/** Patch every cached copy of a task so the screen changes instantly. */
+function patchCaches(qc: ReturnType<typeof useQueryClient>, id: string, patch: Partial<Task>) {
+  const undo: [readonly unknown[], unknown][] = []
+  for (const [key, data] of qc.getQueriesData<Task[] | Task | null>({ predicate: (q) => ['tasks', 'task', 'subtasks'].includes(q.queryKey[0] as string) })) {
+    undo.push([key, data])
+    if (Array.isArray(data)) qc.setQueryData(key, data.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+    else if (data && data.id === id) qc.setQueryData(key, { ...data, ...patch })
+  }
+  return () => undo.forEach(([k, d]) => qc.setQueryData<Task[] | Task | null>(k, d as Task[] | Task | null))
+}
+
+const refreshTasks = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ['tasks'] })
+  qc.invalidateQueries({ queryKey: ['task'] })
+  qc.invalidateQueries({ queryKey: ['subtasks'] })
+  qc.invalidateQueries({ queryKey: ['activity'] })
+}
+
+export function useUpdateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Task> }) =>
+      ok(await supabase.from('tasks').update(patch).eq('id', id).select(TASK_SELECT).single()) as Task,
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: ['tasks'] })
+      return { undo: patchCaches(qc, id, patch) }
+    },
+    onError: (e, _v, ctx) => { ctx?.undo(); fail(e) },
+    onSettled: () => refreshTasks(qc),
+  })
+}
+
+/** Same change on many tasks (bulk edit). */
+export function useBulkUpdate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ids, patch }: { ids: string[]; patch: Partial<Task> }) => {
+      const errors: unknown[] = []
+      for (const id of ids) {
+        const { error } = await supabase.from('tasks').update(patch).eq('id', id)
+        if (error) errors.push(error)
+      }
+      if (errors.length) throw errors[0]
+    },
+    onMutate: ({ ids, patch }) => ({ undo: ids.map((id) => patchCaches(qc, id, patch)) }),
+    onError: (e, _v, ctx) => { ctx?.undo.forEach((u) => u()); fail(e) },
+    onSettled: () => refreshTasks(qc),
+  })
+}
+
+export interface NewTask {
+  title: string
+  project_id?: string | null
+  phase_id?: string | null
+  parent_id?: string | null
+  column_id?: string | null
+  status?: Task['status']
+  priority?: Task['priority']
+  due_date?: string | null
+  start_date?: string | null
+  reviewer_id?: string | null
+  approval_required?: boolean
+  description?: unknown
+  estimate_hours?: number | null
+  tags?: string[]
+  assignees?: string[]
+  checklist?: { text: string; required: boolean; needs_proof: boolean }[]
+}
+
+export function useCreateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ assignees = [], checklist = [], ...input }: NewTask) => {
+      const { data: u } = await supabase.auth.getUser()
+      const task = ok(await supabase.from('tasks').insert({ ...input, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
+      if (assignees.length) ok(await supabase.from('task_assignees').insert(assignees.map((user_id) => ({ task_id: task.id, user_id }))))
+      if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
+      return task
+    },
+    onError: fail,
+    onSettled: () => refreshTasks(qc),
+  })
+}
+
+export function useSetAssignees() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ taskId, add, remove }: { taskId: string; add: string[]; remove: string[] }) => {
+      if (remove.length) ok(await supabase.from('task_assignees').delete().eq('task_id', taskId).in('user_id', remove))
+      if (add.length) ok(await supabase.from('task_assignees').insert(add.map((user_id) => ({ task_id: taskId, user_id }))))
+    },
+    onError: fail,
+    onSettled: () => refreshTasks(qc),
+  })
+}
+
+export function useReview() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (v: { taskId: string; decision: 'approved' | 'changes_requested'; comment?: string }) =>
+      ok(await supabase.rpc('review_task', { p_task: v.taskId, p_decision: v.decision, p_comment: v.comment ?? null })),
+    onError: fail,
+    onSettled: (_d, _e, v) => {
+      refreshTasks(qc)
+      qc.invalidateQueries({ queryKey: ['reviews', v.taskId] })
+      qc.invalidateQueries({ queryKey: ['comments', v.taskId] })
+    },
+  })
+}
+
+export function useReviews(taskId: string | null) {
+  return useQuery({
+    queryKey: ['reviews', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('reviews').select('*').eq('task_id', taskId!).order('created_at')) as Review[],
+  })
+}
+
+export function useActivity(taskId: string | null) {
+  return useQuery({
+    queryKey: ['activity', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('activity_log').select('*').eq('task_id', taskId!).order('created_at', { ascending: false }).limit(100)) as Activity[],
+  })
+}
+
+// ---------- Checklist ----------
+export function useChecklist(taskId: string | null) {
+  return useQuery({
+    queryKey: ['checklist', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('checklist_items').select('*').eq('task_id', taskId!).order('position')) as ChecklistItem[],
+  })
+}
+
+export function useChecklistMutations(taskId: string) {
+  const qc = useQueryClient()
+  const key = ['checklist', taskId]
+  const settle = () => qc.invalidateQueries({ queryKey: key })
+  const add = useMutation({
+    mutationFn: async (item: { text: string; required: boolean; needs_proof: boolean; position: number }) =>
+      ok(await supabase.from('checklist_items').insert({ ...item, task_id: taskId })),
+    onError: fail, onSettled: settle,
+  })
+  const update = useMutation({
+    mutationFn: async ({ id, ...patch }: Partial<ChecklistItem> & { id: string }) =>
+      ok(await supabase.from('checklist_items').update(patch).eq('id', id)),
+    onMutate: ({ id, ...patch }) => {
+      const prev = qc.getQueryData<ChecklistItem[]>(key)
+      qc.setQueryData(key, prev?.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+      return { prev }
+    },
+    onError: (e, _v, ctx) => { qc.setQueryData(key, ctx?.prev); fail(e) },
+    onSettled: settle,
+  })
+  const remove = useMutation({
+    mutationFn: async (id: string) => ok(await supabase.from('checklist_items').delete().eq('id', id)),
+    onError: fail, onSettled: settle,
+  })
+  return { add, update, remove }
+}
+
+// ---------- Files ----------
+export function useAttachments(taskId: string | null) {
+  return useQuery({
+    queryKey: ['attachments', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('attachments').select('*').eq('task_id', taskId!).order('created_at')) as Attachment[],
+  })
+}
+
+const safeName = (name: string) => name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(-80)
+
+/** Upload to task-files/<taskId>/<time>-<name>; returns the storage path. */
+export async function uploadFile(taskId: string, file: File) {
+  const path = `${taskId}/${Date.now()}-${safeName(file.name)}`
+  const { error } = await supabase.storage.from(FILES_BUCKET).upload(path, file, { contentType: file.type || undefined })
+  if (error) throw error
+  return path
+}
+
+export function useUploadAttachments(taskId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (files: File[]) => {
+      const { data: u } = await supabase.auth.getUser()
+      for (const file of files) {
+        const path = await uploadFile(taskId, file)
+        ok(await supabase.from('attachments').insert({
+          task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,
+        }))
+      }
+    },
+    onError: fail,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['attachments', taskId] }),
+  })
+}
+
+export function useDeleteAttachment(taskId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: Attachment) => {
+      ok(await supabase.from('attachments').delete().eq('id', a.id))
+      await supabase.storage.from(FILES_BUCKET).remove([a.path])
+    },
+    onError: fail,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['attachments', taskId] }),
+  })
+}
+
+/** Short-lived links for private files. */
+export function useSignedUrls(paths: string[]) {
+  return useQuery({
+    queryKey: ['signed', ...paths], enabled: paths.length > 0, staleTime: 50 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from(FILES_BUCKET).createSignedUrls(paths, 3600)
+      if (error) throw error
+      return Object.fromEntries((data ?? []).map((d) => [d.path, d.signedUrl])) as Record<string, string>
+    },
+  })
+}

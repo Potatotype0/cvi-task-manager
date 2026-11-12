@@ -1,0 +1,98 @@
+{
+  "app": { "name": "CVI Tasks", "tagline": "Team tasks for CVI Arch" },
+  "nav": {
+    "myTasks": "My Tasks", "projects": "Projects", "people": "People", "signOut": "Sign out",
+    "language": "العربية", "themeDark": "Dark mode", "themeLight": "Light mode", "menu": "Menu"
+  },
+  "auth": {
+    "title": "Sign in", "username": "Username", "password": "Password", "signIn": "Sign in",
+    "passwordNote": "Passwords are issued by the admin, who can see them. Ask the admin if you forgot yours.",
+    "notConfigured": "The app is not connected to a database yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_KEY."
+  },
+  "common": {
+    "save": "Save", "cancel": "Cancel", "create": "Create", "delete": "Delete", "edit": "Edit", "close": "Close",
+    "add": "Add", "search": "Search", "none": "None", "loading": "Loading…", "unassigned": "Unassigned",
+    "all": "All", "optional": "Optional", "required": "Required", "yes": "Yes", "no": "No",
+    "moveToTrash": "Move to trash", "back": "Back", "saved": "Saved", "more": "More", "you": "you"
+  },
+  "status": { "todo": "To do", "in_progress": "In progress", "in_review": "In review", "done": "Done" },
+  "priority": { "urgent": "Urgent", "high": "High", "medium": "Medium", "low": "Low" },
+  "projectType": {
+    "residential": "Residential", "commercial": "Commercial", "industrial": "Industrial",
+    "infrastructure": "Infrastructure", "interior": "Interior"
+  },
+  "projectStatus": {
+    "planning": "Planning", "active": "Active", "on_hold": "On hold", "completed": "Completed", "cancelled": "Cancelled"
+  },
+  "role": { "admin": "Admin", "manager": "Manager", "member": "Member", "guest": "Guest" },
+  "myTasks": {
+    "title": "My Tasks", "overdue": "Overdue", "today": "Today", "week": "This week", "later": "Later",
+    "none": "No due date", "review": "Waiting for my review", "doneRecently": "Done recently",
+    "emptyTitle": "Nothing on your plate", "emptyHint": "Tasks given to you will appear here, grouped by when they're due.",
+    "newTask": "New task"
+  },
+  "projects": {
+    "title": "Projects", "new": "New project", "empty": "No projects yet",
+    "emptyHint": "Managers create projects. Members see a project once they have a task in it.",
+    "name": "Project name", "code": "Code", "client": "Client", "location": "Location", "type": "Type",
+    "status": "Status", "start": "Start", "end": "End", "budget": "Budget hours", "lead": "Project lead",
+    "department": "Department", "trackHours": "Require time tracking", "board": "Board", "list": "List",
+    "phases": "Phases", "columns": "Extra columns", "addColumn": "Add column", "columnName": "Column name",
+    "columnStatus": "Counts as", "addPhase": "Add phase", "phaseName": "Phase name",
+    "progress": "{{done}} of {{total}} done", "settings": "Project settings", "archived": "Archived",
+    "showArchived": "Show archived", "archive": "Archive project", "unarchive": "Restore project",
+    "noPhase": "No phase", "allPhases": "All phases"
+  },
+  "task": {
+    "new": "New task", "title": "Title", "titlePlaceholder": "What needs to be done?",
+    "description": "Description", "descriptionPlaceholder": "Add details, links, drawing numbers…",
+    "status": "Status", "priority": "Priority", "assignees": "Assignees", "reviewer": "Reviewer",
+    "approval": "Needs approval", "approvalHint": "The reviewer approves before the task closes.",
+    "start": "Start", "due": "Due", "estimate": "Estimate (h)", "tags": "Tags", "tagsHint": "Comma separated",
+    "project": "Project", "phase": "Phase", "department": "Department", "parent": "Part of",
+    "subtasks": "Subtasks", "addSubtask": "Add subtask", "checklist": "Checklist", "addItem": "Add item",
+    "needsProof": "Needs photo/file proof", "attachProof": "Attach proof", "proofAttached": "Proof attached",
+    "attachments": "Files", "upload": "Upload files", "dropHint": "Drop files here or click to upload",
+    "comments": "Comments", "reply": "Reply", "writeComment": "Write a comment… use @ to mention",
+    "send": "Send", "activity": "Activity", "sendToReview": "Send for review", "approve": "Approve",
+    "requestChanges": "Request changes", "changesComment": "What needs to change?", "reviewHistory": "Reviews",
+    "createdBy": "Created by {{name}}", "noProject": "No project", "copyLink": "Copy link",
+    "linkCopied": "Link copied", "trashed": "Moved to trash", "created": "Task created",
+    "markDone": "Mark done", "reopen": "Reopen", "waitingReview": "Waiting for {{name}} to review",
+    "blankTitle": "Untitled task", "assignMe": "Assign to me"
+  },
+  "activity": {
+    "created": "created the task", "assigned": "assigned {{name}}", "unassigned": "removed {{name}}",
+    "reviewed_approved": "approved the task", "reviewed_changes_requested": "requested changes",
+    "changed": "changed {{field}}", "changedTo": "changed {{field}} to {{value}}",
+    "fields": {
+      "title": "the title", "status": "status", "column_id": "column", "priority": "priority",
+      "project_id": "project", "phase_id": "phase", "department_id": "department", "reviewer_id": "reviewer",
+      "approval_required": "approval", "start_date": "start date", "due_date": "due date",
+      "estimate_hours": "estimate", "tags": "tags", "parent_id": "parent task", "deleted_at": "trash",
+      "description": "the description"
+    }
+  },
+  "people": {
+    "title": "People", "add": "Add person", "import": "Import list", "username": "Username",
+    "fullName": "Full name", "role": "Role", "department": "Department", "phone": "Phone",
+    "password": "Password", "resetPassword": "New password", "deactivate": "Remove access",
+    "activate": "Restore access", "removed": "No access", "created": "{{n}} accounts created",
+    "importHint": "One person per line: username, full name, role, department, phone. Role and the rest are optional.",
+    "importExample": "karrar, Karrar Ali, member, Visualization, 0770 000 0000",
+    "passwordsTitle": "Passwords to hand out", "passwordsHint": "You can see these any time on this page.",
+    "copyAll": "Copy all", "show": "Show", "hide": "Hide", "noDepartment": "No department",
+    "confirmDeactivate": "Remove access for {{name}}? Their tasks stay.", "failedFor": "Failed for {{name}}: {{error}}"
+  },
+  "bulk": { "selected": "{{n}} selected", "clear": "Clear" },
+  "errors": {
+    "checklist": "Finish the required checklist items (with proof) first.",
+    "needsApproval": "This task needs the reviewer's approval to close. Send it for review instead.",
+    "commentRequired": "Write what needs to change.",
+    "notInvited": "That username has not been added by the admin.",
+    "badLogin": "Wrong username or password.",
+    "notAllowed": "You don't have permission to do that.",
+    "offline": "No connection. Try again when you're back online.",
+    "generic": "Something went wrong. Try again."
+  }
+}

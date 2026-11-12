@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  CVI brand tokens. Change the brand here; every screen reads these.
+  Values are "H S% L%" so Tailwind can add transparency (bg-gold/20).
+*/
+:root {
+  --bg: 40 20% 97%;
+  --surface: 0 0% 100%;
+  --raised: 40 14% 94%;
+  --border: 40 8% 86%;
+  --fg: 240 6% 10%;
+  --muted: 240 4% 42%;
+  --gold: 38 58% 42%;        /* darker gold on light backgrounds, for contrast */
+  --gold-fg: 0 0% 100%;
+  --danger: 0 70% 48%;
+  --p-urgent: 0 72% 50%;
+  --p-high: 25 88% 50%;
+  --p-medium: 38 58% 42%;
+  --p-low: 142 50% 36%;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 240 6% 8%;
+  --surface: 240 5% 11%;
+  --raised: 240 5% 15%;
+  --border: 240 4% 20%;
+  --fg: 40 10% 94%;
+  --muted: 240 4% 62%;
+  --gold: 39 62% 56%;        /* #D4A24C */
+  --gold-fg: 240 6% 8%;
+  --danger: 0 72% 60%;
+  --p-urgent: 0 72% 60%;
+  --p-high: 25 90% 58%;
+  --p-medium: 39 62% 56%;
+  --p-low: 142 50% 48%;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-bg text-fg antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  html[lang='ar'] body { font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, sans-serif; }
+  *:focus-visible { @apply outline-none ring-2 ring-gold/60 ring-offset-0; }
+  ::selection { @apply bg-gold/30; }
+}
+
+@layer utilities {
+  /* Mixed Arabic/English titles take their direction from their own first letter. */
+  .bidi { unicode-bidi: plaintext; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+}
+
+/* Rich text inside task descriptions */
+.prose-task { @apply text-sm leading-relaxed; }
+.prose-task p { @apply my-1.5; }
+.prose-task ul { @apply my-1.5 list-disc ps-5; }
+.prose-task ol { @apply my-1.5 list-decimal ps-5; }
+.prose-task h2 { @apply mb-1 mt-3 text-base font-semibold; }
+.prose-task h3 { @apply mb-1 mt-2 text-sm font-semibold; }
+.prose-task blockquote { @apply border-s-2 border-gold/60 ps-3 text-muted; }
+.prose-task code { @apply rounded bg-raised px-1 text-xs; }
+.prose-task .ProseMirror { @apply min-h-[80px] outline-none; }
+.prose-task .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-start h-0 text-muted;
+}

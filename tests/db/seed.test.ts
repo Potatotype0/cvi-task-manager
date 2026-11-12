@@ -1,0 +1,22 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { expect, it } from 'vitest'
+import { as, freshDb } from './db'
+
+it('staging seed creates 10 people, 3 projects and 60 tasks, and can run twice', async () => {
+  const db = await freshDb()
+  const seed = readFileSync(path.resolve(__dirname, '../../supabase/seed/staging-seed.sql'), 'utf8')
+  await db.exec(seed)
+  await db.exec(seed)
+  const [c] = await as(db, null, `select (select count(*) from public.profiles)::int as people,
+    (select count(*) from public.projects)::int as projects, (select count(*) from public.tasks)::int as tasks,
+    (select count(*) from public.project_phases)::int as phases`)
+  expect(c).toEqual({ people: 10, projects: 3, tasks: 60, phases: 21 })
+
+  // A member sees only their own tasks.
+  const [karrar] = await as<{ id: string }>(db, null, `select id from public.profiles where username = 'karrar'`)
+  const mine = await as(db, karrar.id, `select t.id from public.tasks t`)
+  const assigned = await as(db, null, `select distinct task_id from public.task_assignees where user_id = $1`, [karrar.id])
+  expect(mine.length).toBe(assigned.length)
+  expect(mine.length).toBeLessThan(60)
+})
