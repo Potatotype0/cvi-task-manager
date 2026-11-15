@@ -35,17 +35,17 @@ export function LoginPage() {
           <img src={logo} alt="CVI Arch" className="h-12 w-auto dark:invert" />
           <p className="text-sm text-muted">{t('app.tagline')}</p>
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-lg border border-border bg-surface p-6 shadow-sm">
+        <form onSubmit={submit} className="card space-y-4 p-7">
           <h1 className="text-lg font-semibold">{t('auth.title')}</h1>
-          {!supabaseConfigured && <p className="rounded-md bg-danger/10 p-3 text-sm text-danger">{t('auth.notConfigured')}</p>}
+          {!supabaseConfigured && <p className="rounded-md bg-accent-soft p-3 text-sm text-accent-ink">{t('auth.notConfigured')}</p>}
           <Field label={t('auth.username')}>
             <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" dir="ltr" required autoFocus />
           </Field>
           <Field label={t('auth.password')}>
             <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
           </Field>
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <Button type="submit" variant="primary" className="w-full" disabled={busy || !supabaseConfigured}>
+          {error && <p role="alert" className="text-sm text-accent-ink">{error}</p>}
+          <Button type="submit" variant="primary" className="w-full h-11" disabled={busy || !supabaseConfigured}>
             {busy && <Loader2 className="animate-spin" />}
             {t('auth.signIn')}
           </Button>

@@ -25,15 +25,15 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
     <section>
       <h3 className="mb-2 text-sm font-semibold">{t('task.attachments')}</h3>
       {files.length > 0 && (
-        <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {files.map((f) => {
             const url = urls.data?.[f.path]
             return (
-              <div key={f.id} className="group relative overflow-hidden rounded-md border border-border bg-raised">
+              <div key={f.id} className="group relative overflow-hidden rounded-xl border border-border bg-surface">
                 <a href={url} target="_blank" rel="noreferrer" className="block">
                   {isImage(f) && url
-                    ? <img src={url} alt={f.name} className="h-24 w-full object-cover" loading="lazy" />
-                    : <div className="flex h-24 items-center justify-center"><FileText className="size-8 text-muted" /></div>}
+                    ? <img src={url} alt={f.name} className="h-24 w-full bg-sand object-cover" loading="lazy" />
+                    : <div className="flex h-24 items-center justify-center bg-sand"><FileText className="size-8 text-muted" /></div>}
                   <div className="truncate px-2 py-1 text-xs" dir="auto" title={f.name}>{f.name}</div>
                   <div className="px-2 pb-1 text-[10px] text-muted">{size(f.size_bytes)}</div>
                 </a>
@@ -52,8 +52,8 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files) }}
-        className={cn('flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border py-3 text-sm text-muted hover:border-gold/60 hover:text-fg',
-          over && 'border-gold bg-gold/10')}>
+        className={cn('press flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-sm text-muted hover:border-subtle hover:text-fg',
+          over && 'border-fg bg-sand')}>
         {upload.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
         {t('task.dropHint')}
       </button>

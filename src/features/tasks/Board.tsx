@@ -97,8 +97,8 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
 function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: string; tasks: Task[]; onOpen: (id: string) => void; onAdd: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id })
   return (
-    <div className="flex w-72 shrink-0 flex-col rounded-lg bg-raised/50">
-      <div className="flex items-center gap-2 px-3 py-2.5">
+    <div className="flex w-[300px] shrink-0 flex-col rounded-[20px] bg-chip/60">
+      <div className="flex items-center gap-2 px-3.5 py-3">
         {STATUS_ICON[col.status]}
         <span className="bidi text-sm font-medium">{title}</span>
         <span className="text-xs text-muted">{tasks.length}</span>
@@ -106,7 +106,7 @@ function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: s
         <button onClick={onAdd} className="rounded p-1 text-muted hover:bg-raised hover:text-fg"><Plus className="size-4" /></button>
       </div>
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className={`scrollbar-thin flex min-h-[80px] flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? 'rounded-b-lg bg-gold/5' : ''}`}>
+        <div ref={setNodeRef} className={`scrollbar-thin flex min-h-[80px] flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? 'rounded-b-[20px] bg-sand' : ''}`}>
           {tasks.map((t) => <SortableCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />)}
         </div>
       </SortableContext>

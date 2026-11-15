@@ -59,7 +59,7 @@ export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: 
 
   return (
     <div className="px-3 pb-20 sm:px-6">
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      <div className="card overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-border text-xs text-muted">
             <tr>
@@ -78,11 +78,11 @@ export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: 
               const can = manageable(x)
               const isMine = assigneeIds(x).includes(me.id)
               return (
-                <tr key={x.id} className={cn('border-b border-border/60 last:border-0 hover:bg-raised/40', selected.has(x.id) && 'bg-gold/5')}>
+                <tr key={x.id} className={cn('border-b border-border/60 last:border-0 hover:bg-raised/40', selected.has(x.id) && 'bg-sand')}>
                   <td className="px-3"><input type="checkbox" checked={selected.has(x.id)} onChange={() => toggle(x.id)} className="accent-[hsl(var(--gold))]" /></td>
-                  <td className="px-2 font-mono text-[11px] text-muted" dir="ltr">{taskKey(x)}</td>
+                  <td className="px-2 font-num text-[11px] font-semibold text-subtle" dir="ltr">{taskKey(x)}</td>
                   <td className="px-2">
-                    <button onClick={() => panel.open(x.id)} className={cn('bidi line-clamp-1 text-start hover:text-gold', x.status === 'done' && 'text-muted line-through')}>{x.title}</button>
+                    <button onClick={() => panel.open(x.id)} className={cn('bidi line-clamp-1 text-start hover:underline', x.status === 'done' && 'text-muted line-through')}>{x.title}</button>
                   </td>
                   <td className="px-1"><StatusPicker value={x.status} disabled={!can && !isMine} onChange={(s) => update.mutate({ id: x.id, patch: { status: s } })} /></td>
                   <td className="px-1"><PriorityPicker value={x.priority} disabled={!can} onChange={(p) => update.mutate({ id: x.id, patch: { priority: p } })} /></td>
@@ -100,7 +100,7 @@ export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: 
       </div>
 
       {selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-30 mx-auto flex w-fit flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-2xl">
+        <div className="fixed inset-x-0 bottom-5 z-30 mx-auto flex w-fit flex-wrap items-center gap-2 rounded-2xl bg-fg px-3 py-2 text-bg shadow-2xl [&_select]:text-fg [&_input]:text-fg">
           <span className="text-sm font-medium">{t('bulk.selected', { n: selected.size })}</span>
           <select defaultValue="" onChange={(e) => e.target.value && applyBulk({ status: e.target.value as TaskStatus })}
             className="h-8 rounded border border-border bg-surface px-2 text-sm">
@@ -119,7 +119,7 @@ export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: 
             <option value="" disabled>{t('task.phase')}</option>
             {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
           </select>
-          <Button size="sm" variant="ghost" className="text-danger" onClick={() => applyBulk({ deleted_at: new Date().toISOString() })}><Trash2 /></Button>
+          <Button size="sm" variant="ghost" className="text-accent" onClick={() => applyBulk({ deleted_at: new Date().toISOString() })}><Trash2 /></Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}><X /> {t('bulk.clear')}</Button>
         </div>
       )}

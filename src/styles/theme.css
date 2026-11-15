@@ -3,40 +3,58 @@
 @tailwind utilities;
 
 /*
-  CVI brand tokens. Change the brand here; every screen reads these.
-  Values are "H S% L%" so Tailwind can add transparency (bg-gold/20).
+  CVI design language: paper, ink, soft sand tints, and one red for the main
+  action and anything that needs attention (late, urgent, changes requested).
+  Change the brand here; every screen reads these. Values are "H S% L%".
 */
 :root {
-  --bg: 40 20% 97%;
+  --bg: 37 26% 94%;          /* paper #F4F1EC */
   --surface: 0 0% 100%;
-  --raised: 40 14% 94%;
-  --border: 40 8% 86%;
-  --fg: 240 6% 10%;
-  --muted: 240 4% 42%;
-  --gold: 38 58% 42%;        /* darker gold on light backgrounds, for contrast */
+  --raised: 37 26% 96%;      /* hover rows, inputs */
+  --sand: 38 41% 92%;        /* soft highlight #F3EDE2 */
+  --chip: 38 27% 90%;        /* chips #EDE8DE */
+  --border: 36 24% 90%;      /* #ECE7DF */
+  --line: 38 18% 85%;        /* stronger rule #DDD8CF */
+  --fg: 0 0% 4%;             /* ink #0A0A0A */
+  --muted: 40 6% 40%;        /* #6B675F */
+  --subtle: 42 7% 52%;       /* #8E897C */
+  --gold: 0 0% 4%;           /* "selected" = ink (name kept for old classes) */
   --gold-fg: 0 0% 100%;
-  --danger: 0 70% 48%;
-  --p-urgent: 0 72% 50%;
-  --p-high: 25 88% 50%;
-  --p-medium: 38 58% 42%;
-  --p-low: 142 50% 36%;
+  --accent: 6 76% 50%;       /* CVI red #E0301E */
+  --accent-fg: 0 0% 100%;
+  --accent-soft: 8 76% 94%;  /* #FBE9E6 */
+  --accent-ink: 7 85% 38%;   /* #B5200F, red text on soft red */
+  --danger: 6 76% 50%;
+  --p-urgent: 6 76% 50%;
+  --p-high: 0 0% 4%;
+  --p-medium: 40 3% 28%;
+  --p-low: 42 7% 52%;
   color-scheme: light;
 }
 
+/* Ink mode: the same palette turned over. */
 .dark {
-  --bg: 240 6% 8%;
-  --surface: 240 5% 11%;
-  --raised: 240 5% 15%;
-  --border: 240 4% 20%;
-  --fg: 40 10% 94%;
-  --muted: 240 4% 62%;
-  --gold: 39 62% 56%;        /* #D4A24C */
-  --gold-fg: 240 6% 8%;
-  --danger: 0 72% 60%;
-  --p-urgent: 0 72% 60%;
-  --p-high: 25 90% 58%;
-  --p-medium: 39 62% 56%;
-  --p-low: 142 50% 48%;
+  --bg: 30 4% 7%;
+  --surface: 30 4% 10%;
+  --raised: 30 4% 13%;
+  --sand: 34 9% 16%;
+  --chip: 34 8% 19%;
+  --border: 34 6% 18%;
+  --line: 34 6% 24%;
+  --fg: 37 26% 94%;
+  --muted: 38 8% 64%;
+  --subtle: 38 6% 52%;
+  --gold: 37 26% 94%;
+  --gold-fg: 0 0% 4%;
+  --accent: 6 80% 56%;
+  --accent-fg: 0 0% 100%;
+  --accent-soft: 6 40% 16%;
+  --accent-ink: 6 90% 72%;
+  --danger: 6 80% 60%;
+  --p-urgent: 6 80% 60%;
+  --p-high: 37 26% 94%;
+  --p-medium: 38 8% 70%;
+  --p-low: 38 6% 52%;
   color-scheme: dark;
 }
 
@@ -44,30 +62,44 @@
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-fg antialiased;
-    font-feature-settings: 'cv11', 'ss01';
+    font-family: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   }
-  html[lang='ar'] body { font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, sans-serif; }
-  *:focus-visible { @apply outline-none ring-2 ring-gold/60 ring-offset-0; }
-  ::selection { @apply bg-gold/30; }
+  *:focus-visible { @apply outline-none ring-2 ring-fg/40 ring-offset-0; }
+  ::selection { @apply bg-accent/20; }
+  input::placeholder, textarea::placeholder { @apply text-subtle; }
+}
+
+@layer components {
+  /* White rounded card with a soft lift. */
+  .card { @apply rounded-[22px] border border-border bg-surface shadow-card; }
+  .chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs; }
+  .kbd { @apply rounded-md border border-line bg-surface px-1.5 py-px font-num text-[11px] font-semibold text-fg; }
 }
 
 @layer utilities {
   /* Mixed Arabic/English titles take their direction from their own first letter. */
   .bidi { unicode-bidi: plaintext; }
-  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--line)) transparent; }
+  /* Buttons and cards give a little when pressed. */
+  .press { transition: transform 150ms cubic-bezier(.2,.8,.2,1); }
+  .press:active { transform: scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
 }
 
 /* Rich text inside task descriptions */
-.prose-task { @apply text-sm leading-relaxed; }
+.prose-task { @apply text-sm leading-7; }
 .prose-task p { @apply my-1.5; }
 .prose-task ul { @apply my-1.5 list-disc ps-5; }
 .prose-task ol { @apply my-1.5 list-decimal ps-5; }
 .prose-task h2 { @apply mb-1 mt-3 text-base font-semibold; }
 .prose-task h3 { @apply mb-1 mt-2 text-sm font-semibold; }
-.prose-task blockquote { @apply border-s-2 border-gold/60 ps-3 text-muted; }
-.prose-task code { @apply rounded bg-raised px-1 text-xs; }
+.prose-task blockquote { @apply border-s-2 border-line ps-3 text-muted; }
+.prose-task code { @apply rounded bg-chip px-1 text-xs; }
 .prose-task .ProseMirror { @apply min-h-[80px] outline-none; }
 .prose-task .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  @apply pointer-events-none float-start h-0 text-muted;
+  @apply pointer-events-none float-start h-0 text-subtle;
 }

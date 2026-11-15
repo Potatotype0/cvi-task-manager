@@ -6,7 +6,7 @@ import { applyTheme, AuthProvider } from '@/features/auth/AuthProvider'
 import '@/i18n'
 import '@/styles/theme.css'
 
-try { applyTheme((localStorage.getItem('cvi-theme') as 'dark' | 'light' | 'system') ?? 'dark') } catch { applyTheme('dark') }
+try { applyTheme((localStorage.getItem('cvi-theme') as 'dark' | 'light' | 'system') ?? 'light') } catch { applyTheme('light') }
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },

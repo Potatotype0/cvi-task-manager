@@ -80,7 +80,25 @@ export interface Task {
   completed_at: string | null
   deleted_at: string | null
   task_assignees?: { user_id: string }[]
+  // Counts that come with list queries
+  checklist_items?: { done: boolean }[]
+  comments?: { count: number }[]
+  attachments?: { count: number }[]
+  reviews?: { decision: 'approved' | 'changes_requested'; created_at: string }[]
 }
+
+/** Sent back by the reviewer and not yet sent again. */
+export const changesRequested = (t: Task) => {
+  if (t.status === 'in_review' || t.status === 'done' || !t.reviews?.length) return false
+  const last = [...t.reviews].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  return last.decision === 'changes_requested'
+}
+
+export const checklistCount = (t: Task) => {
+  const items = t.checklist_items ?? []
+  return items.length ? `${items.filter((i) => i.done).length}/${items.length}` : null
+}
+export const countOf = (rel?: { count: number }[]) => rel?.[0]?.count ?? 0
 
 export interface ChecklistItem {
   id: string; task_id: string; position: number; text: string; required: boolean; needs_proof: boolean

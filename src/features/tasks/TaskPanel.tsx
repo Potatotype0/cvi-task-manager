@@ -1,9 +1,9 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, CheckCircle2, Link2, Loader2, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, CheckCircle2, CornerUpLeft, Link2, Loader2, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Avatar, STATUS_ICON } from '@/components/ui/bits'
+import { Avatar, Code, projectTint, StatusIcon } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose } from '@/components/ui/dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { formatDateTime } from '@/lib/dates'
 import { canAssignOthers, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, taskKey, type Activity, type Task } from '@/lib/types'
-import { useActivity, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
+import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
 import { Checklist } from './Checklist'
 import { Files } from './Files'
 import { DateInput, PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
@@ -42,20 +42,22 @@ export function TaskPanelHost() {
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+/** One label/value line in the properties column. */
+function Prop({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <>
-      <div className="py-1.5 text-xs text-muted">{label}</div>
-      <div className="min-w-0">{children}</div>
-    </>
+    <div className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border/80">
+      <span className="shrink-0 text-xs text-muted">{label}</span>
+      <div className="flex min-w-0 justify-end">{children}</div>
+    </div>
   )
 }
 
 function TaskPanel({ id }: { id: string }) {
-  const { t, locale, pick } = useT()
+  const { t, locale } = useT()
   const me = useMe()
   const { data: task, isLoading } = useTask(id)
   const { data: project } = useProject(task?.project_id ?? undefined)
+  const { data: phases = [] } = usePhases(task?.project_id)
   const { byId } = usePeople()
   const update = useUpdateTask()
   const setAssignees = useSetAssignees()
@@ -72,6 +74,7 @@ function TaskPanel({ id }: { id: string }) {
   const isAssignee = assignees.includes(me.id)
   const canWork = manage || isAssignee || task.reviewer_id === me.id
   const patch = (p: Partial<Task>) => update.mutate({ id: task.id, patch: p })
+  const phase = phases.find((p) => p.id === task.phase_id)
 
   const changeAssignees = (ids: string[]) => setAssignees.mutate({
     taskId: task.id, add: ids.filter((x) => !assignees.includes(x)), remove: assignees.filter((x) => !ids.includes(x)),
@@ -80,100 +83,116 @@ function TaskPanel({ id }: { id: string }) {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
   }
+  const iconBtn = 'press flex size-9 items-center justify-center rounded-md border border-line bg-surface hover:bg-raised [&_svg]:size-[17px]'
 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
-        <span className="font-mono text-xs text-muted" dir="ltr">{taskKey(task)}</span>
-        {project && <Link to={`/projects/${project.id}`} className="truncate text-xs text-muted hover:text-gold">· {project.name}</Link>}
-        <div className="flex-1" />
-        <Button variant="ghost" size="icon" onClick={copyLink} title={t('task.copyLink')}><Link2 /></Button>
+      <header className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-5">
+        <Code solid className="text-xs">{taskKey(task)}</Code>
+        {project ? (
+          <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-2 text-[13px] text-muted hover:text-fg">
+            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: projectTint(project.id) }} />
+            <span className="bidi truncate">{project.name}</span>
+            {phase && <><span className="text-line">/</span><span className="truncate">{locale === 'ar' ? phase.name_ar : phase.name_en}</span></>}
+          </Link>
+        ) : <span className="text-[13px] text-muted">{t('task.noProject')}</span>}
+        <span className="flex-1" />
+        {update.isPending
+          ? <span className="flex items-center gap-1.5 text-xs text-muted"><Loader2 className="size-3 animate-spin" />{t('task.saving')}</span>
+          : <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex"><span className="size-1.5 rounded-full bg-fg" />{t('common.saved')}</span>}
+        <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
         {manage && (
-          <Menu trigger={<Button variant="ghost" size="icon"><MoreHorizontal /></Button>}>
+          <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
             <MenuItem danger onSelect={() => { patch({ deleted_at: new Date().toISOString() }); toast(t('task.trashed')) }}>
               <Trash2 /> {t('common.moveToTrash')}
             </MenuItem>
           </Menu>
         )}
-        <SheetClose asChild><Button variant="ghost" size="icon"><X /></Button></SheetClose>
-      </div>
+        <SheetClose asChild><button aria-label={t('common.close')} className="press flex size-9 items-center justify-center rounded-md bg-raised hover:bg-sand"><X className="size-[17px]" /></button></SheetClose>
+      </header>
 
-      <div className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-5 py-4">
-        {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
-        {manage ? (
-          <textarea value={title} rows={1} dir="auto"
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-            className="bidi w-full resize-none bg-transparent text-xl font-semibold outline-none [field-sizing:content]" />
-        ) : <h2 className="bidi text-xl font-semibold" dir="auto">{task.title}</h2>}
+      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+        {/* Main column */}
+        <div className="scrollbar-thin min-h-0 min-w-0 flex-1 overflow-y-auto">
+          <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
+            {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
+            {manage ? (
+              <textarea value={title} rows={1} dir="auto"
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+                className="bidi w-full resize-none bg-transparent text-[26px] font-semibold leading-snug outline-none [field-sizing:content]" />
+            ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
 
-        <ReviewBar task={task} canReview={review} isAssignee={isAssignee || manage} reviewerName={byId.get(task.reviewer_id ?? '')?.full_name} />
+            <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={byId.get(task.reviewer_id ?? '')?.full_name} />
 
-        {/* Properties */}
-        <div className="grid grid-cols-[110px_1fr] items-center gap-x-3">
-          <Row label={t('task.status')}><StatusPicker value={task.status} onChange={(s) => patch({ status: s })} disabled={!canWork} /></Row>
-          <Row label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Row>
-          <Row label={t('task.assignees')}>
+            <section>
+              <h3 className="mb-1.5 text-sm font-semibold">{t('task.description')}</h3>
+              <RichText value={task.description} editable={manage} placeholder={t('task.descriptionPlaceholder')}
+                onSave={(json) => patch({ description: json })} />
+            </section>
+
+            {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
+            <Checklist taskId={task.id} canEdit={manage} canWork={canWork} />
+            <Files taskId={task.id} canManage={manage} />
+
+            <Tabs.Root defaultValue="comments">
+              <Tabs.List className="mb-4 flex gap-1.5">
+                {(['comments', 'activity'] as const).map((k) => (
+                  <Tabs.Trigger key={k} value={k}
+                    className="press h-9 rounded-full bg-raised px-4 text-[13px] text-fg data-[state=active]:bg-fg data-[state=active]:text-bg">
+                    {t(`task.${k}`)}
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <Tabs.Content value="comments"><CommentThread taskId={task.id} /></Tabs.Content>
+              <Tabs.Content value="activity"><ActivityList taskId={task.id} /></Tabs.Content>
+            </Tabs.Root>
+          </div>
+        </div>
+
+        {/* Properties column */}
+        <aside className="shrink-0 border-b border-border bg-raised/60 px-5 py-3 md:w-[300px] md:overflow-y-auto md:border-b-0 md:border-s md:py-5">
+          <Prop label={t('task.status')}><StatusPicker value={task.status} onChange={(s) => patch({ status: s })} disabled={!canWork} /></Prop>
+          <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
+          <Prop label={t('task.assignees')}>
             <PeoplePicker value={assignees} onChange={changeAssignees} disabled={!manage}
               filter={canAssignOthers(me) ? undefined : (p) => p.id === me.id} />
-          </Row>
-          <Row label={t('task.reviewer')}>
+          </Prop>
+          <Prop label={t('task.reviewer')}>
             <PeoplePicker multiple={false} value={task.reviewer_id ? [task.reviewer_id] : []} disabled={!manage}
               onChange={(ids) => patch({ reviewer_id: ids[0] ?? null })} filter={(p) => p.role !== 'guest'} />
-          </Row>
-          <Row label={t('task.approval')}>
-            <label className="flex items-center gap-2 px-1.5 py-1 text-sm" title={t('task.approvalHint')}>
-              <input type="checkbox" checked={task.approval_required} disabled={!manage}
-                onChange={(e) => patch({ approval_required: e.target.checked })} className="accent-[hsl(var(--gold))]" />
-              <span className="text-xs text-muted">{t('task.approvalHint')}</span>
-            </label>
-          </Row>
-          <Row label={t('task.start')}><DateInput value={task.start_date} onChange={(v) => patch({ start_date: v })} disabled={!manage} /></Row>
-          <Row label={t('task.due')}><DateInput value={task.due_date} onChange={(v) => patch({ due_date: v })} disabled={!manage} /></Row>
-          <Row label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Row>
-          {task.project_id && <Row label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Row>}
-          <Row label={t('task.estimate')}>
+          </Prop>
+          <Prop label={t('task.approval')}>
+            <button role="switch" aria-checked={task.approval_required} disabled={!manage} title={t('task.approvalHint')}
+              onClick={() => patch({ approval_required: !task.approval_required })}
+              className={cn('relative h-6 w-11 rounded-full transition-colors disabled:opacity-60', task.approval_required ? 'bg-fg' : 'bg-line')}>
+              <span className={cn('absolute top-[3px] size-[18px] rounded-full bg-surface transition-all', task.approval_required ? 'end-[3px]' : 'start-[3px]')} />
+            </button>
+          </Prop>
+          <Prop label={t('task.start')}><DateInput value={task.start_date} onChange={(v) => patch({ start_date: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.due')}><DateInput value={task.due_date} onChange={(v) => patch({ due_date: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
+          {task.project_id && <Prop label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Prop>}
+          <Prop label={t('task.estimate')}>
             <input type="number" min={0} step={0.5} defaultValue={task.estimate_hours ?? ''} disabled={!manage} key={task.estimate_hours ?? 'e'}
               onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== task.estimate_hours) patch({ estimate_hours: v }) }}
-              className="h-8 w-24 rounded border border-transparent bg-transparent px-1.5 text-sm hover:border-border focus:border-gold/70" />
-          </Row>
-          <Row label={t('task.tags')}>
+              className="h-8 w-20 rounded-sm border border-transparent bg-transparent px-1.5 text-end font-num text-sm hover:border-line focus:border-fg" />
+          </Prop>
+          <div className="flex flex-col gap-2 py-3">
+            <span className="text-xs text-muted">{t('task.tags')}</span>
             <input defaultValue={task.tags.join(', ')} disabled={!manage} placeholder={t('task.tagsHint')} key={task.tags.join()}
               onBlur={(e) => {
                 const tags = e.target.value.split(/[,،]/).map((s) => s.trim().replace(/^#/, '')).filter(Boolean)
                 if (tags.join() !== task.tags.join()) patch({ tags })
               }}
-              className="bidi h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-sm placeholder:text-muted/60 hover:border-border focus:border-gold/70" />
-          </Row>
-        </div>
-
-        <section>
-          <h3 className="mb-1 text-sm font-semibold">{t('task.description')}</h3>
-          <RichText value={task.description} editable={manage} placeholder={t('task.descriptionPlaceholder')}
-            onSave={(json) => patch({ description: json })} />
-        </section>
-
-        {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
-        <Checklist taskId={task.id} canEdit={manage} canWork={canWork} />
-        <Files taskId={task.id} canManage={manage} />
-
-        <Tabs.Root defaultValue="comments">
-          <Tabs.List className="mb-3 flex gap-4 border-b border-border text-sm">
-            {(['comments', 'activity'] as const).map((k) => (
-              <Tabs.Trigger key={k} value={k}
-                className="-mb-px border-b-2 border-transparent pb-2 text-muted data-[state=active]:border-gold data-[state=active]:text-fg">
-                {t(`task.${k}`)}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
-          <Tabs.Content value="comments"><CommentThread taskId={task.id} /></Tabs.Content>
-          <Tabs.Content value="activity"><ActivityList taskId={task.id} locale={locale} pick={pick} /></Tabs.Content>
-        </Tabs.Root>
-        <p className="text-xs text-muted">
-          {t('task.createdBy', { name: byId.get(task.created_by ?? '')?.full_name ?? '—' })} · {formatDateTime(task.created_at, locale)}
-        </p>
+              className="bidi h-9 w-full rounded-md border border-line bg-surface px-3 text-sm disabled:opacity-70" />
+          </div>
+          <p className="hidden pt-3 text-xs leading-6 text-muted md:block">
+            {t('task.createdBy', { name: byId.get(task.created_by ?? '')?.full_name ?? '—' })} · {formatDateTime(task.created_at, locale)}
+          </p>
+        </aside>
       </div>
     </div>
   )
@@ -184,36 +203,50 @@ function ParentLink({ id, onOpen }: { id: string; onOpen: (id: string) => void }
   const { data: parent } = useTask(id)
   if (!parent) return null
   return (
-    <button onClick={() => onOpen(parent.id)} className="text-xs text-muted hover:text-gold">
-      {t('task.parent')}: <span className="bidi">{parent.title}</span>
+    <button onClick={() => onOpen(parent.id)} className="flex items-center gap-1.5 self-start rounded-full bg-raised px-3 py-1 text-xs text-muted hover:text-fg">
+      <CornerUpLeft className="size-3.5 rtl:-scale-x-100" /> {t('task.parent')}: <span className="bidi font-medium">{parent.title}</span>
     </button>
   )
 }
 
-/** Approve / request changes for the reviewer; send for review for the people doing it. */
-function ReviewBar({ task, canReview, isAssignee, reviewerName }: { task: Task; canReview: boolean; isAssignee: boolean; reviewerName?: string }) {
+/** Where the task stands and the one next step: send for review, approve, or ask for changes. */
+function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; canReview: boolean; isWorker: boolean; reviewerName?: string }) {
   const { t } = useT()
   const review = useReview()
   const update = useUpdateTask()
   const { data: reviews = [] } = useReviews(task.id)
+  const { data: items = [] } = useChecklist(task.id)
   const [asking, setAsking] = useState(false)
   const [comment, setComment] = useState('')
   const last = reviews[reviews.length - 1]
+  const missing = items.filter((c) => c.required && (!c.done || (c.needs_proof && !c.proof_path))).length
+
+  const returned = last?.decision === 'changes_requested' && last.comment && task.status !== 'in_review' && task.status !== 'done' && (
+    <div className="flex gap-3 rounded-xl bg-accent-soft px-4 py-3 text-[13px] leading-6 text-accent-ink">
+      <Undo2 className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
+      <span><b className="font-semibold">{t('task.changesFrom', { name: reviewerName ?? '—' })}</b> <span className="bidi">{last.comment}</span></span>
+    </div>
+  )
 
   if (task.status === 'in_review' && canReview) {
     return (
-      <div className="rounded-lg border border-sky-500/40 bg-sky-500/5 p-3">
-        {!asking ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => review.mutate({ taskId: task.id, decision: 'approved' })} disabled={review.isPending}>
-              <CheckCircle2 /> {t('task.approve')}
-            </Button>
-            <Button onClick={() => setAsking(true)}><Undo2 className="rtl:-scale-x-100" /> {t('task.requestChanges')}</Button>
-          </div>
-        ) : (
-          <div className="space-y-2">
+      <div className="flex flex-col gap-3 rounded-xl bg-sand p-4">
+        <div className="flex items-center gap-3">
+          <StatusIcon status="in_review" size={26} />
+          <b className="flex-1 text-sm font-semibold">{t('task.readyForReview')}</b>
+          {!asking && (
+            <>
+              <Button variant="ink" onClick={() => review.mutate({ taskId: task.id, decision: 'approved' })} disabled={review.isPending}>
+                <CheckCircle2 /> {t('task.approve')}
+              </Button>
+              <Button onClick={() => setAsking(true)}><Undo2 className="rtl:-scale-x-100" /> {t('task.requestChanges')}</Button>
+            </>
+          )}
+        </div>
+        {asking && (
+          <div className="flex flex-col gap-2">
             <textarea autoFocus value={comment} onChange={(e) => setComment(e.target.value)} dir="auto" placeholder={t('task.changesComment')}
-              className="bidi min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 text-sm" />
+              className="bidi min-h-[72px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm" />
             <div className="flex gap-2">
               <Button variant="primary" disabled={!comment.trim() || review.isPending}
                 onClick={() => review.mutate({ taskId: task.id, decision: 'changes_requested', comment }, { onSuccess: () => { setAsking(false); setComment('') } })}>
@@ -227,36 +260,51 @@ function ReviewBar({ task, canReview, isAssignee, reviewerName }: { task: Task; 
     )
   }
   if (task.status === 'in_review') {
-    return <div className="flex items-center gap-2 rounded-lg bg-sky-500/10 px-3 py-2 text-sm text-sky-600 dark:text-sky-400">
-      {STATUS_ICON.in_review} {t('task.waitingReview', { name: reviewerName ?? '—' })}
-    </div>
-  }
-  if (isAssignee && task.status !== 'done') {
     return (
-      <div className="space-y-2">
-        {last?.decision === 'changes_requested' && last.comment && (
-          <div className="rounded-lg border border-high/40 bg-high/5 px-3 py-2 text-sm">
-            <span className="font-medium text-high">{t('activity.reviewed_changes_requested')}: </span>
-            <span className="bidi">{last.comment}</span>
-          </div>
-        )}
-        <Button variant="primary" disabled={update.isPending}
+      <div className="flex items-center gap-3 rounded-xl bg-sand px-4 py-3 text-sm">
+        <StatusIcon status="in_review" size={24} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}
+      </div>
+    )
+  }
+  if (task.status === 'done') {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-raised px-4 py-3 text-sm">
+        <StatusIcon status="done" size={24} /> <span className="flex-1">{t('task.isDone')}</span>
+        {isWorker && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: task.id, patch: { status: 'in_progress' } })}>{t('task.reopen')}</Button>}
+      </div>
+    )
+  }
+  if (!isWorker) return returned || null
+
+  const blocked = missing > 0
+  return (
+    <div className="flex flex-col gap-2.5">
+      {returned}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-sand p-4">
+        <StatusIcon status={task.status} size={26} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing })}`}</b>
+          <span className="text-xs leading-5 text-muted">
+            {blocked ? t('task.finishItemsFirst') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
+          </span>
+        </span>
+        <Button variant="primary" disabled={blocked || update.isPending}
           onClick={() => update.mutate({ id: task.id, patch: { status: task.approval_required ? 'in_review' : 'done' } })}>
           {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
         </Button>
       </div>
-    )
-  }
-  return null
+    </div>
+  )
 }
+
+const selectCls = 'h-8 max-w-[170px] truncate rounded-sm border border-transparent bg-transparent px-1 text-end text-sm hover:border-line disabled:opacity-80'
 
 function ProjectField({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
   const { t } = useT()
   const { data: projects = [] } = useProjects()
   return (
-    <select value={task.project_id ?? ''} disabled={disabled}
-      onChange={(e) => onChange({ project_id: e.target.value || null, phase_id: null, column_id: null })}
-      className="h-8 max-w-full rounded border border-transparent bg-transparent px-1 text-sm hover:border-border disabled:opacity-80">
+    <select value={task.project_id ?? ''} disabled={disabled} className={selectCls}
+      onChange={(e) => onChange({ project_id: e.target.value || null, phase_id: null, column_id: null })}>
       <option value="">{t('task.noProject')}</option>
       {projects.filter((p) => !p.archived_at || p.id === task.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
@@ -267,8 +315,7 @@ function PhaseField({ task, disabled, onChange }: { task: Task; disabled: boolea
   const { t, pick } = useT()
   const { data: phases = [] } = usePhases(task.project_id)
   return (
-    <select value={task.phase_id ?? ''} disabled={disabled} onChange={(e) => onChange({ phase_id: e.target.value || null })}
-      className="h-8 max-w-full rounded border border-transparent bg-transparent px-1 text-sm hover:border-border disabled:opacity-80">
+    <select value={task.phase_id ?? ''} disabled={disabled} className={selectCls} onChange={(e) => onChange({ phase_id: e.target.value || null })}>
       <option value="">{t('projects.noPhase')}</option>
       {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
     </select>
@@ -283,6 +330,7 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
   const { byId } = usePeople()
   const [title, setTitle] = useState('')
   if (!canAdd && subs.length === 0) return null
+  const done = subs.filter((s) => s.status === 'done').length
 
   const add = () => {
     if (!title.trim()) return
@@ -291,30 +339,40 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
   }
 
   return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold">{t('task.subtasks')} {subs.length > 0 && <span className="text-xs font-normal text-muted">{subs.filter((s) => s.status === 'done').length}/{subs.length}</span>}</h3>
-      <ul className="space-y-0.5">
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-3 text-sm font-semibold">
+        {t('task.subtasks')}
+        {subs.length > 0 && (
+          <>
+            <span dir="ltr" className="font-num text-xs text-muted">{done}/{subs.length}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip"><span className="block h-full rounded-full bg-fg transition-all" style={{ width: `${(done / subs.length) * 100}%` }} /></span>
+          </>
+        )}
+      </h3>
+      <ul className="flex flex-col gap-1">
         {subs.map((s) => (
-          <li key={s.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-raised/60">
-            <button onClick={() => update.mutate({ id: s.id, patch: { status: s.status === 'done' ? 'todo' : 'done' } })}>{STATUS_ICON[s.status]}</button>
-            <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-muted line-through')}>{s.title}</button>
-            {assigneeIds(s).slice(0, 1).map((u) => <Avatar key={u} person={byId.get(u)} size={20} />)}
+          <li key={s.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2 hover:bg-raised">
+            <button className="press" onClick={() => update.mutate({ id: s.id, patch: { status: s.status === 'done' ? 'todo' : 'done' } })}>
+              <StatusIcon status={s.status} size={20} />
+            </button>
+            <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-subtle line-through')}>{s.title}</button>
+            {assigneeIds(s).slice(0, 1).map((u) => <Avatar key={u} person={byId.get(u)} size={22} />)}
           </li>
         ))}
       </ul>
       {canAdd && (
-        <div className="mt-1 flex items-center gap-2 px-1">
+        <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-line px-3">
           <Plus className="size-4 text-muted" />
           <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}
-            placeholder={t('task.addSubtask')} className="bidi h-8 flex-1 bg-transparent text-sm outline-none placeholder:text-muted/70" />
+            placeholder={t('task.addSubtask')} className="bidi h-10 flex-1 bg-transparent text-sm outline-none" />
         </div>
       )}
     </section>
   )
 }
 
-function ActivityList({ taskId, locale, pick }: { taskId: string; locale: 'ar' | 'en'; pick: (o: { name_ar: string; name_en: string } | null | undefined) => string }) {
-  const { t } = useT()
+function ActivityList({ taskId }: { taskId: string }) {
+  const { t, locale, pick } = useT()
   const { data: items = [] } = useActivity(taskId)
   const { byId, deptById } = usePeople()
 
@@ -326,8 +384,7 @@ function ActivityList({ taskId, locale, pick }: { taskId: string; locale: 'ar' |
       case 'priority': return t(`priority.${v}`)
       case 'reviewer_id': return byId.get(v)?.full_name ?? null
       case 'department_id': return pick(deptById.get(v))
-      case 'due_date': case 'start_date': case 'estimate_hours': return v
-      case 'title': return v
+      case 'due_date': case 'start_date': case 'estimate_hours': case 'title': return v
       default: return null
     }
   }
@@ -345,14 +402,14 @@ function ActivityList({ taskId, locale, pick }: { taskId: string; locale: 'ar' |
   }
 
   return (
-    <ul className="space-y-2.5">
+    <ol className="relative flex flex-col gap-4 before:absolute before:inset-y-2 before:start-[11px] before:w-px before:bg-border">
       {items.map((a) => (
-        <li key={a.id} className="flex items-start gap-2 text-sm">
-          <Avatar person={byId.get(a.actor_id ?? '')} size={20} />
-          <span className="flex-1"><span className="font-medium">{byId.get(a.actor_id ?? '')?.full_name ?? '—'}</span> <span className="bidi text-muted">{line(a)}</span></span>
-          <span className="shrink-0 text-xs text-muted">{formatDateTime(a.created_at, locale)}</span>
+        <li key={a.id} className="relative flex items-start gap-3 text-sm">
+          <Avatar person={byId.get(a.actor_id ?? '')} size={22} />
+          <span className="flex-1 leading-6"><span className="font-medium">{byId.get(a.actor_id ?? '')?.full_name ?? '—'}</span> <span className="bidi text-muted">{line(a)}</span></span>
+          <span className="shrink-0 pt-0.5 text-xs text-subtle">{formatDateTime(a.created_at, locale)}</span>
         </li>
       ))}
-    </ul>
+    </ol>
   )
 }

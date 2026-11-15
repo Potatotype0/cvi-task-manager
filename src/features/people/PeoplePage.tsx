@@ -44,12 +44,12 @@ export function PeoplePage() {
         <Button onClick={() => setImporting(true)}><ListPlus /> {t('people.import')}</Button>
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus /> {t('people.add')}</Button>
       </div>
-      <div className="mb-3 flex items-center gap-2 rounded-md border border-border bg-surface px-3">
+      <div className="mb-4 flex h-11 items-center gap-2.5 rounded-lg border border-line bg-surface px-3.5">
         <Search className="size-4 text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-border text-xs text-muted">
             <tr>

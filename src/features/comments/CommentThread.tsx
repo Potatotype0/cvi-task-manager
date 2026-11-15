@@ -46,7 +46,7 @@ function Body({ text }: { text: string }) {
     const p = byUsername.get(m[1].toLowerCase())
     if (!p) continue
     parts.push(text.slice(last, m.index))
-    parts.push(<span key={m.index} className="rounded bg-gold/15 px-0.5 font-medium text-gold">@{p.full_name}</span>)
+    parts.push(<span key={m.index} className="rounded bg-sand px-1 font-semibold text-fg">@{p.full_name}</span>)
     last = (m.index ?? 0) + m[0].length
   }
   parts.push(text.slice(last))
@@ -73,12 +73,12 @@ function CommentItem({ c, taskId, onReply }: { c: Comment; taskId: string; onRep
           <span className="text-sm font-medium">{author?.full_name ?? '—'}</span>
           <span className="text-xs text-muted">{formatDateTime(c.created_at, locale)}</span>
         </div>
-        <Body text={c.body} />
+        <div className="mt-1 rounded-2xl rounded-ss-[4px] bg-raised px-3.5 py-2.5"><Body text={c.body} /></div>
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {grouped.map(([emoji, users]) => (
             <button key={emoji} onClick={() => react.mutate({ commentId: c.id, emoji, mine: users.includes(me.id) })}
               title={users.map((u) => byId.get(u)?.full_name).join('، ')}
-              className={cn('rounded-full border px-1.5 text-xs', users.includes(me.id) ? 'border-gold/60 bg-gold/10' : 'border-border')}>
+              className={cn('rounded-full border px-1.5 text-xs', users.includes(me.id) ? 'border-fg bg-sand' : 'border-line')}>
               {emoji} {users.length}
             </button>
           ))}
@@ -146,7 +146,7 @@ function Composer({ taskId, parentId, onDone, autoFocus }: { taskId: string; par
           if (e.key === 'Escape') setQuery(null)
         }}
         placeholder={t('task.writeComment')}
-        className="bidi min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 text-sm placeholder:text-muted/70 focus:border-gold/70"
+        className="bidi min-h-[64px] w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-fg"
       />
       {suggestions.length > 0 && (
         <div className="absolute bottom-full z-10 mb-1 w-64 rounded-md border border-border bg-surface p-1 shadow-xl">

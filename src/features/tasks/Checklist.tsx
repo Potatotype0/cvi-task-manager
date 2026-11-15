@@ -26,16 +26,16 @@ export function Checklist({ taskId, canEdit, canWork }: { taskId: string; canEdi
 
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+      <h3 className="mb-2.5 flex items-center gap-3 text-sm font-semibold">
         {t('task.checklist')}
         {items.length > 0 && <span className="text-xs font-normal text-muted">{done}/{items.length}</span>}
       </h3>
       {items.length > 0 && (
-        <div className="mb-2 h-1 overflow-hidden rounded-full bg-raised">
-          <div className="h-full bg-gold transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
+        <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-chip">
+          <div className="h-full rounded-full bg-fg transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
         </div>
       )}
-      <ul className="space-y-0.5">
+      <ul className="flex flex-col gap-1.5">
         {items.map((item) => (
           <Item key={item.id} item={item} taskId={taskId} canEdit={canEdit} canWork={canWork}
             proofUrl={item.proof_path ? proofs.data?.[item.proof_path] : undefined}
@@ -76,24 +76,24 @@ function Item({ item, taskId, canEdit, canWork, proofUrl, onToggle, onProof, onD
   }
 
   return (
-    <li className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-raised/60">
+    <li className="group flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 hover:bg-raised/60">
       <button disabled={!canWork} onClick={onToggle} aria-label={item.text}
-        className={cn('flex size-4 shrink-0 items-center justify-center rounded border', item.done ? 'border-gold bg-gold text-gold-fg' : 'border-muted/60')}>
+        className={cn('press flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.8px]', item.done ? 'border-fg bg-fg text-bg' : 'border-subtle')}>
         {item.done && <Check className="size-3" />}
       </button>
       <span className={cn('bidi flex-1 text-sm', item.done && 'text-muted line-through')}>
         {item.text}
-        {!item.required && <span className="ms-1.5 text-xs text-muted">({t('common.optional')})</span>}
+        {item.required ? <span className="ms-2 text-xs font-semibold text-accent-ink">{t('common.required')}</span> : <span className="ms-2 text-xs text-muted">{t('common.optional')}</span>}
       </span>
       {item.needs_proof && (proofUrl ? (
         <a href={proofUrl} target="_blank" rel="noreferrer" title={t('task.proofAttached')}>
-          <img src={proofUrl} alt="" className="size-7 rounded object-cover ring-1 ring-border" onError={(e) => (e.currentTarget.style.display = 'none')} />
+          <img src={proofUrl} alt="" className="size-9 rounded-md object-cover ring-1 ring-border" onError={(e) => (e.currentTarget.style.display = 'none')} />
         </a>
       ) : canWork && (
         <>
           <input ref={file} type="file" accept="image/*,application/pdf" capture="environment" hidden onChange={(e) => pickProof(e.target.files?.[0])} />
           <button disabled={busy} onClick={() => file.current?.click()}
-            className="flex items-center gap-1 rounded border border-dashed border-gold/60 px-1.5 py-0.5 text-xs text-gold hover:bg-gold/10">
+            className="press flex h-8 items-center gap-1.5 rounded-md border border-dashed border-accent px-3 text-xs font-semibold text-accent-ink hover:bg-accent-soft">
             {busy ? <Paperclip className="size-3 animate-pulse" /> : <Camera className="size-3" />} {t('task.attachProof')}
           </button>
         </>

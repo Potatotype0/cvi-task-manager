@@ -1,20 +1,44 @@
-import { FolderKanban, Languages, ListTodo, LogOut, Menu as MenuIcon, Moon, Sun, Users, X } from 'lucide-react'
-import { useState } from 'react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import logo from '@/assets/logo.png'
-import { Avatar } from '@/components/ui/bits'
+import { Avatar, projectTint } from '@/components/ui/bits'
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { applyTheme, useAuth, useMe } from '@/features/auth/AuthProvider'
-import { saveMySettings } from '@/features/people/api'
+import { saveMySettings, usePeople } from '@/features/people/api'
+import { useProjects } from '@/features/projects/api'
+import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
 import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
+import { assigneeIds } from '@/lib/types'
+
+const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 
 export function Layout() {
   const me = useMe()
   const { signOut } = useAuth()
-  const { t, locale } = useT()
+  const { t, locale, pick } = useT()
+  const { deptById } = usePeople()
+  const { data: projects = [] } = useProjects()
+  const { data: tasks = [] } = useTasks()
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })
+  useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* private mode */ } }, [collapsed])
+
+  // "[" toggles the sidebar, like the hint says.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key === '[' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !el.isContentEditable) setCollapsed((c) => !c)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const openCount = useMemo(() => tasks.filter((x) => x.status !== 'done' && assigneeIds(x).includes(me.id)).length, [tasks, me.id])
+  const pinned = projects.filter((p) => !p.archived_at).slice(0, 6)
 
   const toggleLocale = () => {
     const next = locale === 'ar' ? 'en' : 'ar'
@@ -29,70 +53,98 @@ export function Layout() {
   }
 
   const links = [
-    { to: '/', label: t('nav.myTasks'), icon: <ListTodo />, end: true },
-    { to: '/projects', label: t('nav.projects'), icon: <FolderKanban /> },
+    { to: '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: openCount },
+    { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
 
-  const nav = (
-    <nav className="flex flex-1 flex-col gap-0.5">
-      {links.map((l) => (
-        <NavLink
-          key={l.to}
-          to={l.to}
-          end={l.end}
-          onClick={() => setOpen(false)}
-          className={({ isActive }) => cn(
-            'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted transition-colors hover:bg-raised hover:text-fg [&_svg]:size-4',
-            isActive && 'bg-raised font-medium text-fg [&_svg]:text-gold',
-          )}
-        >
-          {l.icon}
-          {l.label}
-        </NavLink>
-      ))}
-    </nav>
+  const navItem = (isActive: boolean, collapsed: boolean) => cn(
+    'press flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-raised hover:text-fg [&_svg]:size-5 [&_svg]:shrink-0',
+    isActive && 'bg-sand font-semibold text-fg',
+    collapsed && 'justify-center px-0',
   )
 
-  const footer = (
-    <div className="space-y-0.5 border-t border-border pt-3">
-      <button onClick={toggleLocale} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-raised hover:text-fg">
-        <Languages className="size-4" /> {t('nav.language')}
-      </button>
-      <button onClick={toggleTheme} className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-raised hover:text-fg">
-        {dark ? <Sun className="size-4" /> : <Moon className="size-4" />} {dark ? t('nav.themeLight') : t('nav.themeDark')}
-      </button>
-      <div className="flex items-center gap-2.5 px-2.5 py-2">
-        <Avatar person={me} size={26} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{me.full_name}</div>
-          <div className="text-xs text-muted">{t(`role.${me.role}`)}</div>
+  // The phone menu always shows labels; only the desktop sidebar collapses.
+  const renderSidebar = (collapsed: boolean) => (
+    <div className="flex h-full flex-col gap-6">
+      <div className={cn('flex items-center gap-2.5 px-2 pt-1', collapsed && 'justify-center px-0')}>
+        <img src={logo} alt="CVI Arch" className={cn('w-auto dark:invert', collapsed ? 'h-5' : 'h-6')} />
+        {!collapsed && <span className="text-sm font-semibold text-muted">| {t('app.short')}</span>}
+      </div>
+
+      <nav className="flex flex-col gap-1">
+        {links.map((l) => (
+          <NavLink key={l.to} to={l.to} end={l.end} onClick={() => setOpen(false)} title={collapsed ? l.label : undefined}
+            className={({ isActive }) => navItem(isActive, collapsed)}>
+            {l.icon}
+            {!collapsed && <span className="flex-1">{l.label}</span>}
+            {!collapsed && l.count ? <span className="rounded-full bg-fg px-2 py-px font-num text-xs font-bold text-bg">{l.count}</span> : null}
+          </NavLink>
+        ))}
+      </nav>
+
+      {pinned.length > 0 && (
+        <div className="flex min-h-0 flex-col gap-0.5">
+          {!collapsed && <div className="px-3 pb-1.5 text-xs font-semibold text-muted">{t('nav.pinned')}</div>}
+          <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">
+            {pinned.map((p) => (
+              <NavLink key={p.id} to={`/projects/${p.id}`} onClick={() => setOpen(false)} title={p.name}
+                className={({ isActive }) => cn('flex min-h-[46px] items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-raised', isActive && 'bg-sand', collapsed && 'justify-center px-0')}>
+                <span className="size-3 shrink-0 rounded-[4px]" style={{ background: projectTint(p.id) }} />
+                {!collapsed && (
+                  <span className="flex min-w-0 flex-col">
+                    <span className="bidi truncate text-[13px] font-medium leading-5">{p.name}</span>
+                    {p.code && <span dir="ltr" className="text-start font-num text-[11px] font-semibold tracking-wide text-subtle">{p.code}</span>}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+          </div>
         </div>
-        <button onClick={signOut} title={t('nav.signOut')} className="rounded p-1.5 text-muted hover:bg-raised hover:text-fg">
-          <LogOut className="size-4 rtl:-scale-x-100" />
+      )}
+
+      <div className="mt-auto flex flex-col gap-2">
+        <button onClick={() => setCollapsed((c) => !c)} title={t('nav.collapse')}
+          className={cn('hidden h-10 items-center gap-2 rounded-md bg-raised px-3 text-xs text-muted hover:text-fg md:flex', collapsed && 'justify-center px-0')}>
+          {collapsed === (locale === 'ar') ? <ChevronsLeft className="size-4" /> : <ChevronsRight className="size-4" />}
+          {!collapsed && <><span className="flex-1 text-start">{t('nav.collapse')}</span><span className="kbd" dir="ltr">[</span></>}
         </button>
+        <Menu align="start" trigger={
+          <button className={cn('flex items-center gap-2.5 rounded-lg border-t border-border p-2 pt-3 text-start hover:bg-raised', collapsed && 'justify-center')}>
+            <Avatar person={me} size={34} />
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold">{me.full_name}</span>
+                <span className="block truncate text-xs text-muted">{t(`role.${me.role}`)}{me.department_id && ` · ${pick(deptById.get(me.department_id))}`}</span>
+              </span>
+            )}
+          </button>
+        }>
+          <MenuItem onSelect={toggleLocale}><Languages /> {t('nav.language')}</MenuItem>
+          <MenuItem onSelect={toggleTheme}>{dark ? <Sun /> : <Moon />} {dark ? t('nav.themeLight') : t('nav.themeDark')}</MenuItem>
+          <MenuSeparator />
+          <MenuItem danger onSelect={signOut}><LogOut className="rtl:-scale-x-100" /> {t('nav.signOut')}</MenuItem>
+        </Menu>
       </div>
     </div>
   )
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      {/* Sidebar (desktop) */}
-      <aside className="hidden w-60 shrink-0 flex-col gap-4 border-e border-border bg-surface p-3 md:flex">
-        <div className="px-2 pt-1"><img src={logo} alt="CVI Arch" className="h-7 w-auto dark:invert" /></div>
-        {nav}
-        {footer}
+    <div className="flex h-screen overflow-hidden bg-bg">
+      {/* Sidebar card (desktop): right in Arabic, left in English */}
+      <aside className={cn('hidden shrink-0 p-4 pe-0 md:block', collapsed ? 'w-[92px]' : 'w-[264px]')}>
+        <div className="card h-full p-3.5">{renderSidebar(collapsed)}</div>
       </aside>
 
-      {/* Phone: top bar + slide-down menu */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 items-center justify-between border-b border-border bg-surface px-3 md:hidden">
-          <img src={logo} alt="CVI Arch" className="h-6 w-auto dark:invert" />
-          <button onClick={() => setOpen(!open)} aria-label={t('nav.menu')} className="rounded p-2 hover:bg-raised">
+        {/* Phone: top bar + slide-down menu */}
+        <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+          <img src={logo} alt="CVI Arch" className="h-5 w-auto dark:invert" />
+          <button onClick={() => setOpen(!open)} aria-label={t('nav.menu')} className="rounded-md p-2 hover:bg-raised">
             {open ? <X className="size-5" /> : <MenuIcon className="size-5" />}
           </button>
         </header>
-        {open && <div className="flex flex-col gap-3 border-b border-border bg-surface p-3 md:hidden">{nav}{footer}</div>}
+        {open && <div className="max-h-[70vh] border-b border-border bg-surface p-4 md:hidden">{renderSidebar(false)}</div>}
 
         <main className="scrollbar-thin min-h-0 flex-1 overflow-auto">
           <Outlet />

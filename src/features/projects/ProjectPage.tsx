@@ -61,10 +61,10 @@ export function ProjectPage() {
           <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-md border border-border p-0.5">
+          <div className="flex rounded-full border border-line bg-surface p-1">
             {(['board', 'list'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={cn('flex items-center gap-1.5 rounded px-3 py-1 text-sm text-muted', view === v && 'bg-raised text-fg')}>
+                className={cn('press flex h-9 items-center gap-1.5 rounded-full px-4 text-sm text-muted', view === v && 'bg-fg text-bg')}>
                 {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
               </button>
             ))}

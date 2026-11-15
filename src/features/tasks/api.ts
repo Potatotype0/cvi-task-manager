@@ -8,13 +8,15 @@ const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
 
 const TASK_SELECT = '*, task_assignees(user_id)'
+// Lists also show checklist progress and comment/file counts on each row.
+const LIST_SELECT = '*, task_assignees(user_id), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
 
 /** Every task the signed-in person may see (the database filters), optionally one project. */
 export function useTasks(projectId?: string) {
   return useQuery({
     queryKey: ['tasks', projectId ?? 'all'],
     queryFn: async () => {
-      let q = supabase.from('tasks').select(TASK_SELECT).is('deleted_at', null)
+      let q = supabase.from('tasks').select(LIST_SELECT).is('deleted_at', null)
       if (projectId) q = q.eq('project_id', projectId)
       return ok(await q.order('sort_order')) as Task[]
     },
@@ -149,6 +151,17 @@ export function useReviews(taskId: string | null) {
   return useQuery({
     queryKey: ['reviews', taskId], enabled: !!taskId,
     queryFn: async () => ok(await supabase.from('reviews').select('*').eq('task_id', taskId!).order('created_at')) as Review[],
+  })
+}
+
+/** Latest changes on any task I can see, for the My Tasks side column. */
+export function useRecentActivity(limit = 8) {
+  return useQuery({
+    queryKey: ['activity', 'recent', limit],
+    queryFn: async () => ok(await supabase.from('activity_log')
+      .select('*').not('task_id', 'is', null).in('action', ['created', 'assigned', 'reviewed', 'changed'])
+      .order('created_at', { ascending: false }).limit(40)) as Activity[],
+    select: (rows) => rows.filter((a) => a.action !== 'changed' || a.field === 'status').slice(0, limit),
   })
 }
 

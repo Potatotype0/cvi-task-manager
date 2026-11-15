@@ -1,7 +1,7 @@
 import { Building2, FolderPlus, MapPin } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Avatar, EmptyState, Skeleton, Tag } from '@/components/ui/bits'
+import { Avatar, Code, EmptyState, Skeleton, Tag } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
@@ -61,13 +61,13 @@ export function ProjectsPage() {
             const pct = s.total ? Math.round((s.done / s.total) * 100) : 0
             return (
               <Link key={p.id} to={`/projects/${p.id}`}
-                className="group flex flex-col rounded-lg border border-border bg-surface p-4 transition-colors hover:border-gold/50">
+                className="card press group flex flex-col p-5 transition-colors hover:border-line">
                 <div className="mb-2 flex items-center gap-2">
-                  {p.code && <span className="font-mono text-[11px] text-muted" dir="ltr">{p.code}</span>}
+                  {p.code && <Code solid>{p.code}</Code>}
                   <Tag>{t(`projectType.${p.type}`)}</Tag>
                   {p.archived_at ? <Tag>{t('projects.archived')}</Tag> : p.status !== 'active' && <Tag>{t(`projectStatus.${p.status}`)}</Tag>}
                 </div>
-                <h2 className="bidi line-clamp-2 font-semibold group-hover:text-gold">{p.name}</h2>
+                <h2 className="bidi line-clamp-2 font-semibold group-hover:underline">{p.name}</h2>
                 <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
                   {p.client_name && <span className="bidi">{p.client_name}</span>}
                   {p.location && <span className="bidi inline-flex items-center gap-1"><MapPin className="size-3" />{p.location}</span>}
@@ -76,10 +76,10 @@ export function ProjectsPage() {
                 <div className="mt-auto pt-4">
                   <div className="mb-1.5 flex justify-between text-xs text-muted">
                     <span>{t('projects.progress', { done: s.done, total: s.total })}</span>
-                    {s.late > 0 && <span className="text-danger">{t('myTasks.overdue')} {s.late}</span>}
+                    {s.late > 0 && <span className="text-accent-ink">{t('myTasks.overdue')} {s.late}</span>}
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-raised">
-                    <div className="h-full rounded-full bg-gold" style={{ width: `${pct}%` }} />
+                  <div className="h-1.5 overflow-hidden rounded-full bg-chip">
+                    <div className="h-full rounded-full bg-fg" style={{ width: `${pct}%` }} />
                   </div>
                   {p.lead_id && <div className="mt-3 flex items-center gap-2 text-xs text-muted"><Avatar person={byId.get(p.lead_id)} size={20} />{byId.get(p.lead_id)?.full_name}</div>}
                 </div>

@@ -1,10 +1,13 @@
-import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronsUp, Circle, CircleDashed, CircleDot, Eye } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import type { Priority, Profile, TaskStatus } from '@/lib/types'
 
-const AVATAR_TONES = ['bg-amber-600', 'bg-emerald-700', 'bg-sky-700', 'bg-rose-700', 'bg-violet-700', 'bg-teal-700', 'bg-orange-700', 'bg-indigo-700']
+// Ink, stone and sand avatars; one warm rose. No bright colours in the CVI palette.
+const AVATAR_TONES = [
+  'bg-fg text-bg', 'bg-[#4B4A47] text-white', 'bg-[#E7DFCF] text-[#0A0A0A]',
+  'bg-[#CFC7B8] text-[#0A0A0A]', 'bg-[#F4C9C2] text-[#7A1A0E]', 'bg-[#8E897C] text-white',
+]
 
 export function Avatar({ person, size = 24, className }: { person?: Pick<Profile, 'full_name' | 'username'> | null; size?: number; className?: string }) {
   const name = person?.full_name ?? '?'
@@ -13,78 +16,137 @@ export function Avatar({ person, size = 24, className }: { person?: Pick<Profile
   return (
     <span
       title={name}
-      style={{ width: size, height: size, fontSize: size * 0.4 }}
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold uppercase text-white ring-2 ring-surface', tone, className)}
+      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold uppercase ring-2 ring-surface', tone, className)}
     >
       {initials}
     </span>
   )
 }
 
-export function AvatarStack({ people, max = 3, size = 22 }: { people: (Profile | undefined)[]; max?: number; size?: number }) {
+export function AvatarStack({ people, max = 3, size = 26 }: { people: (Profile | undefined)[]; max?: number; size?: number }) {
   const list = people.filter(Boolean) as Profile[]
   return (
-    <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+    <span className="flex items-center -space-x-2 rtl:space-x-reverse">
       {list.slice(0, max).map((p) => <Avatar key={p.id} person={p} size={size} />)}
-      {list.length > max && <span className="ms-1 text-xs text-muted">+{list.length - max}</span>}
+      {list.length > max && <span className="ms-1.5 font-num text-xs text-muted">+{list.length - max}</span>}
     </span>
   )
 }
 
+/** Status as ink shapes: empty, half, dashed ring, solid tick. */
+export function StatusIcon({ status, size = 20 }: { status: TaskStatus; size?: number }) {
+  const { t } = useT()
+  const common = { width: size, height: size, viewBox: '0 0 24 24', role: 'img', 'aria-label': t(`status.${status}`) }
+  switch (status) {
+    case 'todo':
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--subtle))" strokeWidth="1.8" /></svg>
+    case 'in_progress':
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--fg))" strokeWidth="1.8" /><path d="M12 2.5a9.5 9.5 0 0 1 0 19z" fill="hsl(var(--fg))" /></svg>
+    case 'in_review':
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--fg))" strokeWidth="1.8" strokeDasharray="4 3" /><circle cx="12" cy="12" r="3.2" fill="hsl(var(--fg))" /></svg>
+    default:
+      return <svg {...common}><circle cx="12" cy="12" r="10" fill="hsl(var(--fg))" /><path d="m7.5 12.3 3 3 6-6.6" fill="none" stroke="hsl(var(--bg))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  }
+}
+
 export const STATUS_ICON: Record<TaskStatus, ReactNode> = {
-  todo: <Circle className="size-4 text-muted" />,
-  in_progress: <CircleDot className="size-4 text-gold" />,
-  in_review: <Eye className="size-4 text-sky-500" />,
-  done: <Check className="size-4 rounded-full bg-emerald-600 p-0.5 text-white" />,
+  todo: <StatusIcon status="todo" size={18} />,
+  in_progress: <StatusIcon status="in_progress" size={18} />,
+  in_review: <StatusIcon status="in_review" size={18} />,
+  done: <StatusIcon status="done" size={18} />,
 }
 
 export function StatusPill({ status }: { status: TaskStatus }) {
   const { t } = useT()
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs">
-      {STATUS_ICON[status]}
+    <span className="inline-flex items-center gap-2 text-sm">
+      <StatusIcon status={status} size={18} />
       {t(`status.${status}`)}
     </span>
   )
 }
 
-const PRIORITY_ICON: Record<Priority, ReactNode> = {
-  urgent: <AlertTriangle className="size-3.5 text-urgent" />,
-  high: <ChevronsUp className="size-3.5 text-high" />,
-  medium: <ArrowUp className="size-3.5 text-medium" />,
-  low: <ArrowDown className="size-3.5 text-low" />,
+export const PRIORITY_STYLE: Record<Priority, string> = {
+  urgent: 'bg-accent-soft text-accent-ink border-accent/20',
+  high: 'bg-fg text-bg border-fg',
+  medium: 'bg-sand text-medium border-sand',
+  low: 'bg-surface text-low border-line',
 }
 
-export function PriorityIcon({ priority }: { priority: Priority }) {
-  const { t } = useT()
-  return <span title={t(`priority.${priority}`)} className="inline-flex">{PRIORITY_ICON[priority]}</span>
-}
-
-export function PriorityPill({ priority }: { priority: Priority }) {
+export function PriorityPill({ priority, className }: { priority: Priority; className?: string }) {
   const { t } = useT()
   return (
-    <span className="inline-flex items-center gap-1 text-xs">
-      {PRIORITY_ICON[priority]}
+    <span className={cn('inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold', PRIORITY_STYLE[priority], className)}>
       {t(`priority.${priority}`)}
     </span>
   )
 }
 
+/** Small signal bars for tight spaces (board cards). */
+export function PriorityIcon({ priority }: { priority: Priority }) {
+  const { t } = useT()
+  if (priority === 'urgent') {
+    return (
+      <svg role="img" aria-label={t('priority.urgent')} width="16" height="16" viewBox="0 0 20 20">
+        <rect x="2" y="2" width="16" height="16" rx="5" fill="hsl(var(--accent))" />
+        <path d="M10 5.5v5.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" /><circle cx="10" cy="14.2" r="1.2" fill="#fff" />
+      </svg>
+    )
+  }
+  const on = { high: 3, medium: 2, low: 1 }[priority]
+  const fill = (i: number) => (i < on ? (priority === 'low' ? 'hsl(var(--subtle))' : 'hsl(var(--fg))') : 'hsl(var(--line))')
+  return (
+    <svg role="img" aria-label={t(`priority.${priority}`)} width="16" height="16" viewBox="0 0 20 20">
+      <rect x="3" y="11" width="3" height="6" rx="1" fill={fill(0)} />
+      <rect x="8.5" y="7" width="3" height="10" rx="1" fill={fill(1)} />
+      <rect x="14" y="3" width="3" height="14" rx="1" fill={fill(2)} />
+    </svg>
+  )
+}
+
 export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center rounded border border-border bg-raised px-1.5 py-px text-[11px] text-muted', className)}>{children}</span>
+  return <span className={cn('inline-flex h-6 items-center rounded-full bg-chip px-2.5 text-[11px] text-muted', className)}>{children}</span>
+}
+
+/** Project code in Saira, e.g. CVI-25-014. */
+export function Code({ children, solid, className }: { children: ReactNode; solid?: boolean; className?: string }) {
+  return (
+    <span dir="ltr" className={cn('font-num text-[11px] font-semibold tracking-wide', solid ? 'rounded-md bg-fg px-1.5 py-0.5 text-bg' : 'text-subtle', className)}>
+      {children}
+    </span>
+  )
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-raised', className)} />
+  return <div className={cn('animate-pulse rounded-xl bg-chip', className)} />
 }
 
 export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-16 text-center">
-      <div className="mb-3 rounded-full bg-raised p-3 text-gold [&_svg]:size-6">{icon ?? <CircleDashed />}</div>
-      <h3 className="font-semibold">{title}</h3>
-      {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-14 text-center">
+      {icon ?? <DoneArt />}
+      <h3 className="mt-3 font-semibold">{title}</h3>
+      {hint && <p className="mt-1 text-sm leading-6 text-muted">{hint}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
+
+/** Small friendly illustration for empty places. */
+export function DoneArt({ size = 84 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 84 84" fill="none">
+      <rect x="14" y="14" width="56" height="56" rx="16" fill="hsl(var(--sand))" />
+      <circle cx="42" cy="42" r="17" fill="hsl(var(--surface))" stroke="hsl(var(--fg))" strokeWidth="2.5" />
+      <path d="m34 42.5 5.5 5.5 11-12" stroke="hsl(var(--fg))" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="66" cy="18" r="4" fill="hsl(var(--accent))" />
+      <circle cx="16" cy="64" r="3" fill="hsl(var(--line))" />
+    </svg>
+  )
+}
+
+/** Project colour: three calm tints, picked by project id. */
+const PROJECT_TINTS = ['#CFC7B8', '#0A0A0A', '#E0301E', '#8E897C', '#E7DFCF', '#4B4A47']
+export const projectTint = (id: string | null | undefined) =>
+  id ? PROJECT_TINTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PROJECT_TINTS.length] : 'transparent'
