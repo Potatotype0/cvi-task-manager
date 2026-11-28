@@ -4,6 +4,7 @@ import i18n from '@/i18n'
 import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
 import { prepareUpload } from './shrink'
+import { runOrQueue } from '@/features/offline/sync'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -59,8 +60,15 @@ const refreshTasks = (qc: ReturnType<typeof useQueryClient>) => {
 export function useUpdateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Task> }) =>
-      ok(await supabase.from('tasks').update(patch).eq('id', id).select(TASK_SELECT).single()) as Task,
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Task> }) => {
+      // Moving a task works with no signal: it is sent when the phone is back online.
+      if (Object.keys(patch).length === 1 && patch.status) {
+        await runOrQueue({ id: crypto.randomUUID(), kind: 'status', taskId: id, payload: { status: patch.status } },
+          async () => { ok(await supabase.from('tasks').update(patch).eq('id', id)) })
+        return null
+      }
+      return ok(await supabase.from('tasks').update(patch).eq('id', id).select(TASK_SELECT).single()) as Task
+    },
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: ['tasks'] })
       return { undo: patchCaches(qc, id, patch) }
@@ -192,8 +200,14 @@ export function useChecklistMutations(taskId: string) {
     onError: fail, onSettled: settle,
   })
   const update = useMutation({
-    mutationFn: async ({ id, ...patch }: Partial<ChecklistItem> & { id: string }) =>
-      ok(await supabase.from('checklist_items').update(patch).eq('id', id)),
+    mutationFn: async ({ id, ...patch }: Partial<ChecklistItem> & { id: string }) => {
+      if (Object.keys(patch).length === 1 && typeof patch.done === 'boolean') {
+        await runOrQueue({ id: crypto.randomUUID(), kind: 'checklist', taskId, payload: { id, done: patch.done } },
+          async () => { ok(await supabase.from('checklist_items').update(patch).eq('id', id)) })
+        return
+      }
+      ok(await supabase.from('checklist_items').update(patch).eq('id', id))
+    },
     onMutate: ({ id, ...patch }) => {
       const prev = qc.getQueryData<ChecklistItem[]>(key)
       qc.setQueryData(key, prev?.map((c) => (c.id === id ? { ...c, ...patch } : c)))

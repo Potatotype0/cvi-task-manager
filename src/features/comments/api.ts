@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { runOrQueue } from '@/features/offline/sync'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { errorKey, supabase } from '@/lib/supabase'
@@ -28,6 +29,10 @@ export function useAddComment(taskId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ body, parentId, mentions }: { body: string; parentId?: string | null; mentions: string[] }) => {
+      if (!navigator.onLine && !parentId && !mentions.length) {
+        await runOrQueue({ id: crypto.randomUUID(), kind: 'comment', taskId, payload: { body } }, async () => {})
+        return
+      }
       const { data: u } = await supabase.auth.getUser()
       const c = ok(await supabase.from('comments')
         .insert({ task_id: taskId, body, parent_id: parentId ?? null, author_id: u.user?.id })

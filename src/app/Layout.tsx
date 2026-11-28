@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
 import { InstallGuide, PushBar } from '@/features/pwa/PhoneSetup'
+import { OfflineBadge } from '@/features/offline/OfflineBadge'
 import logo from '@/assets/logo.png'
 import { Avatar, projectTint } from '@/components/ui/bits'
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
@@ -153,6 +154,7 @@ export function Layout() {
         </header>
         {open && <div className="max-h-[70vh] border-b border-border bg-surface p-4 md:hidden">{renderSidebar(false)}</div>}
 
+        <OfflineBadge />
         <PushBar />
         <main className="scrollbar-thin min-h-0 flex-1 overflow-auto">
           <Outlet />

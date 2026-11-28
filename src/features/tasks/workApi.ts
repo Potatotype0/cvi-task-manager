@@ -9,6 +9,7 @@ import { errorKey, supabase } from '@/lib/supabase'
 import type { Label } from '@/lib/types'
 import { uploadFile } from './api'
 import { prepareUpload } from './shrink'
+import { runOrQueue } from '@/features/offline/sync'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -103,6 +104,10 @@ export function useAddDeliverable(taskId: string) {
       const { data: u } = await supabase.auth.getUser()
       if (input.kind === 'file') {
         const file = await prepareUpload(input.file)
+        if (!navigator.onLine) {
+          await runOrQueue({ id: crypto.randomUUID(), kind: 'photo', taskId, payload: { blob: file, name: file.name, type: file.type, deliverable: true } }, async () => {})
+          return
+        }
         const path = await uploadFile(taskId, file)
         const att = ok(await supabase.from('attachments').insert({
           task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,

@@ -478,5 +478,12 @@
     "turnOn": "Turn on notifications to hear about deadlines and new tasks",
     "enable": "Turn on",
     "blocked": "Notifications are blocked for this site. Allow them in the browser settings"
+  },
+  "offline": {
+    "saved": "No signal. Saved here, it will be sent when signal returns",
+    "synced": "{{count}} saved changes sent",
+    "dropped": "{{count}} changes could not be saved: the task was removed or you lost access",
+    "badge": "No signal",
+    "waiting": "{{count}} waiting to send"
   }
 }

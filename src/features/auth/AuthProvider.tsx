@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
+import { clearCache } from '@/features/offline/persist'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { applyLocale } from '@/i18n'
 import { emailOf, supabase } from '@/lib/supabase'
@@ -51,7 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signInWithPassword({ email: emailOf(username), password })
     if (error) throw error
   }
-  const signOut = async () => { await supabase.auth.signOut() }
+  // Phones are shared on site: sign-out removes the saved copy of tasks from this device.
+  const signOut = async () => { clearCache(); await supabase.auth.signOut() }
 
   const value: AuthState = {
     session, me, loading, signIn, signOut,
