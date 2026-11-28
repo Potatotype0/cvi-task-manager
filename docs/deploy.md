@@ -14,8 +14,8 @@ The old GitHub Pages site stops updating once the repo is private on the free pl
 2. Paste all of `supabase/setup-all.sql` and click **Run**. It is the reset plus every migration in order, in one file (rebuild it with `node scripts/build-setup-all.mjs` after changing a migration).
 3. New query: paste `supabase/seed/staging-seed.sql`, Run.
    The seed creates demo people (password `demo1234`), 5 projects (one paused, one closed) and 67 tasks.
-5. Follow `supabase/README-functions.md` on staging: the send-push function, the webhook and the cron.
-6. Put the staging address and anon key in `.env.development.local` (gitignored). The keys go in `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`.
+4. Follow `supabase/README-functions.md` on staging: the send-push function, the webhook and the cron.
+5. Put the staging address and anon key in `.env.development.local` (gitignored). The keys go in `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`.
 
 Then tell Claude. Claude checks with read-only calls:
 - that the new columns exist;
