@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { EmptyState, Skeleton } from '@/components/ui/bits'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/i18n'
-import { formatDateTime } from '@/lib/dates'
 import { useProjects } from './api'
 import { matchesArchive } from './sinceYouLeft'
 
@@ -18,7 +17,7 @@ export function ArchivePage() {
 
   return (
     <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6">
-      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold"><Archive className="size-5" /> {t('projects.archive')}</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold"><Archive className="size-5" /> {t('nav.archive')}</h1>
       <div className="relative mb-4">
         <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('projects.archiveSearch')} className="ps-9" dir="auto" />
@@ -32,7 +31,7 @@ export function ArchivePage() {
                   <span className="bidi block truncate font-medium">{p.name}</span>
                   <span className="text-xs text-muted">{[p.code, p.client_name].filter(Boolean).join(' · ')}</span>
                 </span>
-                {p.end_date && <span className="font-num text-xs text-muted">{t('projects.closedOn', { date: formatDateTime(p.end_date, locale).split(',')[0] })}</span>}
+                {p.end_date && <span className="font-num text-xs text-muted">{t('projects.closedOn', { date: new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { dateStyle: 'medium' }).format(new Date(`${p.end_date}T12:00:00`)) })}</span>}
               </Link>
             </li>
           ))}

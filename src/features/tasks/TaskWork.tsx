@@ -33,7 +33,7 @@ export function DueInput({ value, onChange, disabled }: { value: string | null; 
         className="h-9 rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-70" />
       <input type="time" value={time} disabled={disabled || !date} title={t('task.deadlineHint')} aria-label={t('task.deadlineTime')}
         onChange={(e) => { setTime(e.target.value); emit(date, e.target.value) }}
-        className="h-9 w-[92px] rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-50" />
+        className="h-9 w-[118px] rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-50" />
     </div>
   )
 }

@@ -472,7 +472,9 @@
     "send": "Send",
     "toWho": "To",
     "what": "What do you need?",
-    "note": "Details (optional)"
+    "note": "Details (optional)",
+    "tab_inbox": "Inbox",
+    "tab_sent": "Sent"
   },
   "whatsapp": {
     "send": "Send on WhatsApp"

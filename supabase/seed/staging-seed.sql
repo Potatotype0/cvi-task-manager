@@ -137,6 +137,8 @@ begin
   values ('المخطط المعماري – المرحلة الثالثة', v_paused, 'done', 'high', now() - interval '40 days', v_lead, v_lead, v_lead, v_member, false, now() - interval '38 days'),
          ('Facade options for the client', v_paused, 'done', 'medium', now() - interval '36 days', v_lead, v_lead, v_lead, v_member, false, now() - interval '35 days'),
          ('مخطط الارتداد المعدّل للبلدية', v_paused, 'todo', 'urgent', now() + interval '5 days', v_lead, v_lead, v_lead, v_member, true, null);
+  -- Inserting as done stamps completed_at = now(); set the real finish times.
+  update public.tasks set completed_at = due_at + interval '1 day' where project_id = v_paused and status = 'done';
 
   insert into public.projects (code, name, client_name, location, type, status, start_date, end_date, lead_id, created_by, created_at)
   values ('CVI-24-007', 'Karada Clinic Fit-out', 'Dr. Huda Salih', 'Baghdad – Karada', 'interior', 'active', current_date - 300, current_date - 120,
@@ -149,6 +151,7 @@ begin
             now() - interval '130 days' + (i || ' days')::interval, v_lead, v_lead, v_lead, v_member, false,
             now() - interval '125 days' + (i || ' days')::interval);
   end loop;
+  update public.tasks set completed_at = due_at + interval '5 days' where project_id = v_closed;
   update public.project_rounds set closed_at = now() - interval '120 days', closed_by = v_lead,
          close_note = 'Handed over to the client; snag list closed.'
    where project_id = v_closed;

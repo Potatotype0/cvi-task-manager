@@ -33,7 +33,7 @@ export function RequestsPage() {
       <div className="mb-4 flex w-fit rounded-full border border-line bg-surface p-1">
         {(['inbox', 'sent'] as const).map((k) => (
           <button key={k} onClick={() => setTab(k)} className={cn('press h-9 rounded-full px-4 text-sm text-muted', tab === k && 'bg-fg text-bg')}>
-            {t(`requests.${k}`)}{k === 'inbox' && openInbox > 0 && <span className="ms-1.5 font-num">{openInbox}</span>}
+            {t(`requests.tab_${k}`)}{k === 'inbox' && openInbox > 0 && <span className="ms-1.5 font-num">{openInbox}</span>}
           </button>
         ))}
       </div>

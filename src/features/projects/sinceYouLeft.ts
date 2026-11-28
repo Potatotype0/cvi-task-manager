@@ -17,7 +17,7 @@ export function buildSinceYouLeft(input: {
   const newest = [...input.activity].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   return {
     pauseNote: input.project.pause_note ?? null,
-    doneBefore: live.filter((t) => t.status === 'done' && (!cutoff || (t.completed_at ?? '') <= cutoff)),
+    doneBefore: live.filter((t) => t.status === 'done' && (!cutoff || (!!t.completed_at && Date.parse(t.completed_at) <= Date.parse(cutoff)))),
     open: live.filter((t) => t.status !== 'done'),
     latestFiles: [...input.files].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5),
     lastActor: newest?.actor_id ?? null,
