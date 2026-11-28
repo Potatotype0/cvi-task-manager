@@ -1,7 +1,7 @@
 /**
  * Dates for CVI: Baghdad time, work week Saturday–Thursday, Friday off.
- * Due dates are plain calendar days ("YYYY-MM-DD"), never times, so they never
- * shift at midnight UTC (03:00 in Baghdad).
+ * due_date is the Baghdad calendar day of due_at (kept in step by the database).
+ * Deadlines (due_at) are instants; toDueAt builds one from a Baghdad date and time.
  */
 export const TIME_ZONE = 'Asia/Baghdad'
 export const DAY_OFF = 5 // Friday (0 = Sunday)
@@ -71,3 +71,19 @@ export function formatDateTime(ts: string, locale: 'ar' | 'en') {
     timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   }).format(new Date(ts))
 }
+
+/** Deadline with no time chosen: 16:00 Baghdad. */
+export const DEFAULT_DUE_TIME = '16:00'
+// Iraq has no daylight saving: Baghdad is always UTC+3.
+const BAGHDAD_OFFSET = '+03:00'
+
+/** A Baghdad date (and optional HH:MM) as an ISO instant for due_at. */
+export const toDueAt = (date: string, time: string = DEFAULT_DUE_TIME) =>
+  new Date(`${date}T${time}:00${BAGHDAD_OFFSET}`).toISOString()
+
+/** "Tue, Dec 1, 4:00 PM" in Baghdad time, in the person's language. */
+export const formatDue = (dueAt: string, lang: 'ar' | 'en') =>
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-IQ' : 'en-US', {
+    timeZone: TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    hour12: lang === 'en',
+  }).format(new Date(dueAt))

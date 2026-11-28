@@ -38,3 +38,19 @@ describe('Baghdad time', () => {
     expect(todayISO(new Date('2026-11-12T20:30:00Z'))).toBe('2026-11-12') // 23:30 in Baghdad
   })
 })
+
+describe('deadlines with an optional time', () => {
+  it('a date alone means 16:00 Baghdad', async () => {
+    const { toDueAt } = await import('@/lib/dates')
+    expect(toDueAt('2026-12-01')).toBe('2026-12-01T13:00:00.000Z')
+  })
+  it('keeps a chosen time in Baghdad', async () => {
+    const { toDueAt } = await import('@/lib/dates')
+    expect(toDueAt('2026-12-01', '09:30')).toBe('2026-12-01T06:30:00.000Z')
+  })
+  it('shows the Baghdad day and time', async () => {
+    const { formatDue } = await import('@/lib/dates')
+    expect(formatDue('2026-12-01T13:00:00.000Z', 'en')).toMatch(/Dec.*1.*4:00\s?PM/)
+    expect(formatDue('2026-12-01T13:00:00.000Z', 'ar')).toMatch(/١٦:٠٠|16:00|٤:٠٠/)
+  })
+})
