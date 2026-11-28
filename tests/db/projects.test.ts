@@ -117,7 +117,7 @@ describe('stall and trash', () => {
     const recent = await newTask(p, 'recent')
     await as(db, null, `update public.tasks set deleted_at = now() - interval '31 days' where id = $1`, [old])
     await as(db, null, `update public.tasks set deleted_at = now() - interval '5 days' where id = $1`, [recent])
-    await expect(as(db, u.office, `select public.purge_trash()`)).rejects.toThrow(/Admin only/)
+    await expect(as(db, u.office, `select public.purge_trash()`)).rejects.toThrow(/permission denied|Admin only/)
     await as(db, null, `select public.purge_trash()`)
     const left = await as(db, null, `select title from public.tasks where id in ($1, $2)`, [old, recent])
     expect(left).toEqual([{ title: 'recent' }])

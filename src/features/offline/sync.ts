@@ -31,11 +31,14 @@ async function send(a: OutboxAction): Promise<SendResult> {
     return failed(r) ?? 'ok'
   }
   const p = a.payload as PhotoPayload
-  const path = `${a.taskId}/${Date.now()}-${p.name}`
+  // One fixed path per queued photo: on a retry the file is already there, so it is not uploaded twice.
+  const path = `${a.taskId}/${a.id}-${p.name}`
   const up = await supabase.storage.from(FILES_BUCKET).upload(path, p.blob, { contentType: p.type })
-  if (up.error) return classifyError(up.error)
-  const att = await supabase.from('attachments').insert({ task_id: a.taskId, path, name: p.name, mime: p.type, size_bytes: p.blob.size, uploaded_by: u.user?.id }).select('id').single()
-  if (att.error) return classifyError(att.error)
+  if (up.error && !/exists|duplicate/i.test(up.error.message)) return classifyError(up.error)
+  // Reuse the attachment row if an earlier try got this far.
+  const found = await supabase.from('attachments').select('id').eq('path', path).maybeSingle()
+  const att = found.data ? found : await supabase.from('attachments').insert({ task_id: a.taskId, path, name: p.name, mime: p.type, size_bytes: p.blob.size, uploaded_by: u.user?.id }).select('id').single()
+  if (att.error || !att.data) return classifyError(att.error)
   if (p.deliverable) {
     const d = await supabase.from('task_deliverables').insert({ task_id: a.taskId, kind: 'file', attachment_id: (att.data as { id: string }).id, created_by: u.user?.id })
     if (d.error) return classifyError(d.error)

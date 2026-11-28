@@ -7,7 +7,7 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDue, toDueAt, todayISO } from '@/lib/dates'
+import { formatDue, toDueAt } from '@/lib/dates'
 import { canManageTask, canTagPeople } from '@/lib/permissions'
 import { taggedIds, type Task } from '@/lib/types'
 import { PeoplePicker } from './pickers'
@@ -27,7 +27,8 @@ export function DueInput({ value, onChange, disabled }: { value: string | null; 
   const emit = (d: string, tm: string) => onChange(d ? toDueAt(d, tm || undefined) : null)
   return (
     <div className="flex items-center gap-1.5">
-      <input type="date" value={date} disabled={disabled} min={todayISO()}
+      {/* Past dates are allowed: managers record late work too. */}
+      <input type="date" value={date} disabled={disabled}
         onChange={(e) => { setDate(e.target.value); emit(e.target.value, time) }}
         className="h-9 rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-70" />
       <input type="time" value={time} disabled={disabled || !date} title={t('task.deadlineHint')} aria-label={t('task.deadlineTime')}

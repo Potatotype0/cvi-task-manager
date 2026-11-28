@@ -36,3 +36,8 @@ create function storage.foldername(name text) returns text[] language sql immuta
 $$;
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
+
+-- Like Supabase: the anon (no sign-in) role can reach the public schema; functions are EXECUTE to PUBLIC by default.
+grant usage on schema public to anon;
+grant usage on schema auth to anon;
+grant execute on function auth.uid() to anon;

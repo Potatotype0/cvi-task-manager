@@ -50,3 +50,13 @@ export async function addUser(db: Db, username: string, role: string, labels: st
   }
   return rows[0].id
 }
+
+/** Run as someone with only the public (anon) key: no sign-in. */
+export async function asAnon<T = any>(db: Db, sql: string, params: unknown[] = []) {
+  await db.exec(`set role anon; select set_config('request.jwt.claim.sub', '', false);`)
+  try {
+    return (await db.query<T>(sql, params)).rows
+  } finally {
+    await db.exec(`reset role;`)
+  }
+}
