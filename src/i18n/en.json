@@ -83,9 +83,10 @@
   },
   "role": {
     "admin": "Admin",
-    "manager": "Manager",
+    "manager": "Team manager",
     "member": "Member",
-    "guest": "Guest"
+    "guest": "Guest",
+    "top_manager": "Top manager"
   },
   "myTasks": {
     "title": "My Tasks",
@@ -346,7 +347,15 @@
     "hide": "Hide",
     "noDepartment": "No department",
     "confirmDeactivate": "Remove access for {{name}}? Their tasks stay.",
-    "failedFor": "Failed for {{name}}: {{error}}"
+    "failedFor": "Failed for {{name}}: {{error}}",
+    "team": "Team",
+    "teams": "Teams and their managers",
+    "noManager": "No manager",
+    "taskLabels": "Task labels",
+    "newLabel": "New label",
+    "backup": "Backup",
+    "backupHint": "An Excel file with every task, project, round, request, person and history line. Files and photos are not included. Download it once a month.",
+    "backupDownload": "Download Excel file"
   },
   "bulk": {
     "selected": "{{n}} selected",

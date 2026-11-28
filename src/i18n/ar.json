@@ -83,9 +83,10 @@
   },
   "role": {
     "admin": "مدير النظام",
-    "manager": "مدير",
+    "manager": "مدير قسم",
     "member": "موظف",
-    "guest": "ضيف"
+    "guest": "ضيف",
+    "top_manager": "المدير العام"
   },
   "myTasks": {
     "title": "مهامي",
@@ -350,7 +351,15 @@
     "hide": "إخفاء",
     "noDepartment": "بدون قسم",
     "confirmDeactivate": "إيقاف وصول {{name}}؟ ستبقى مهامه كما هي.",
-    "failedFor": "تعذّر إنشاء {{name}}: {{error}}"
+    "failedFor": "تعذّر إنشاء {{name}}: {{error}}",
+    "team": "الفريق",
+    "teams": "الفرق ومديروها",
+    "noManager": "بلا مدير",
+    "taskLabels": "تصنيفات المهام",
+    "newLabel": "تصنيف جديد",
+    "backup": "نسخة احتياطية",
+    "backupHint": "ملف Excel بكل المهام والمشاريع والجولات والطلبات والأشخاص والسجل. الملفات والصور غير مشمولة. نزّله مرة كل شهر.",
+    "backupDownload": "تنزيل ملف Excel"
   },
   "bulk": {
     "selected": "تم تحديد {{n}}",

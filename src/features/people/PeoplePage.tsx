@@ -1,4 +1,5 @@
 import { Copy, Eye, EyeOff, KeyRound, ListPlus, Search, UserPlus } from 'lucide-react'
+import { LabelsAdmin, TeamChips } from './LabelsAdmin'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Avatar, Tag } from '@/components/ui/bits'
@@ -55,7 +56,7 @@ export function PeoplePage() {
             <tr>
               <th className="px-4 py-2 text-start font-medium">{t('people.fullName')}</th>
               <th className="px-2 text-start font-medium">{t('people.role')}</th>
-              <th className="px-2 text-start font-medium">{t('people.department')}</th>
+              <th className="px-2 text-start font-medium">{t('people.team')}</th>
               <th className="px-2 text-start font-medium">{t('people.phone')}</th>
               <th className="px-2 text-start font-medium">{t('people.password')}</th>
               <th className="w-10" />
@@ -83,11 +84,7 @@ export function PeoplePage() {
                     </select>
                   </td>
                   <td className="px-2">
-                    <select value={p.department_id ?? ''} onChange={(e) => update.mutate({ id: p.id, department_id: e.target.value || null })}
-                      className="h-8 max-w-[170px] rounded border border-transparent bg-transparent px-1 hover:border-border">
-                      <option value="">{t('people.noDepartment')}</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{pick(d)}</option>)}
-                    </select>
+                    <TeamChips person={p} />
                   </td>
                   <td className="px-2">
                     <input defaultValue={p.phone ?? ''} dir="ltr" key={p.phone ?? ''}
@@ -118,6 +115,8 @@ export function PeoplePage() {
           </tbody>
         </table>
       </div>
+
+      <LabelsAdmin people={profiles} />
 
       <AddPersonDialog open={adding} onOpenChange={setAdding} onDone={setResults} />
       <ImportDialog open={importing} onOpenChange={setImporting} onDone={setResults} departments={departments} deptName={(id) => pick(deptById.get(id))} />
