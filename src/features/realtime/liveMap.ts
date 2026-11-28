@@ -1,0 +1,20 @@
+/** Which screens (query keys) to refresh when a table changes. */
+const TASK_VIEWS = ['tasks', 'task', 'subtasks', 'summary', 'activity', 'projects', 'stalled']
+
+const MAP: Record<string, string[]> = {
+  tasks: TASK_VIEWS,
+  // Adding or removing a person changes what they can see.
+  task_people: TASK_VIEWS,
+  projects: ['projects', 'summary', 'stalled', 'tasks'],
+  project_rounds: ['rounds', 'projects', 'tasks'],
+  requests: ['requests', 'summary', 'tasks'],
+  comments: ['comments', 'activity'],
+  checklist_items: ['checklist', 'tasks'],
+  task_deliverables: ['deliverables', 'task'],
+  extension_requests: ['extensions', 'task', 'tasks'],
+  task_labels: ['task-labels', 'summary'],
+  profiles: ['profiles', 'summary'],
+}
+
+export const LIVE_TABLES = Object.keys(MAP)
+export const queriesFor = (table: string) => MAP[table] ?? []

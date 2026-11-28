@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0009_review_fixes.sql.
+--  0001_core.sql … 0010_realtime.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -2347,6 +2347,28 @@ grant execute on function
 to authenticated;
 -- Everything else (notify, notify_event, project_log, require_project_manager, due_reminders,
 -- queue_reminders, purge_trash, trigger functions) runs only from the database itself or pg_cron.
+
+
+-- ===== migrations/0010_realtime.sql =====
+-- =====================================================================
+--  CVI Tasks v0.1 — live updates.
+--  Every table the screens read announces its changes (Supabase Realtime),
+--  so open screens refresh by themselves. Row-level security still decides
+--  who receives what. Safe to run twice; does nothing without Realtime.
+-- =====================================================================
+do $$
+declare
+  t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then return; end if;
+  foreach t in array array['tasks','task_people','projects','project_rounds','requests','comments',
+                           'checklist_items','task_deliverables','extension_requests','task_labels','profiles'] loop
+    if not exists (select 1 from pg_publication_tables
+                    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute 'alter publication ' || 'supabase_realtime add table public.' || quote_ident(t);
+    end if;
+  end loop;
+end $$;
 
 
 -- ===== check =====
