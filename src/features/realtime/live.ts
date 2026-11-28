@@ -28,11 +28,7 @@ export function startLive(qc: QueryClient) {
   }
   channel.subscribe()
 
-  // Signing in or out changes what this person may receive: reconnect with the new identity.
-  const { data: auth } = supabase.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
-      void supabase.realtime.setAuth()
-    }
-  })
-  return () => { void supabase.removeChannel(channel); auth.subscription.unsubscribe(); window.clearTimeout(timer) }
+  // supabase-js passes the signed-in token to Realtime by itself. Never call supabase from
+  // inside onAuthStateChange: it can lock sign-in and leave the app loading forever.
+  return () => { void supabase.removeChannel(channel); window.clearTimeout(timer) }
 }
