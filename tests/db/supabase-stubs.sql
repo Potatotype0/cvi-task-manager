@@ -1,6 +1,7 @@
 -- Minimal stand-ins for the Supabase parts the migrations touch, so they run on PGlite.
 create role authenticated nologin;
 create role anon nologin;
+create role service_role nologin;
 
 create schema auth;
 create table auth.users (

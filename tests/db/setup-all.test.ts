@@ -1,0 +1,23 @@
+import { PGlite } from '@electric-sql/pglite'
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { expect, it } from 'vitest'
+import { buildSetupAll } from '../../scripts/build-setup-all.mjs'
+
+const root = path.resolve(__dirname, '../..')
+const read = (f: string) => readFileSync(path.join(root, f), 'utf8')
+const strip = (sql: string) => sql.replace(/create extension[^;]*;/gi, '').replace(/alter publication supabase_realtime[^;]*;/gi, '')
+
+it('setup-all.sql is up to date with the migrations', () => {
+  const migrations = readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
+  expect(read('supabase/setup-all.sql')).toBe(buildSetupAll(read('supabase/reset-live.sql'), migrations.map((f) => [f, read(`supabase/migrations/${f}`)])))
+})
+
+it('setup-all.sql runs in one paste, then the seed', async () => {
+  const db = new PGlite()
+  await db.exec(read('tests/db/supabase-stubs.sql'))
+  await db.exec(strip(read('supabase/setup-all.sql')))      // one go, like the SQL editor
+  await db.exec(read('supabase/seed/staging-seed.sql'))
+  const r = await db.query<{ n: number }>(`select count(*)::int as n from public.tasks`)
+  expect(r.rows[0].n).toBe(67)
+})
