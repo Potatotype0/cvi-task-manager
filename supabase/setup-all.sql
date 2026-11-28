@@ -19,6 +19,13 @@
 -- Other old staff logins stay in Authentication > Users; delete them there
 -- by hand if they are not coming back.
 
+-- File-storage rules live in the storage schema, so dropping public leaves them behind.
+drop policy if exists task_files_read     on storage.objects;
+drop policy if exists task_files_write    on storage.objects;
+drop policy if exists task_files_delete   on storage.objects;
+drop policy if exists request_files_read  on storage.objects;
+drop policy if exists request_files_write on storage.objects;
+
 drop schema if exists public cascade;
 create schema public;
 grant usage on schema public to postgres, anon, authenticated, service_role;

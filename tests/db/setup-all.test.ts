@@ -21,3 +21,12 @@ it('setup-all.sql runs in one paste, then the seed', async () => {
   const r = await db.query<{ n: number }>(`select count(*)::int as n from public.tasks`)
   expect(r.rows[0].n).toBe(67)
 })
+
+it('setup-all.sql runs again on a database that already has it (file rules included)', async () => {
+  const db = new PGlite()
+  await db.exec(read('tests/db/supabase-stubs.sql'))
+  await db.exec(strip(read('supabase/setup-all.sql')))
+  await db.exec(strip(read('supabase/setup-all.sql')))
+  const r = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'storage' and tablename = 'objects'`)
+  expect(r.rows[0].n).toBe(5)
+})
