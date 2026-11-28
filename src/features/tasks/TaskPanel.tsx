@@ -127,9 +127,9 @@ function TaskPanel({ id }: { id: string }) {
         <SheetClose asChild><button aria-label={t('common.close')} className="press flex size-9 items-center justify-center rounded-md bg-raised hover:bg-sand"><X className="size-[17px]" /></button></SheetClose>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Main column */}
-        <div className="scrollbar-thin min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
             {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
             {manage ? (
@@ -172,7 +172,7 @@ function TaskPanel({ id }: { id: string }) {
         </div>
 
         {/* Properties column */}
-        <aside className="shrink-0 border-b border-border bg-raised/60 px-5 py-3 md:w-[300px] md:overflow-y-auto md:border-b-0 md:border-s md:py-5">
+        <aside className="shrink-0 border-t border-border bg-raised/60 px-5 py-3 md:w-[300px] md:overflow-y-auto md:border-t-0 md:border-s md:py-5">
           <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
             const before = task.status
             if (s !== 'done') return patch({ status: s })

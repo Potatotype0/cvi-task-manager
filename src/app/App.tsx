@@ -22,12 +22,12 @@ export function App() {
 
   let body
   if (loading) {
-    body = <div className="flex h-screen items-center justify-center text-muted"><Loader2 className="size-6 animate-spin" /></div>
+    body = <div className="flex h-screen h-dvh items-center justify-center text-muted"><Loader2 className="size-6 animate-spin" /></div>
   } else if (!session) {
     body = <LoginPage />
   } else if (!me || !me.active) {
     body = (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 text-center">
+      <div className="flex h-screen h-dvh flex-col items-center justify-center gap-3 text-center">
         <p className="text-muted">{t('errors.notAllowed')}</p>
         <button className="text-gold" onClick={signOut}>{t('nav.signOut')}</button>
       </div>

@@ -10,6 +10,7 @@ import { canAssignOthers } from '@/lib/permissions'
 import { useCreateTask } from './api'
 import { parseQuickAdd } from './parseQuickAdd'
 import { useTaskPanel } from './TaskPanel'
+import { NewTaskDialog } from './NewTaskDialog'
 
 /** Type a task in one line: "render lobby @karrar #imam بكرة !عاجل" and press Enter. */
 export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
@@ -20,6 +21,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
   const create = useCreateTask()
   const panel = useTaskPanel()
   const [text, setText] = useState('')
+  const [full, setFull] = useState(false)
   const assignOthers = canAssignOthers(me)
   const usable = projects.filter((p) => !p.archived_at)
 
@@ -51,7 +53,8 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
   return (
     <section className="flex flex-col gap-2.5">
       <div className="card flex min-h-[60px] items-center gap-3 rounded-[20px] py-2 pe-2 ps-3.5">
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sand"><Plus className="size-[18px]" /></span>
+        <button type="button" onClick={() => setFull(true)} title={t('task.new')} aria-label={t('task.new')}
+          className="press flex size-9 shrink-0 items-center justify-center rounded-md bg-sand hover:bg-line"><Plus className="size-[18px]" /></button>
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t('quick.label')}</span>
           <input ref={ref} value={text} dir="auto" onChange={(e) => setText(e.target.value)}
@@ -88,6 +91,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
           </>
         )}
       </div>
+      <NewTaskDialog open={full} onOpenChange={setFull} />
     </section>
   )
 })

@@ -138,7 +138,7 @@ export function Layout() {
   )
 
   return (
-    <div className="flex h-screen overflow-hidden bg-bg">
+    <div className="flex h-screen h-dvh overflow-hidden bg-bg">
       {/* Sidebar card (desktop): right in Arabic, left in English */}
       <aside className={cn('hidden shrink-0 p-4 pe-0 md:block', collapsed ? 'w-[92px]' : 'w-[264px]')}>
         <div className="card h-full p-3.5">{renderSidebar(collapsed)}</div>

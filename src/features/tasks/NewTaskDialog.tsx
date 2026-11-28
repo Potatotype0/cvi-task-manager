@@ -92,7 +92,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
           value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('task.project')}>
             <Select value={projectId ?? ''} onChange={(e) => { setProjectId(e.target.value || null); setPhaseId(null) }}>
               <option value="">{t('task.noProject')}</option>
