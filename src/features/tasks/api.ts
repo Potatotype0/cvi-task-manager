@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
+import { prepareUpload } from './shrink'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -231,7 +232,8 @@ export function useUploadAttachments(taskId: string) {
   return useMutation({
     mutationFn: async (files: File[]) => {
       const { data: u } = await supabase.auth.getUser()
-      for (const file of files) {
+      for (const original of files) {
+        const file = await prepareUpload(original)
         const path = await uploadFile(taskId, file)
         ok(await supabase.from('attachments').insert({
           task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,

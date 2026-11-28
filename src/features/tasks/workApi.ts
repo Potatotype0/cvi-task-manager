@@ -8,6 +8,7 @@ import i18n from '@/i18n'
 import { errorKey, supabase } from '@/lib/supabase'
 import type { Label } from '@/lib/types'
 import { uploadFile } from './api'
+import { prepareUpload } from './shrink'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -101,9 +102,10 @@ export function useAddDeliverable(taskId: string) {
     mutationFn: async (input: { kind: 'link'; link: string } | { kind: 'answer'; answer: string } | { kind: 'file'; file: File }) => {
       const { data: u } = await supabase.auth.getUser()
       if (input.kind === 'file') {
-        const path = await uploadFile(taskId, input.file)
+        const file = await prepareUpload(input.file)
+        const path = await uploadFile(taskId, file)
         const att = ok(await supabase.from('attachments').insert({
-          task_id: taskId, path, name: input.file.name, mime: input.file.type || null, size_bytes: input.file.size, uploaded_by: u.user?.id,
+          task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,
         }).select('id').single()) as { id: string }
         ok(await supabase.from('task_deliverables').insert({ task_id: taskId, kind: 'file', attachment_id: att.id, created_by: u.user?.id }))
       } else {

@@ -6,7 +6,9 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePhases, useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
-import { addWorkdays, toDueAt, todayISO } from '@/lib/dates'
+import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
+import { usePeople } from '@/features/people/api'
+import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type Priority, type TaskStatus } from '@/lib/types'
 import { useCreateTask } from './api'
@@ -19,8 +21,9 @@ import { useTaskPanel } from './TaskPanel'
 export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null }
 
 export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults }) {
-  const { t, pick } = useT()
+  const { t, pick, locale } = useT()
   const me = useMe()
+  const { byId } = usePeople()
   const create = useCreateTask()
   const panel = useTaskPanel()
   const { data: projects = [] } = useProjects()
@@ -69,7 +72,11 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     }, {
       onSuccess: async (task) => {
         if (labelIds.length) await setTaskLabels(task.id, labelIds).catch(() => {})
-        toast.success(t('task.created'), { action: { label: t('common.more'), onClick: () => panel.open(task.id) } })
+        // Right after giving a task: one tap to tell the person on WhatsApp.
+        const person = forOther ? byId.get(assignees[0]) : null
+        toast.success(t('task.created'), person
+          ? { duration: 10_000, action: { label: t('whatsapp.send'), onClick: () => window.open(whatsappLink(person.phone, taskMessage(title.trim(), due ? formatDue(due, locale) : null, task.id, `${location.origin}${location.pathname}`)), '_blank') } }
+          : { action: { label: t('common.more'), onClick: () => panel.open(task.id) } })
         onOpenChange(false)
       },
     })

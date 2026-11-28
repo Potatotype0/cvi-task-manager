@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, CheckCircle2, CornerUpLeft, Link2, Loader2, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
+import { Check, CheckCircle2, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -13,7 +13,8 @@ import { usePeople } from '@/features/people/api'
 import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDateTime } from '@/lib/dates'
+import { formatDateTime, formatDue } from '@/lib/dates'
+import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
@@ -112,6 +113,8 @@ function TaskPanel({ id }: { id: string }) {
           ? <span className="flex items-center gap-1.5 text-xs text-muted"><Loader2 className="size-3 animate-spin" />{t('task.saving')}</span>
           : <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex"><span className="size-1.5 rounded-full bg-fg" />{t('common.saved')}</span>}
         <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
+        <a href={whatsappLink(byId.get(task.assignee_id ?? '')?.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
+          target="_blank" rel="noreferrer" title={t('whatsapp.send')} className={iconBtn}><MessageCircle /></a>
         {manage && (
           <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
             <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),

@@ -17,3 +17,12 @@ describe('WhatsApp button link', () => {
     expect(whatsappLink('12', 'x')).toBe('https://wa.me/?text=x')
   })
 })
+
+describe('task message', () => {
+  it('carries title, deadline and a link back to the task', async () => {
+    const { taskMessage } = await import('@/features/tasks/whatsapp')
+    expect(taskMessage('Facade sheet', 'Tue 1 Dec', 'abc', 'https://cvi-tasks.pages.dev/'))
+      .toBe('Facade sheet\nTue 1 Dec\nhttps://cvi-tasks.pages.dev/#/?task=abc')
+    expect(taskMessage('Facade sheet', null, 'abc', 'https://x/')).toBe('Facade sheet\nhttps://x/#/?task=abc')
+  })
+})

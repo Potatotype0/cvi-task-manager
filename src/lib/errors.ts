@@ -12,6 +12,7 @@ export function errorKey(e: unknown): string {
   if (msg.includes('ROUND_CLOSED')) return 'errors.roundClosed'
   if (msg.includes('cannot assign to this person') || msg.includes('members can only create tasks')) return 'errors.cannotAssign'
   if (msg.includes('LEAD_MUST_BE_MANAGER')) return 'errors.leadMustBeManager'
+  if (msg.includes('FILE_TOO_BIG')) return 'errors.fileTooBig'
   if (msg.includes('not invited')) return 'errors.notInvited'
   if (msg.includes('Invalid login')) return 'errors.badLogin'
   if (msg.includes('row-level security') || msg.includes('Only the') || msg.includes('only ')) return 'errors.notAllowed'

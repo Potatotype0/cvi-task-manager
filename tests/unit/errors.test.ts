@@ -16,6 +16,7 @@ describe('database messages become friendly keys', () => {
     expect(k('LEAD_MUST_BE_MANAGER')).toBe('errors.leadMustBeManager')
     expect(k('only the assignee can move this task')).toBe('errors.notAllowed')
     expect(k('only managers can tag')).toBe('errors.notAllowed')
+    expect(k('FILE_TOO_BIG')).toBe('errors.fileTooBig')
   })
   it('keeps the old ones', () => {
     expect(k('CHECKLIST_INCOMPLETE')).toBe('errors.checklist')

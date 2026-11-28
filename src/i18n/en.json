@@ -369,7 +369,8 @@
     "roundClosed": "This round is closed. Its tasks are read-only",
     "cannotAssign": "You can't give a task to this person",
     "leadMustBeManager": "The project lead must be a manager",
-    "lostAccess": "You no longer have access to this task"
+    "lostAccess": "You no longer have access to this task",
+    "fileTooBig": "The file is over 10 MB. Add a link to it instead"
   },
   "quick": {
     "label": "Quick add a task",
@@ -466,5 +467,16 @@
   },
   "whatsapp": {
     "send": "Send on WhatsApp"
+  },
+  "pwa": {
+    "guideTitle": "Add the app to your Home Screen",
+    "guideWhy": "On iPhone, notifications only arrive when you open the app from the Home Screen. One step:",
+    "step1": "Tap Share in Safari (the square with an arrow)",
+    "step2": "Choose \"Add to Home Screen\"",
+    "step3": "Open the app from the new icon and turn on notifications",
+    "later": "Later",
+    "turnOn": "Turn on notifications to hear about deadlines and new tasks",
+    "enable": "Turn on",
+    "blocked": "Notifications are blocked for this site. Allow them in the browser settings"
   }
 }

@@ -235,6 +235,21 @@ begin
   return v_n;
 end $$;
 
+-- A device belongs to whoever signed in on it last, in their language.
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_language text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, language)
+  select auth.uid(), p_endpoint, p_p256dh, p_auth, case when p_language = 'en' then 'en' else 'ar' end
+   where auth.uid() is not null
+  on conflict (endpoint) do update
+     set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, language = excluded.language
+$$;
+
+create or replace function public.delete_push_subscription(p_endpoint text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.push_subscriptions where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
 -- ---------------------------------------------------------------------
 --  Row Level Security
 -- ---------------------------------------------------------------------

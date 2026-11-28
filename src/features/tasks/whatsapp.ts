@@ -11,3 +11,8 @@ export function whatsappLink(phone: string | null, text: string): string {
   const n = toInternational(phone)
   return `https://wa.me/${n ?? ''}?text=${encodeURIComponent(text)}`
 }
+
+/** The text sent with a task: title, deadline and a link that opens it in the app. */
+export function taskMessage(title: string, due: string | null, taskId: string, origin: string) {
+  return [title, due, `${origin}#/?task=${taskId}`].filter(Boolean).join('\n')
+}

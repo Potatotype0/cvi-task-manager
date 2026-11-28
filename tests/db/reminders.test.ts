@@ -114,3 +114,18 @@ describe('event notifications', () => {
     expect((await as(db, u.m1, `select distinct user_id from public.notifications`)).map((r: any) => r.user_id)).toEqual([u.m1])
   })
 })
+
+describe('devices', () => {
+  it('saves a device for the signed-in person and moves it on a new sign-in', async () => {
+    await as(db, u.m1, `select public.save_push_subscription('https://push.example/1', 'k', 'a', 'ar')`)
+    await as(db, u.m2, `select public.save_push_subscription('https://push.example/1', 'k2', 'a2', 'en')`)
+    const rows = await as(db, null, `select user_id, language from public.push_subscriptions where endpoint = 'https://push.example/1'`)
+    expect(rows).toEqual([{ user_id: u.m2, language: 'en' }])
+  })
+  it('removes only your own device', async () => {
+    await as(db, u.m1, `select public.delete_push_subscription('https://push.example/1')`)
+    expect(await as(db, null, `select id from public.push_subscriptions`)).toHaveLength(1)
+    await as(db, u.m2, `select public.delete_push_subscription('https://push.example/1')`)
+    expect(await as(db, null, `select id from public.push_subscriptions`)).toHaveLength(0)
+  })
+})
