@@ -6,6 +6,9 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { PeoplePage } from '@/features/people/PeoplePage'
 import { ProjectPage } from '@/features/projects/ProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { ArchivePage } from '@/features/projects/ArchivePage'
+import { TrashPage } from '@/features/projects/TrashPage'
+import { isManagerRole } from '@/lib/permissions'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
 import { Layout } from './Layout'
@@ -35,6 +38,8 @@ export function App() {
             <Route index element={<MyTasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />
+            <Route path="archive" element={<ArchivePage />} />
+            {isManagerRole(me) && <Route path="trash" element={<TrashPage />} />}
             {me.role === 'admin' && <Route path="people" element={<PeoplePage />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

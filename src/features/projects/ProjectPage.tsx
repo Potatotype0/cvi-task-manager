@@ -16,6 +16,9 @@ import { managesProject } from '@/lib/permissions'
 import { STATUSES, type TaskStatus } from '@/lib/types'
 import { useColumns, useDeleteColumn, useDeletePhase, usePhases, useProject, useSaveColumn, useSavePhase, useSaveProject } from './api'
 import { ProjectDialog } from './ProjectDialog'
+import { useRounds } from './lifecycleApi'
+import { LifecycleActions, RoundTabs, SinceYouLeftCard, StallBanner } from './ProjectLife'
+import { useTaskPanel } from '@/features/tasks/TaskPanel'
 
 export function ProjectPage() {
   const { id = '' } = useParams()
@@ -31,8 +34,13 @@ export function ProjectPage() {
   const [newTask, setNewTask] = useState<NewTaskDefaults | null>(null)
   const [editing, setEditing] = useState(false)
   const [structure, setStructure] = useState(false)
+  const { data: rounds = [] } = useRounds(id)
+  const [roundPick, setRoundPick] = useState<string | null>(null)
+  const panel = useTaskPanel()
+  const round = roundPick ?? rounds[rounds.length - 1]?.id ?? null
+  const roundClosed = !!rounds.find((r) => r.id === round)?.closed_at
 
-  const visible = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase)), [tasks, phase])
+  const visible = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
 
   if (isLoading) return <div className="p-6"><Skeleton className="h-10 w-72" /></div>
   if (!project) return <EmptyState title={t('errors.notAllowed')} />
@@ -56,9 +64,10 @@ export function ProjectPage() {
             <>
               <Button size="sm" variant="ghost" onClick={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Settings /></Button>
+              <LifecycleActions project={project} rounds={rounds} tasks={tasks} />
             </>
           )}
-          <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>
+          {project.status !== 'completed' && <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>}
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="flex rounded-full border border-line bg-surface p-1">
@@ -69,12 +78,17 @@ export function ProjectPage() {
               </button>
             ))}
           </div>
+          <RoundTabs rounds={rounds} value={round} onChange={setRoundPick} />
+          {roundClosed && <span className="rounded-full bg-raised px-3 py-1 text-xs text-muted">{t('projects.roundClosed')}</span>}
           <Select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-8 w-auto">
             <option value="">{t('projects.allPhases')}</option>
             {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
           </Select>
         </div>
       </div>
+
+      <StallBanner project={project} canRun={manage} />
+      <SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} />
 
       <div className="min-h-0 flex-1">
         {view === 'board'

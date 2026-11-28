@@ -14,7 +14,9 @@
     "themeLight": "Light mode",
     "menu": "Menu",
     "pinned": "Projects",
-    "collapse": "Collapse menu"
+    "collapse": "Collapse menu",
+    "archive": "Archive",
+    "trash": "Trash"
   },
   "auth": {
     "title": "Sign in",
@@ -151,7 +153,29 @@
     "archive": "Archive project",
     "unarchive": "Restore project",
     "noPhase": "No phase",
-    "allPhases": "All phases"
+    "allPhases": "All phases",
+    "close": "Close project",
+    "closeNote": "Closing note (required)",
+    "closeOpenTasks": "{{n}} unfinished tasks will stay in round R{{r}} as they are",
+    "closedUndo": "Project closed and archived",
+    "reopen": "Reopen as R{{n}}",
+    "pause": "Pause",
+    "pauseNote": "Where did we stop, and why? (required)",
+    "pausedUndo": "Project paused",
+    "resume": "Resume",
+    "paused": "Paused",
+    "sinceYouLeft": "Since you left",
+    "stoppedNote": "Where we stopped",
+    "doneBefore": "Done before the pause",
+    "stillOpen": "Still open",
+    "latestFiles": "Latest files",
+    "lastTouched": "Last worked on by {{name}}",
+    "stalled": "No activity for 14 days. Pause it?",
+    "archiveSearch": "Search by name, client or year",
+    "archiveEmpty": "No closed projects yet",
+    "round": "R{{n}}",
+    "roundClosed": "This round is closed. Read-only",
+    "closedOn": "Closed on {{date}}"
   },
   "task": {
     "new": "New task",
@@ -363,5 +387,13 @@
     "search": "Search",
     "close": "Close",
     "sidebar": "Menu"
+  },
+  "trash": {
+    "title": "Trash",
+    "daysLeft": "Deleted for good in {{n}} days",
+    "restore": "Restore",
+    "empty": "Trash is empty",
+    "tasks": "Tasks",
+    "projects": "Projects"
   }
 }

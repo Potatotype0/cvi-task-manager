@@ -49,9 +49,15 @@ export interface Project {
   department_id: string | null
   track_hours: boolean
   archived_at: string | null
+  paused_at: string | null
+  pause_note: string | null
+  resumed_at: string | null
+  deleted_at: string | null
   created_by: string | null
   created_at: string
 }
+
+export interface Round { id: string; project_id: string; number: number; started_at: string; closed_at: string | null; closed_by: string | null; close_note: string | null }
 
 export interface Phase { id: string; project_id: string; name_ar: string; name_en: string; position: number; start_date: string | null; end_date: string | null }
 

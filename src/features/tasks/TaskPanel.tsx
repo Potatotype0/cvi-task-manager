@@ -20,6 +20,7 @@ import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSet
 import { Checklist } from './Checklist'
 import { DeadlineBanner, Deliverables, DueInput, LabelsField, NeedsPicker, TagPeople } from './TaskWork'
 import { undoable } from '@/components/UndoToast'
+import { useRounds } from '@/features/projects/lifecycleApi'
 import { Files } from './Files'
 import { DateInput, PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
 import { RichText } from './RichText'
@@ -60,6 +61,7 @@ function TaskPanel({ id }: { id: string }) {
   const { data: task, isLoading } = useTask(id)
   const { data: project } = useProject(task?.project_id ?? undefined)
   const { data: phases = [] } = usePhases(task?.project_id)
+  const { data: rounds = [] } = useRounds(task?.project_id ?? undefined)
   const { byId } = usePeople()
   const update = useUpdateTask()
   const setAssignees = useSetAssignees()
@@ -76,11 +78,13 @@ function TaskPanel({ id }: { id: string }) {
   if (isLoading) return <div className="flex flex-1 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted" /></div>
   if (!task) return <div className="p-6 text-muted">{t('errors.notAllowed')}</div>
 
-  const manage = canManageTask(me, task)
+  // A task in a closed round is history: read-only for everyone.
+  const closedRound = !!rounds.find((r) => r.id === task.round_id)?.closed_at
+  const manage = canManageTask(me, task) && !closedRound
   const review = canReview(me, task)
   const assignees = assigneeIds(task)
   const isAssignee = assignees.includes(me.id)
-  const canWork = manage || isAssignee || task.reviewer_id === me.id
+  const canWork = !closedRound && (manage || isAssignee || task.reviewer_id === me.id)
   const patch = (p: Partial<Task>) => update.mutate({ id: task.id, patch: p })
   const phase = phases.find((p) => p.id === task.phase_id)
 
@@ -144,7 +148,7 @@ function TaskPanel({ id }: { id: string }) {
             </section>
 
             {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
-            <Checklist taskId={task.id} canEdit={manage} canWork canAdd />
+            <Checklist taskId={task.id} canEdit={manage} canWork={!closedRound} canAdd={!closedRound} />
             <Deliverables task={task} />
             <Files taskId={task.id} canManage={manage} />
             <TagPeople task={task} />

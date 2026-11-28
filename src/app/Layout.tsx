@@ -1,6 +1,7 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { isManagerRole } from '@/lib/permissions'
 import logo from '@/assets/logo.png'
 import { Avatar, projectTint } from '@/components/ui/bits'
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
@@ -55,6 +56,8 @@ export function Layout() {
   const links = [
     { to: '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: openCount },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
+    { to: '/archive', label: t('nav.archive'), icon: <Archive /> },
+    ...(isManagerRole(me) ? [{ to: '/trash', label: t('nav.trash'), icon: <Trash2 /> }] : []),
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
 

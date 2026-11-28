@@ -36,7 +36,7 @@ export function ProjectsPage() {
     return m
   }, [tasks])
 
-  const list = (projects ?? []).filter((p) => showArchived || !p.archived_at)
+  const list = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed')))
 
   return (
     <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
