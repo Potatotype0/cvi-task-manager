@@ -1,0 +1,155 @@
+/**
+ * v0.1 task pieces: "Got it", tags, labels, deliverables and extensions.
+ * The database enforces every rule; these hooks only call it.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import i18n from '@/i18n'
+import { errorKey, supabase } from '@/lib/supabase'
+import type { Label } from '@/lib/types'
+import { uploadFile } from './api'
+
+const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
+const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
+
+export type DeliverableKind = 'file' | 'link' | 'answer'
+export const DELIVERABLE_KINDS: DeliverableKind[] = ['file', 'link', 'answer']
+
+export interface Deliverable {
+  id: string; task_id: string; kind: DeliverableKind; link: string | null; answer: string | null
+  attachment_id: string | null; created_by: string | null; created_at: string
+  attachments?: { name: string; path: string } | null
+}
+
+export interface ExtensionRequest {
+  id: string; task_id: string; requested_by: string | null; new_due_at: string; reason: string
+  status: 'pending' | 'approved' | 'declined'; decided_by: string | null; decided_at: string | null; created_at: string
+}
+
+function useRefresh() {
+  const qc = useQueryClient()
+  return (taskId: string) => {
+    qc.invalidateQueries({ queryKey: ['task', taskId] })
+    qc.invalidateQueries({ queryKey: ['tasks'] })
+    qc.invalidateQueries({ queryKey: ['activity'] })
+    qc.invalidateQueries({ queryKey: ['deliverables', taskId] })
+    qc.invalidateQueries({ queryKey: ['extensions', taskId] })
+    qc.invalidateQueries({ queryKey: ['task-labels', taskId] })
+  }
+}
+
+export function useAcknowledge() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (taskId: string) => { ok(await supabase.rpc('acknowledge_task', { p_task: taskId })) },
+    onError: fail,
+    onSettled: (_d, _e, taskId) => refresh(taskId),
+  })
+}
+
+export function useTagPerson() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ taskId, userId, tag }: { taskId: string; userId: string; tag: boolean }) => {
+      ok(await supabase.rpc(tag ? 'tag_person' : 'untag_person', { p_task: taskId, p_user: userId }))
+    },
+    onError: fail,
+    onSettled: (_d, _e, v) => refresh(v.taskId),
+  })
+}
+
+export function useLabels() {
+  return useQuery({
+    queryKey: ['labels'], staleTime: 10 * 60_000,
+    queryFn: async () => ok(await supabase.from('labels').select('*').order('kind').order('position')) as Label[],
+  })
+}
+
+export function useTaskLabels(taskId: string | null) {
+  return useQuery({
+    queryKey: ['task-labels', taskId], enabled: !!taskId,
+    queryFn: async () => (ok(await supabase.from('task_labels').select('label_id').eq('task_id', taskId!)) as { label_id: string }[]).map((r) => r.label_id),
+  })
+}
+
+export async function setTaskLabels(taskId: string, labelIds: string[], current: string[] = []) {
+  const add = labelIds.filter((id) => !current.includes(id))
+  const remove = current.filter((id) => !labelIds.includes(id))
+  if (remove.length) ok(await supabase.from('task_labels').delete().eq('task_id', taskId).in('label_id', remove))
+  if (add.length) ok(await supabase.from('task_labels').insert(add.map((label_id) => ({ task_id: taskId, label_id }))))
+}
+
+export function useSetTaskLabels() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: ({ taskId, labelIds, current }: { taskId: string; labelIds: string[]; current: string[] }) => setTaskLabels(taskId, labelIds, current),
+    onError: fail,
+    onSettled: (_d, _e, v) => refresh(v.taskId),
+  })
+}
+
+export function useDeliverables(taskId: string | null) {
+  return useQuery({
+    queryKey: ['deliverables', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('task_deliverables').select('*, attachments(name, path)').eq('task_id', taskId!).order('created_at')) as Deliverable[],
+  })
+}
+
+export function useAddDeliverable(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (input: { kind: 'link'; link: string } | { kind: 'answer'; answer: string } | { kind: 'file'; file: File }) => {
+      const { data: u } = await supabase.auth.getUser()
+      if (input.kind === 'file') {
+        const path = await uploadFile(taskId, input.file)
+        const att = ok(await supabase.from('attachments').insert({
+          task_id: taskId, path, name: input.file.name, mime: input.file.type || null, size_bytes: input.file.size, uploaded_by: u.user?.id,
+        }).select('id').single()) as { id: string }
+        ok(await supabase.from('task_deliverables').insert({ task_id: taskId, kind: 'file', attachment_id: att.id, created_by: u.user?.id }))
+      } else {
+        ok(await supabase.from('task_deliverables').insert({ task_id: taskId, created_by: u.user?.id, ...input }))
+      }
+    },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
+export function useRemoveDeliverable(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (id: string) => { ok(await supabase.from('task_deliverables').delete().eq('id', id)) },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
+export function useExtensions(taskId: string | null) {
+  return useQuery({
+    queryKey: ['extensions', taskId], enabled: !!taskId,
+    queryFn: async () => ok(await supabase.from('extension_requests').select('*').eq('task_id', taskId!).order('created_at')) as ExtensionRequest[],
+  })
+}
+
+export function useRequestExtension(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ newDueAt, reason }: { newDueAt: string; reason: string }) => {
+      ok(await supabase.rpc('request_extension', { p_task: taskId, p_new_due: newDueAt, p_reason: reason }))
+    },
+    onSuccess: () => toast.success(i18n.t('task.extensionSent')),
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
+export function useDecideExtension(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ id, approve }: { id: string; approve: boolean }) => {
+      ok(await supabase.rpc('decide_extension', { p_request: id, p_approve: approve }))
+    },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}

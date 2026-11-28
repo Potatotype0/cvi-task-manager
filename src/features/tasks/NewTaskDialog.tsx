@@ -6,11 +6,14 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePhases, useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
-import { addWorkdays, todayISO } from '@/lib/dates'
-import { canAssignOthers, managesProject } from '@/lib/permissions'
+import { addWorkdays, toDueAt, todayISO } from '@/lib/dates'
+import { canAssignOthers, canAssignTo, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type Priority, type TaskStatus } from '@/lib/types'
 import { useCreateTask } from './api'
-import { DateInput, PeoplePicker } from './pickers'
+import { PeoplePicker } from './pickers'
+import { DueInput, NeedsPicker } from './TaskWork'
+import { setTaskLabels, useLabels, type DeliverableKind } from './workApi'
+import { cn } from '@/lib/cn'
 import { useTaskPanel } from './TaskPanel'
 
 export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null }
@@ -29,6 +32,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [priority, setPriority] = useState<Priority>('medium')
   const [due, setDue] = useState<string | null>(null)
   const [approval, setApproval] = useState(true)
+  const [needs, setNeeds] = useState<DeliverableKind[]>([])
+  const [labelIds, setLabelIds] = useState<string[]>([])
+  const { data: labels = [] } = useLabels()
   const { data: phases = [] } = usePhases(projectId)
   const assignOthers = canAssignOthers(me)
 
@@ -41,21 +47,28 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setAssignees(assignOthers && defaults.projectId ? [] : [me.id])
     setReviewer([me.id])
     setPriority('medium')
-    setDue(addWorkdays(todayISO(), 2))
+    setDue(toDueAt(addWorkdays(todayISO(), 2)))
     setApproval(assignOthers) // a personal to-do doesn't need approval
+    setNeeds([])
+    setLabelIds([])
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Members add tasks only to projects they can see; managers to projects they manage or see.
   const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === defaults.projectId))
 
+  // A task given to someone else must have a deadline (the database refuses it too).
+  const forOther = !!assignees[0] && assignees[0] !== me.id
+  const missingDue = forOther && !due
+
   const submit = () => {
-    if (!title.trim()) return
+    if (!title.trim() || missingDue) return
     create.mutate({
-      title: title.trim(), project_id: projectId, phase_id: phaseId, priority, due_date: due,
+      title: title.trim(), project_id: projectId, phase_id: phaseId, priority, due_at: due, required_deliverables: needs,
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
       assignees, reviewer_id: approval ? reviewer[0] ?? me.id : null, approval_required: approval,
     }, {
-      onSuccess: (task) => {
+      onSuccess: async (task) => {
+        if (labelIds.length) await setTaskLabels(task.id, labelIds).catch(() => {})
         toast.success(t('task.created'), { action: { label: t('common.more'), onClick: () => panel.open(task.id) } })
         onOpenChange(false)
       },
@@ -66,7 +79,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
       footer={<>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-        <Button variant="primary" onClick={submit} disabled={!title.trim() || create.isPending}>{t('common.create')}</Button>
+        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
@@ -86,7 +99,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
           </Field>
           <Field label={t('task.assignees')}>
             <div className="flex h-9 items-center rounded-md border border-border px-1">
-              <PeoplePicker value={assignees} onChange={setAssignees} filter={assignOthers ? undefined : (p) => p.id === me.id} />
+              <PeoplePicker multiple={false} value={assignees} onChange={setAssignees} filter={(p) => p.active && canAssignTo(me, p)} />
             </div>
           </Field>
           <Field label={t('task.priority')}>
@@ -94,8 +107,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               {PRIORITIES.map((p) => <option key={p} value={p}>{t(`priority.${p}`)}</option>)}
             </Select>
           </Field>
-          <Field label={t('task.due')}>
-            <div className="flex h-9 items-center rounded-md border border-border"><DateInput value={due} onChange={setDue} className="w-full" /></div>
+          <Field label={t('task.deadline')}>
+            <DueInput value={due} onChange={setDue} />
+            {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
           </Field>
           <Field label={t('task.reviewer')}>
             <div className="flex h-9 items-center rounded-md border border-border px-1">
@@ -103,6 +117,20 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             </div>
           </Field>
         </div>
+        <Field label={t('task.needs')}><NeedsPicker value={needs} onChange={setNeeds} /></Field>
+        {labels.length > 0 && (
+          <Field label={t('task.labels')}>
+            <div className="flex flex-wrap gap-1.5">
+              {labels.map((l) => {
+                const on = labelIds.includes(l.id)
+                return (
+                  <button key={l.id} type="button" aria-pressed={on} onClick={() => setLabelIds(on ? labelIds.filter((x) => x !== l.id) : [...labelIds, l.id])}
+                    className={cn('press h-8 rounded-full px-3 text-[13px]', on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>{pick(l)}</button>
+                )
+              })}
+            </div>
+          </Field>
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} className="accent-[hsl(var(--gold))]" />
           {t('task.approval')} <span className="text-xs text-muted">— {t('task.approvalHint')}</span>

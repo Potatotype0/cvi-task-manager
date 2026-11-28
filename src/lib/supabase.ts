@@ -31,14 +31,4 @@ export function makePassword() {
 }
 
 /** Database error codes raised by our rules, mapped to translation keys. */
-export function errorKey(e: unknown): string {
-  const msg = (e as { message?: string })?.message ?? String(e)
-  if (msg.includes('CHECKLIST_INCOMPLETE')) return 'errors.checklist'
-  if (msg.includes('NEEDS_APPROVAL')) return 'errors.needsApproval'
-  if (msg.includes('COMMENT_REQUIRED')) return 'errors.commentRequired'
-  if (msg.includes('not invited')) return 'errors.notInvited'
-  if (msg.includes('Invalid login')) return 'errors.badLogin'
-  if (msg.includes('row-level security') || msg.includes('Only the')) return 'errors.notAllowed'
-  if (msg.includes('Failed to fetch')) return 'errors.offline'
-  return 'errors.generic'
-}
+export { errorKey } from './errors'

@@ -76,6 +76,9 @@ export interface Task {
   due_at: string | null
   assignee_id: string | null
   given_by: string | null
+  acknowledged_at: string | null
+  required_deliverables: ('file' | 'link' | 'answer')[]
+  round_id: string | null
   estimate_hours: number | null
   tags: string[]
   sort_order: number

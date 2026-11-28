@@ -18,6 +18,8 @@ import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
 import { Checklist } from './Checklist'
+import { DeadlineBanner, Deliverables, DueInput, LabelsField, NeedsPicker, TagPeople } from './TaskWork'
+import { undoable } from '@/components/UndoToast'
 import { Files } from './Files'
 import { DateInput, PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
 import { RichText } from './RichText'
@@ -61,8 +63,14 @@ function TaskPanel({ id }: { id: string }) {
   const { byId } = usePeople()
   const update = useUpdateTask()
   const setAssignees = useSetAssignees()
-  const { open } = useTaskPanel()
+  const { open, close } = useTaskPanel()
   const [title, setTitle] = useState('')
+  // Untagged while the panel is open: the next fetch comes back empty.
+  const [hadTask, setHadTask] = useState(false)
+  useEffect(() => {
+    if (task) setHadTask(true)
+    else if (hadTask && !isLoading) { toast(t('errors.lostAccess')); close() }
+  }, [task, isLoading]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (task) setTitle(task.title) }, [task?.title]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) return <div className="flex flex-1 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted" /></div>
@@ -102,7 +110,9 @@ function TaskPanel({ id }: { id: string }) {
         <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
         {manage && (
           <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
-            <MenuItem danger onSelect={() => { patch({ deleted_at: new Date().toISOString() }); toast(t('task.trashed')) }}>
+            <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => {}),
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))}>
               <Trash2 /> {t('common.moveToTrash')}
             </MenuItem>
           </Menu>
@@ -123,6 +133,8 @@ function TaskPanel({ id }: { id: string }) {
                 className="bidi w-full resize-none bg-transparent text-[26px] font-semibold leading-snug outline-none [field-sizing:content]" />
             ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
 
+            <DeadlineBanner task={task} />
+
             <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={byId.get(task.reviewer_id ?? '')?.full_name} />
 
             <section>
@@ -132,8 +144,10 @@ function TaskPanel({ id }: { id: string }) {
             </section>
 
             {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
-            <Checklist taskId={task.id} canEdit={manage} canWork={canWork} />
+            <Checklist taskId={task.id} canEdit={manage} canWork canAdd />
+            <Deliverables task={task} />
             <Files taskId={task.id} canManage={manage} />
+            <TagPeople task={task} />
 
             <Tabs.Root defaultValue="comments">
               <Tabs.List className="mb-4 flex gap-1.5">
@@ -152,7 +166,12 @@ function TaskPanel({ id }: { id: string }) {
 
         {/* Properties column */}
         <aside className="shrink-0 border-b border-border bg-raised/60 px-5 py-3 md:w-[300px] md:overflow-y-auto md:border-b-0 md:border-s md:py-5">
-          <Prop label={t('task.status')}><StatusPicker value={task.status} onChange={(s) => patch({ status: s })} disabled={!canWork} /></Prop>
+          <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
+            const before = task.status
+            if (s !== 'done') return patch({ status: s })
+            void undoable(t('task.doneUndo'), () => update.mutateAsync({ id: task.id, patch: { status: s } }).then(() => {}),
+              () => update.mutateAsync({ id: task.id, patch: { status: before } }).then(() => {}))
+          }} /></Prop>
           <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
           <Prop label={t('task.assignees')}>
             <PeoplePicker multiple={false} value={assignees} onChange={changeAssignees} disabled={!manage}
@@ -170,7 +189,9 @@ function TaskPanel({ id }: { id: string }) {
             </button>
           </Prop>
           <Prop label={t('task.start')}><DateInput value={task.start_date} onChange={(v) => patch({ start_date: v })} disabled={!manage} /></Prop>
-          <Prop label={t('task.due')}><DateInput value={task.due_date} onChange={(v) => patch({ due_date: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.deadline')}><DueInput key={task.due_at ?? 'none'} value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.needs')}><NeedsPicker value={task.required_deliverables ?? []} onChange={(v) => patch({ required_deliverables: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.labels')}><LabelsField taskId={task.id} disabled={!manage} /></Prop>
           <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
           {task.project_id && <Prop label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Prop>}
           <Prop label={t('task.estimate')}>
@@ -234,7 +255,9 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
           <b className="flex-1 text-sm font-semibold">{t('task.readyForReview')}</b>
           {!asking && (
             <>
-              <Button variant="ink" onClick={() => review.mutate({ taskId: task.id, decision: 'approved' })} disabled={review.isPending}>
+              <Button variant="ink" disabled={review.isPending} onClick={() => void undoable(t('task.approvedUndo'),
+                () => review.mutateAsync({ taskId: task.id, decision: 'approved' }).then(() => {}),
+                () => update.mutateAsync({ id: task.id, patch: { status: 'in_review' } }).then(() => {}))}>
                 <CheckCircle2 /> {t('task.approve')}
               </Button>
               <Button onClick={() => setAsking(true)}><Undo2 className="rtl:-scale-x-100" /> {t('task.requestChanges')}</Button>
@@ -247,7 +270,9 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
               className="bidi min-h-[72px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm" />
             <div className="flex gap-2">
               <Button variant="primary" disabled={!comment.trim() || review.isPending}
-                onClick={() => review.mutate({ taskId: task.id, decision: 'changes_requested', comment }, { onSuccess: () => { setAsking(false); setComment('') } })}>
+                onClick={() => void undoable(t('task.sentBackUndo'),
+                  () => review.mutateAsync({ taskId: task.id, decision: 'changes_requested', comment }).then(() => { setAsking(false); setComment('') }),
+                  () => update.mutateAsync({ id: task.id, patch: { status: 'in_review' } }).then(() => {}))}>
                 {t('task.requestChanges')}
               </Button>
               <Button variant="ghost" onClick={() => setAsking(false)}>{t('common.cancel')}</Button>

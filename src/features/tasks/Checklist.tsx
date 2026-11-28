@@ -8,7 +8,8 @@ import { errorKey } from '@/lib/supabase'
 import type { ChecklistItem } from '@/lib/types'
 import { uploadFile, useChecklist, useChecklistMutations, useSignedUrls } from './api'
 
-export function Checklist({ taskId, canEdit, canWork }: { taskId: string; canEdit: boolean; canWork: boolean }) {
+/** canEdit: change or delete any step (giver, top level). canAdd: add your own steps (anyone working on it). */
+export function Checklist({ taskId, canEdit, canWork, canAdd = canEdit }: { taskId: string; canEdit: boolean; canWork: boolean; canAdd?: boolean }) {
   const { t } = useT()
   const { data: items = [] } = useChecklist(taskId)
   const { add, update, remove } = useChecklistMutations(taskId)
@@ -44,7 +45,7 @@ export function Checklist({ taskId, canEdit, canWork }: { taskId: string; canEdi
             onDelete={() => remove.mutate(item.id)} />
         ))}
       </ul>
-      {canEdit && (
+      {canAdd && (
         <div className="mt-2 space-y-1.5">
           <div className="flex gap-2">
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('task.addItem')}

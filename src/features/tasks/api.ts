@@ -96,6 +96,8 @@ export interface NewTask {
   status?: Task['status']
   priority?: Task['priority']
   due_date?: string | null
+  due_at?: string | null
+  required_deliverables?: ('file' | 'link' | 'answer')[]
   start_date?: string | null
   reviewer_id?: string | null
   approval_required?: boolean
