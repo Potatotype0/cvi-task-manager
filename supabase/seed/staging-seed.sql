@@ -115,6 +115,50 @@ begin
   end loop;
 end $$;
 
+-- v0.1 life-cycle demo: one paused project, one closed project (R1) with its history, two requests.
+do $$
+declare
+  v_lead uuid := (select id from public.profiles where username = 'zahraa');
+  v_member uuid := (select id from public.profiles where username = 'karrar');
+  v_site uuid := (select id from public.profiles where username = 'ali.k');
+  v_closed uuid;
+  v_paused uuid;
+  i int;
+begin
+  if exists (select 1 from public.projects where code in ('CVI-24-007', 'CVI-24-040')) then return; end if;
+
+  insert into public.projects (code, name, client_name, location, type, status, start_date, lead_id, created_by,
+                               paused_at, pause_note, created_at)
+  values ('CVI-24-040', 'فيلا الجادرية', 'السيد كاظم الموسوي', 'بغداد – الجادرية', 'residential', 'on_hold', current_date - 70, v_lead, v_lead,
+          now() - interval '33 days', 'بانتظار موافقة البلدية على الارتداد الأمامي. المخططات المعمارية جاهزة حتى المرحلة الثالثة.',
+          now() - interval '70 days')
+  returning id into v_paused;
+  insert into public.tasks (title, project_id, status, priority, due_at, created_by, given_by, reviewer_id, assignee_id, approval_required, completed_at)
+  values ('المخطط المعماري – المرحلة الثالثة', v_paused, 'done', 'high', now() - interval '40 days', v_lead, v_lead, v_lead, v_member, false, now() - interval '38 days'),
+         ('Facade options for the client', v_paused, 'done', 'medium', now() - interval '36 days', v_lead, v_lead, v_lead, v_member, false, now() - interval '35 days'),
+         ('مخطط الارتداد المعدّل للبلدية', v_paused, 'todo', 'urgent', now() + interval '5 days', v_lead, v_lead, v_lead, v_member, true, null);
+
+  insert into public.projects (code, name, client_name, location, type, status, start_date, end_date, lead_id, created_by, created_at)
+  values ('CVI-24-007', 'Karada Clinic Fit-out', 'Dr. Huda Salih', 'Baghdad – Karada', 'interior', 'active', current_date - 300, current_date - 120,
+          v_lead, v_lead, now() - interval '300 days')
+  returning id into v_closed;
+  for i in 1..4 loop
+    insert into public.tasks (title, project_id, status, priority, due_at, created_by, given_by, reviewer_id, assignee_id,
+                              approval_required, completed_at)
+    values ((array['Reception desk details', 'مخطط الإنارة', 'Material schedule', 'تسليم المخططات النهائية'])[i], v_closed, 'done', 'medium',
+            now() - interval '130 days' + (i || ' days')::interval, v_lead, v_lead, v_lead, v_member, false,
+            now() - interval '125 days' + (i || ' days')::interval);
+  end loop;
+  update public.project_rounds set closed_at = now() - interval '120 days', closed_by = v_lead,
+         close_note = 'Handed over to the client; snag list closed.'
+   where project_id = v_closed;
+  update public.projects set status = 'completed' where id = v_closed;
+
+  insert into public.requests (from_id, to_id, title, note, needed_by)
+  values (v_member, v_site, 'صور الموقع للبلوك B', 'قبل اجتماع العميل يوم الخميس', now() + interval '2 days'),
+         (v_site, v_member, 'Updated stair section PDF', null, now() + interval '1 day');
+end $$;
+
 select (select count(*) from public.profiles) as people,
        (select count(*) from public.projects) as projects,
        (select count(*) from public.tasks) as tasks;
