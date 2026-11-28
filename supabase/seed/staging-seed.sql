@@ -1,5 +1,5 @@
 -- =====================================================================
---  STAGING ONLY — demo data: 10 people, 3 projects, 60 tasks.
+--  STAGING ONLY — demo data: 9 people, 3 projects, 60 tasks.
 --  Run in the cviarch-staging SQL Editor AFTER all files in migrations/.
 --  Every demo account's password is  demo1234  (visible on the People page).
 --  Never run this on the live database.
@@ -8,16 +8,15 @@
 do $$
 declare
   people text[][] := array[
-    ['admin',    'مدير النظام',       'admin',       null],
-    ['mustafa',  'مصطفى أحمد',        'top_manager', null],
-    ['zahraa',   'زهراء كاظم',        'manager',     'Office'],
-    ['hussein',  'حسين علي',          'manager',     'Site'],
-    ['karrar',   'كرار علي',          'member',      'Office'],
-    ['sara',     'Sara Hassan',       'member',      'Office'],
-    ['ahmed',    'أحمد جاسم',         'member',      'Site'],
-    ['noor',     'نور الهدى',         'member',      'Office'],
-    ['ali.k',    'علي كريم',          'member',      'Site'],
-    ['maryam',   'Maryam Saleh',      'member',      'Site']
+    ['admin',    'مدير النظام', 'admin',       null],
+    ['mahmood',  'محمود',       'top_manager', null],
+    ['adel',     'عادل',        'manager',     'Office'],
+    ['reda',     'رضا',         'manager',     'Site'],
+    ['karrar',   'كرار',        'member',      'Office'],
+    ['laith',    'ليث',         'member',      'Office'],
+    ['yasser',   'ياسر',        'member',      'Site'],
+    ['aws',      'أوس',         'member',      'Office'],
+    ['nawar',    'نوار',        'member',      'Site']
   ];
   p text[];
   v_id uuid;
@@ -55,9 +54,9 @@ select x.code, x.name, x.client, x.loc, x.type::public.project_type, 'active', c
        (select id from public.profiles where username = x.lead),
        (select id from public.profiles where username = 'admin')
 from (values
-  ('CVI-25-014', 'مجمع الإمام الحسن السكني', 'شركة الرافدين للاستثمار', 'كربلاء', 'residential', 900, 'zahraa', 'Office'),
-  ('CVI-25-021', 'Al-Mansour Office Fit-out', 'Zain Iraq', 'Baghdad – Al-Mansour', 'interior', 420, 'mustafa', 'Office'),
-  ('CVI-25-030', 'مستشفى الحلة التخصصي', 'وزارة الصحة', 'بابل', 'commercial', 1500, 'hussein', 'Site')
+  ('CVI-25-014', 'مجمع الإمام الحسن السكني', 'شركة الرافدين للاستثمار', 'كربلاء', 'residential', 900, 'adel', 'Office'),
+  ('CVI-25-021', 'Al-Mansour Office Fit-out', 'Zain Iraq', 'Baghdad – Al-Mansour', 'interior', 420, 'mahmood', 'Office'),
+  ('CVI-25-030', 'مستشفى الحلة التخصصي', 'وزارة الصحة', 'بابل', 'commercial', 1500, 'reda', 'Site')
 ) as x(code, name, client, loc, type, budget, lead, dept)
 where not exists (select 1 from public.projects where code = x.code);
 
@@ -118,9 +117,9 @@ end $$;
 -- v0.1 life-cycle demo: one paused project, one closed project (R1) with its history, two requests.
 do $$
 declare
-  v_lead uuid := (select id from public.profiles where username = 'zahraa');
+  v_lead uuid := (select id from public.profiles where username = 'adel');
   v_member uuid := (select id from public.profiles where username = 'karrar');
-  v_site uuid := (select id from public.profiles where username = 'ali.k');
+  v_site uuid := (select id from public.profiles where username = 'nawar');
   v_closed uuid;
   v_paused uuid;
   i int;
