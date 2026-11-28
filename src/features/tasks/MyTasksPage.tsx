@@ -10,6 +10,7 @@ import { assigneeIds, changesRequested, taskKey, type Project, type Task } from 
 import { useTasks } from './api'
 import { ProjectDeadlines, RecentActivity, TodayProgress, WaitingOnOthers, WeekStrip } from './MyTasksSide'
 import { QuickAdd } from './QuickAdd'
+import { FreeButton } from '@/features/people/FreeButton'
 import { useTaskPanel } from './TaskPanel'
 import { TaskRow } from './TaskRow'
 
@@ -107,6 +108,7 @@ export function MyTasksPage() {
             className="min-w-0 flex-1 bg-transparent text-sm outline-none" onKeyDown={(e) => e.key === 'Escape' && (setQ(''), e.currentTarget.blur())} />
           <span className="kbd" dir="ltr">/</span>
         </label>
+        <FreeButton />
       </header>
 
       <QuickAdd ref={quickRef} />

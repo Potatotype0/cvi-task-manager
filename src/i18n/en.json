@@ -16,7 +16,10 @@
     "pinned": "Projects",
     "collapse": "Collapse menu",
     "archive": "Archive",
-    "trash": "Trash"
+    "trash": "Trash",
+    "summary": "Summary",
+    "activity": "Activity",
+    "requests": "Requests"
   },
   "auth": {
     "title": "Sign in",
@@ -294,7 +297,30 @@
       "parent_id": "parent task",
       "deleted_at": "trash",
       "description": "the description"
-    }
+    },
+    "title": "Office activity",
+    "anyone": "Anyone",
+    "anyProject": "All projects",
+    "last_1": "Today",
+    "last_7": "Last 7 days",
+    "last_30": "Last 30 days",
+    "last_all": "All time",
+    "empty": "No activity",
+    "tagged": "{{name}} tagged {{to}}",
+    "untagged": "{{name}} removed {{from}}",
+    "reviewed": "{{name}} reviewed it",
+    "extension_asked": "{{name}} asked for more time",
+    "extension_approved": "{{name}} approved more time",
+    "extension_declined": "{{name}} declined more time",
+    "project_closed": "{{name}} closed the project",
+    "project_reopened": "{{name}} reopened the project ({{value}})",
+    "project_paused": "{{name}} paused the project",
+    "project_resumed": "{{name}} resumed the project",
+    "project_close_undone": "{{name}} undid closing the project",
+    "field_status": "status",
+    "field_due_date": "deadline",
+    "field_title": "title",
+    "field_priority": "priority"
   },
   "people": {
     "title": "People",
@@ -395,5 +421,50 @@
     "empty": "Trash is empty",
     "tasks": "Tasks",
     "projects": "Projects"
+  },
+  "summary": {
+    "title": "Summary",
+    "allOffice": "Whole office",
+    "late": "Late now",
+    "daysLate": "{{n}} days late",
+    "dueSoon": "Due today and tomorrow",
+    "free": "Free people",
+    "reason_no_tasks": "Nothing due soon",
+    "reason_asked": "Asked for work",
+    "notOpened": "Not opened yet",
+    "openRequests": "Open requests",
+    "projects": "Projects",
+    "stalled": "Stalled 14 days",
+    "yesterday_assigned": "Assigned yesterday",
+    "yesterday_finished": "Finished yesterday",
+    "yesterday_late": "Late yesterday",
+    "none": "Nothing here",
+    "imFree": "I'm free, give me work",
+    "freeSent": "Your manager knows you are free"
+  },
+  "requests": {
+    "title": "Requests",
+    "new": "New request",
+    "inbox": "Inbox",
+    "sent": "Request sent",
+    "empty": "No requests",
+    "from": "From {{name}}",
+    "to": "To {{name}}",
+    "neededBy": "Needed by {{date}}",
+    "neededByLabel": "Needed by",
+    "accept": "Accept",
+    "decline": "Decline",
+    "reply": "Why not?",
+    "openTask": "Open the task",
+    "status_open": "Open",
+    "status_accepted": "Accepted",
+    "status_declined": "Declined",
+    "send": "Send",
+    "toWho": "To",
+    "what": "What do you need?",
+    "note": "Details (optional)"
+  },
+  "whatsapp": {
+    "send": "Send on WhatsApp"
   }
 }

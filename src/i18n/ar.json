@@ -16,7 +16,10 @@
     "pinned": "المشاريع",
     "collapse": "طيّ القائمة",
     "archive": "الأرشيف",
-    "trash": "سلة المحذوفات"
+    "trash": "سلة المحذوفات",
+    "summary": "الملخص",
+    "activity": "النشاط",
+    "requests": "الطلبات"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -298,7 +301,30 @@
       "parent_id": "المهمة الأم",
       "deleted_at": "المهملات",
       "description": "الوصف"
-    }
+    },
+    "title": "نشاط المكتب",
+    "anyone": "الجميع",
+    "anyProject": "كل المشاريع",
+    "last_1": "اليوم",
+    "last_7": "آخر ٧ أيام",
+    "last_30": "آخر ٣٠ يوماً",
+    "last_all": "كل الوقت",
+    "empty": "لا نشاط",
+    "tagged": "{{name}} أضاف {{to}}",
+    "untagged": "{{name}} أزال {{from}}",
+    "reviewed": "{{name}} راجع المهمة",
+    "extension_asked": "{{name}} طلب وقتاً إضافياً",
+    "extension_approved": "{{name}} وافق على التمديد",
+    "extension_declined": "{{name}} رفض التمديد",
+    "project_closed": "{{name}} أغلق المشروع",
+    "project_reopened": "{{name}} أعاد فتح المشروع ({{value}})",
+    "project_paused": "{{name}} أوقف المشروع مؤقتاً",
+    "project_resumed": "{{name}} استأنف المشروع",
+    "project_close_undone": "{{name}} تراجع عن إغلاق المشروع",
+    "field_status": "الحالة",
+    "field_due_date": "الموعد",
+    "field_title": "العنوان",
+    "field_priority": "الأولوية"
   },
   "people": {
     "title": "الأشخاص",
@@ -399,5 +425,50 @@
     "empty": "السلة فارغة",
     "tasks": "مهام",
     "projects": "مشاريع"
+  },
+  "summary": {
+    "title": "الملخص",
+    "allOffice": "كل المكتب",
+    "late": "متأخرة الآن",
+    "daysLate": "متأخرة {{n}} يوم",
+    "dueSoon": "مستحقة اليوم وغداً",
+    "free": "أشخاص بلا عمل",
+    "reason_no_tasks": "لا مهام قريبة",
+    "reason_asked": "طلب عملاً",
+    "notOpened": "لم تُفتح بعد",
+    "openRequests": "طلبات مفتوحة",
+    "projects": "المشاريع",
+    "stalled": "متوقف ١٤ يوماً",
+    "yesterday_assigned": "أُسندت أمس",
+    "yesterday_finished": "أُنجزت أمس",
+    "yesterday_late": "تأخرت أمس",
+    "none": "لا شيء هنا",
+    "imFree": "أنا متفرغ، أعطوني عملاً",
+    "freeSent": "أُبلغ مديرك أنك متفرغ"
+  },
+  "requests": {
+    "title": "الطلبات",
+    "new": "طلب جديد",
+    "inbox": "الواردة",
+    "sent": "أُرسل الطلب",
+    "empty": "لا طلبات",
+    "from": "من {{name}}",
+    "to": "إلى {{name}}",
+    "neededBy": "مطلوب قبل {{date}}",
+    "neededByLabel": "مطلوب قبل",
+    "accept": "قبول",
+    "decline": "اعتذار",
+    "reply": "سبب الاعتذار",
+    "openTask": "افتح المهمة",
+    "status_open": "مفتوح",
+    "status_accepted": "مقبول",
+    "status_declined": "معتذر عنه",
+    "send": "إرسال",
+    "toWho": "إلى",
+    "what": "ماذا تحتاج؟",
+    "note": "تفاصيل (اختياري)"
+  },
+  "whatsapp": {
+    "send": "إرسال على واتساب"
   }
 }
