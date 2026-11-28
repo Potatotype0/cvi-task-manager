@@ -12,7 +12,18 @@ export function buildSetupAll(reset, migrations) {
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 `
-  return [head, '-- ===== reset-live.sql =====\n', reset, ...migrations.map(([name, sql]) => `\n-- ===== migrations/${name} =====\n${sql}`)].join('\n')
+  // Ends with a result row, so a successful run is visible in the SQL editor.
+  const check = `
+-- ===== check =====
+-- Expect: new_functions_found = 5, open_to_outsiders = 0.
+notify pgrst, 'reload schema';
+select
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname in ('tag_person','queue_reminders','in_closed_round','office_summary','close_project')) as new_functions_found,
+  (select count(*) from information_schema.routine_privileges
+     where routine_schema = 'public' and grantee in ('anon','PUBLIC')) as open_to_outsiders;
+`
+  return [head, '-- ===== reset-live.sql =====\n', reset, ...migrations.map(([name, sql]) => `\n-- ===== migrations/${name} =====\n${sql}`), check].join('\n')
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

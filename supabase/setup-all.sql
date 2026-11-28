@@ -2314,6 +2314,8 @@ create policy task_files_write on storage.objects for insert to authenticated
 -- ---------------------------------------------------------------------
 revoke execute on all functions in schema public from public, anon, authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
+-- Supabase's own default grant for functions created by postgres (seen live on staging 2026-11-28).
+alter default privileges for role postgres in schema public revoke execute on functions from public, anon;
 
 -- Used inside row-level security policies (they run as the signed-in person).
 grant execute on function
@@ -2338,3 +2340,13 @@ grant execute on function
 to authenticated;
 -- Everything else (notify, notify_event, project_log, require_project_manager, due_reminders,
 -- queue_reminders, purge_trash, trigger functions) runs only from the database itself or pg_cron.
+
+
+-- ===== check =====
+-- Expect: new_functions_found = 5, open_to_outsiders = 0.
+notify pgrst, 'reload schema';
+select
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname in ('tag_person','queue_reminders','in_closed_round','office_summary','close_project')) as new_functions_found,
+  (select count(*) from information_schema.routine_privileges
+     where routine_schema = 'public' and grantee in ('anon','PUBLIC')) as open_to_outsiders;

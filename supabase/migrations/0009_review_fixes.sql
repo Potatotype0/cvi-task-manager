@@ -383,6 +383,8 @@ create policy task_files_write on storage.objects for insert to authenticated
 -- ---------------------------------------------------------------------
 revoke execute on all functions in schema public from public, anon, authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
+-- Supabase's own default grant for functions created by postgres (seen live on staging 2026-11-28).
+alter default privileges for role postgres in schema public revoke execute on functions from public, anon;
 
 -- Used inside row-level security policies (they run as the signed-in person).
 grant execute on function
