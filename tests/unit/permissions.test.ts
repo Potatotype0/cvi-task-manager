@@ -1,36 +1,58 @@
 import { describe, expect, it } from 'vitest'
-import { canManageTask, canReview, managesProject } from '@/lib/permissions'
+import { canAssignTo, canCreateProject, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
 
-const ARCH = 'dept-arch'
-const MEP = 'dept-mep'
-const admin = { id: 'a', role: 'admin' as const, department_id: null, active: true }
-const mgrArch = { id: 'm1', role: 'manager' as const, department_id: ARCH, active: true }
-const mgrMep = { id: 'm2', role: 'manager' as const, department_id: MEP, active: true }
-const member = { id: 'u1', role: 'member' as const, department_id: ARCH, active: true }
+const admin = { id: 'a', role: 'admin' as const, active: true }
+const top = { id: 't', role: 'top_manager' as const, active: true }
+const site = { id: 's', role: 'manager' as const, active: true }
+const office = { id: 'o', role: 'manager' as const, active: true }
+const member = { id: 'u1', role: 'member' as const, active: true }
 
-const project = { lead_id: null, department_id: ARCH }
-const task = { created_by: 'm1', department_id: ARCH, reviewer_id: 'm1' }
+const task = { created_by: 'o', given_by: 'o', reviewer_id: 'o' }
 
 describe('screen permissions mirror the database', () => {
-  it('lets admins and department managers manage', () => {
-    expect(canManageTask(admin, task, project)).toBe(true)
-    expect(canManageTask(mgrArch, task, project)).toBe(true)
-    expect(canManageTask(mgrMep, task, project)).toBe(false)
-    expect(canManageTask(member, task, project)).toBe(false)
+  it('admin and top manager see everything', () => {
+    expect(canSeeEverything(admin)).toBe(true)
+    expect(canSeeEverything(top)).toBe(true)
+    expect(canSeeEverything(site)).toBe(false)
+    expect(canSeeEverything(member)).toBe(false)
   })
-  it('lets a project lead from another department manage', () => {
-    expect(managesProject(mgrMep, { ...project, lead_id: 'm2' })).toBe(true)
-    expect(canManageTask(mgrMep, task, { ...project, lead_id: 'm2' })).toBe(true)
+  it('lower manager cannot assign to the top manager or admin', () => {
+    expect(canAssignTo(site, { id: 't', role: 'top_manager' })).toBe(false)
+    expect(canAssignTo(site, { id: 'a', role: 'admin' })).toBe(false)
+    expect(canAssignTo(site, { id: 'o', role: 'manager' })).toBe(true)
+    expect(canAssignTo(site, { id: 'u1', role: 'member' })).toBe(true)
+    expect(canAssignTo(top, { id: 'a', role: 'admin' })).toBe(true)
+  })
+  it('members assign only themselves', () => {
+    expect(canAssignTo(member, { id: 'u1', role: 'member' })).toBe(true)
+    expect(canAssignTo(member, { id: 'u2', role: 'member' })).toBe(false)
+  })
+  it('only managers tag people', () => {
+    expect(canTagPeople(member)).toBe(false)
+    expect(canTagPeople(site)).toBe(true)
+    expect(canTagPeople(top)).toBe(true)
+  })
+  it('the giver and the top level manage a task, not the other lower manager', () => {
+    expect(canManageTask(office, task)).toBe(true)
+    expect(canManageTask(top, task)).toBe(true)
+    expect(canManageTask(admin, task)).toBe(true)
+    expect(canManageTask(site, task)).toBe(false)
+    expect(canManageTask(member, task)).toBe(false)
   })
   it('lets the reviewer review without managing', () => {
     const t = { ...task, reviewer_id: 'u1' }
-    expect(canReview(member, t, project)).toBe(true)
-    expect(canManageTask(member, t, project)).toBe(false)
+    expect(canReview(member, t)).toBe(true)
+    expect(canManageTask(member, t)).toBe(false)
   })
   it('gives a removed account nothing', () => {
-    expect(canManageTask({ ...admin, active: false }, task, project)).toBe(false)
+    expect(canManageTask({ ...admin, active: false }, task)).toBe(false)
+    expect(canSeeEverything({ ...top, active: false })).toBe(false)
   })
-  it('lets a member manage their own personal task', () => {
-    expect(canManageTask(member, { created_by: 'u1', department_id: ARCH }, null)).toBe(true)
+  it('project lead and any manager run a project; members do not', () => {
+    expect(managesProject(member, { lead_id: 'u1' })).toBe(true)
+    expect(managesProject(site, { lead_id: null })).toBe(true)
+    expect(managesProject(member, { lead_id: null })).toBe(false)
+    expect(canCreateProject(member)).toBe(false)
+    expect(canCreateProject(site)).toBe(true)
   })
 })

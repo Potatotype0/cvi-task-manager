@@ -13,10 +13,13 @@ it('staging seed creates 10 people, 3 projects and 60 tasks, and can run twice',
     (select count(*) from public.project_phases)::int as phases`)
   expect(c).toEqual({ people: 10, projects: 3, tasks: 60, phases: 21 })
 
-  // A member sees only their own tasks.
+  // A member sees only tasks they do or are tagged on.
   const [karrar] = await as<{ id: string }>(db, null, `select id from public.profiles where username = 'karrar'`)
   const mine = await as(db, karrar.id, `select t.id from public.tasks t`)
-  const assigned = await as(db, null, `select distinct task_id from public.task_assignees where user_id = $1`, [karrar.id])
+  const assigned = await as(db, null,
+    `select id from public.tasks where assignee_id = $1
+     union select task_id from public.task_people where user_id = $1`, [karrar.id])
   expect(mine.length).toBe(assigned.length)
+  expect(mine.length).toBeGreaterThan(0)
   expect(mine.length).toBeLessThan(60)
 })

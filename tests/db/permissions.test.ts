@@ -14,11 +14,11 @@ beforeAll(async () => {
   db = await freshDb()
   u.admin = (await as<{ id: string }>(db, null,
     `insert into auth.users (email) values ('admin@cvi-tasks.local') returning id`))[0].id
-  u.mgrA = await addUser(db, 'mgr.arch', 'manager', 'Architecture')
-  u.mgrM = await addUser(db, 'mgr.mep', 'manager', 'MEP')
-  u.m1 = await addUser(db, 'karrar', 'member', 'Architecture')
-  u.m2 = await addUser(db, 'sara', 'member', 'Architecture')
-  u.m3 = await addUser(db, 'ali', 'member', 'MEP')
+  u.mgrA = await addUser(db, 'mgr.arch', 'manager', ['Office'])
+  u.mgrM = await addUser(db, 'mgr.mep', 'manager', ['Site'])
+  u.m1 = await addUser(db, 'karrar', 'member', ['Office'])
+  u.m2 = await addUser(db, 'sara', 'member', ['Office'])
+  u.m3 = await addUser(db, 'ali', 'member', ['Site'])
 })
 
 describe('accounts', () => {
@@ -65,12 +65,11 @@ describe('projects', () => {
 describe('task visibility', () => {
   it('lets the manager create and assign a task (insert returning works)', async () => {
     const [t] = await as<{ id: string; reviewer_id: string; status: string }>(db, u.mgrA,
-      `insert into public.tasks (title, project_id, created_by, due_date)
-       values ('Render lobby', $1, $2, current_date + 2) returning id, reviewer_id, status`, [project, u.mgrA])
+      `insert into public.tasks (title, project_id, created_by, assignee_id, due_at)
+       values ('Render lobby', $1, $2, $3, now() + interval '2 days') returning id, reviewer_id, status`, [project, u.mgrA, u.m1])
     task = t.id
     expect(t.reviewer_id).toBe(u.mgrA)
     expect(t.status).toBe('todo')
-    await as(db, u.mgrA, `insert into public.task_assignees (task_id, user_id) values ($1, $2)`, [task, u.m1])
     const [c] = await as<{ id: string }>(db, u.mgrA,
       `insert into public.checklist_items (task_id, text, needs_proof) values ($1, 'Export 4K image', true) returning id`, [task])
     item = c.id
@@ -87,17 +86,17 @@ describe('task visibility', () => {
     expect(await as(db, u.m1, `select id from public.projects`)).toHaveLength(1)
     expect(await as(db, u.m2, `select id from public.projects`)).toHaveLength(0)
   })
-  it('shows a project to a manager from another department once they lead it', async () => {
+  it('shows a project to its lead, but not their untagged tasks', async () => {
     await as(db, u.mgrA, `update public.projects set lead_id = $1 where id = $2`, [u.mgrM, project])
-    expect(await see('mgrM', task)).toBe(true)
-    await as(db, u.admin, `update public.projects set lead_id = null where id = $1`, [project])
+    expect(await as(db, u.mgrM, `select id from public.projects`)).toHaveLength(1)
     expect(await see('mgrM', task)).toBe(false)
+    await as(db, u.admin, `update public.projects set lead_id = null where id = $1`, [project])
   })
-  it('shares the task with someone @mentioned in a comment', async () => {
+  it('does not share the task with someone @mentioned in a comment (only tags do)', async () => {
     const [c] = await as<{ id: string }>(db, u.m1,
       `insert into public.comments (task_id, author_id, body) values ($1, $2, '@sara please check') returning id`, [task, u.m1])
     await as(db, u.m1, `insert into public.comment_mentions (comment_id, user_id, task_id) values ($1, $2, $3)`, [c.id, u.m2, task])
-    expect(await see('m2', task)).toBe(true)
+    expect(await see('m2', task)).toBe(false)
   })
   it('stops someone who cannot see a task from mentioning people in it', async () => {
     const [c] = await as<{ id: string }>(db, u.mgrA,
@@ -182,14 +181,13 @@ describe('working a task', () => {
 describe('personal tasks', () => {
   it('lets a member create a task for themselves but not assign others', async () => {
     const [t] = await as<{ id: string }>(db, u.m2,
-      `insert into public.tasks (title, created_by, approval_required) values ('Print A1 sheets', $1, false) returning id`, [u.m2])
-    await as(db, u.m2, `insert into public.task_assignees (task_id, user_id) values ($1, $2)`, [t.id, u.m2])
-    await expect(as(db, u.m2, `insert into public.task_assignees (task_id, user_id) values ($1, $2)`, [t.id, u.m1]))
-      .rejects.toThrow(/row-level security/)
+      `insert into public.tasks (title, created_by, assignee_id, approval_required) values ('Print A1 sheets', $1, $1, false) returning id`, [u.m2])
+    await expect(as(db, u.m2, `update public.tasks set assignee_id = $2 where id = $1`, [t.id, u.m1]))
+      .rejects.toThrow(/members can only create tasks for themselves/)
     await as(db, u.m2, `update public.tasks set status = 'done' where id = $1`, [t.id])
     expect(await see('m1', t.id)).toBe(false)
-    expect(await see('mgrA', t.id)).toBe(true) // their department manager
-    expect(await see('mgrM', t.id)).toBe(false)
+    expect(await see('mgrA', t.id)).toBe(false) // not tagged
+    expect(await see('admin', t.id)).toBe(true)
   })
   it('stops members from adding tasks to projects they cannot see', async () => {
     await expect(as(db, u.m3, `insert into public.tasks (title, project_id, created_by) values ('x', $1, $2)`, [project, u.m3]))

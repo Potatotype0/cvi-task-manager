@@ -36,13 +36,17 @@ export async function as<T = any>(db: Db, userId: string | null, sql: string, pa
   }
 }
 
-/** Create an account the way the app does: invite, then sign up. Returns the user id. */
-export async function addUser(db: Db, username: string, role: string, deptEn: string | null) {
+/** Create an account the way the app does: invite, then sign up, then team labels. Returns the user id. */
+export async function addUser(db: Db, username: string, role: string, labels: string[] = []) {
   await as(db, null,
-    `insert into public.invites (username, full_name, role, department_id)
-     values ($1, $2, $3, (select id from public.departments where name_en = $4))`,
-    [username, username.toUpperCase(), role, deptEn])
+    `insert into public.invites (username, full_name, role) values ($1, $2, $3)`,
+    [username, username.toUpperCase(), role])
   const rows = await as<{ id: string }>(db, null,
     `insert into auth.users (email) values ($1) returning id`, [`${username}@cvi-tasks.local`])
+  for (const name of labels) {
+    await as(db, null,
+      `insert into public.profile_labels (profile_id, label_id)
+       select $1, id from public.labels where kind = 'team' and name_en = $2`, [rows[0].id, name])
+  }
   return rows[0].id
 }

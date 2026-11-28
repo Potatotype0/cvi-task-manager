@@ -1,34 +1,44 @@
 /**
- * The same rules as the database (0001_core.sql), used only to show or hide
- * controls. The database is what actually enforces them.
+ * The same rules as the database (0003_roles_labels_tags.sql), used only to
+ * show or hide controls. The database is what actually enforces them.
  */
 import type { Profile, Project, Task } from './types'
 
-type Me = Pick<Profile, 'id' | 'role' | 'department_id' | 'active'>
+type Me = Pick<Profile, 'id' | 'role' | 'active'>
 
-export const isManagerRole = (me: Me) => me.active && (me.role === 'admin' || me.role === 'manager')
+/** Admin and top manager see every task and project. */
+export const canSeeEverything = (me: Me) => me.active && (me.role === 'admin' || me.role === 'top_manager')
 
-export function managesProject(me: Me, project: Pick<Project, 'lead_id' | 'department_id'> | null | undefined) {
+/** Any manager level, admin included. */
+export const isManagerRole = (me: Me) => me.active && (canSeeEverything(me) || me.role === 'manager')
+
+/** Run a project (phases, columns, close, pause): top level, its lead, or any lower manager who can see it. */
+export function managesProject(me: Me, project: Pick<Project, 'lead_id'> | null | undefined) {
   if (!me.active || !project) return false
-  if (me.role === 'admin') return true
-  if (project.lead_id === me.id) return true
-  return me.role === 'manager' && !!project.department_id && project.department_id === me.department_id
+  return isManagerRole(me) || project.lead_id === me.id
 }
 
-/** May edit the task's details (title, dates, people, checklist items). */
-export function canManageTask(me: Me, task: Pick<Task, 'created_by' | 'department_id'>, project?: Pick<Project, 'lead_id' | 'department_id'> | null) {
+/** May edit the task's details: the person who gave it, or the top level. */
+export function canManageTask(me: Me, task: Pick<Task, 'given_by' | 'created_by'>) {
   if (!me.active) return false
-  if (me.role === 'admin' || task.created_by === me.id) return true
-  if (me.role === 'manager' && !!task.department_id && task.department_id === me.department_id) return true
-  return managesProject(me, project)
+  return canSeeEverything(me) || (task.given_by ?? task.created_by) === me.id
 }
 
-/** May approve or request changes. */
-export function canReview(me: Me, task: Pick<Task, 'created_by' | 'department_id' | 'reviewer_id'>, project?: Pick<Project, 'lead_id' | 'department_id'> | null) {
-  return task.reviewer_id === me.id || canManageTask(me, task, project)
+/** May approve or send back. */
+export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | 'reviewer_id'>) {
+  return me.active && (task.reviewer_id === me.id || canManageTask(me, task))
 }
 
-/** Members may only assign themselves; managers assign anyone. */
+/** Lower managers give tasks to anyone but the top manager and admin; members only to themselves. */
+export function canAssignTo(me: Me, target: Pick<Profile, 'id' | 'role'>) {
+  if (!me.active) return false
+  if (canSeeEverything(me)) return true
+  if (me.role === 'manager') return target.role !== 'admin' && target.role !== 'top_manager'
+  return target.id === me.id
+}
+
 export const canAssignOthers = (me: Me) => isManagerRole(me)
+
+export const canTagPeople = (me: Me) => isManagerRole(me)
 
 export const canCreateProject = (me: Me) => isManagerRole(me)

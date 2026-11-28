@@ -14,7 +14,7 @@ import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime } from '@/lib/dates'
-import { canAssignOthers, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
 import { Checklist } from './Checklist'
@@ -68,17 +68,15 @@ function TaskPanel({ id }: { id: string }) {
   if (isLoading) return <div className="flex flex-1 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted" /></div>
   if (!task) return <div className="p-6 text-muted">{t('errors.notAllowed')}</div>
 
-  const manage = canManageTask(me, task, project)
-  const review = canReview(me, task, project)
+  const manage = canManageTask(me, task)
+  const review = canReview(me, task)
   const assignees = assigneeIds(task)
   const isAssignee = assignees.includes(me.id)
   const canWork = manage || isAssignee || task.reviewer_id === me.id
   const patch = (p: Partial<Task>) => update.mutate({ id: task.id, patch: p })
   const phase = phases.find((p) => p.id === task.phase_id)
 
-  const changeAssignees = (ids: string[]) => setAssignees.mutate({
-    taskId: task.id, add: ids.filter((x) => !assignees.includes(x)), remove: assignees.filter((x) => !ids.includes(x)),
-  })
+  const changeAssignees = (ids: string[]) => setAssignees.mutate({ taskId: task.id, userId: ids[0] ?? null })
   const copyLink = () => {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
@@ -157,8 +155,8 @@ function TaskPanel({ id }: { id: string }) {
           <Prop label={t('task.status')}><StatusPicker value={task.status} onChange={(s) => patch({ status: s })} disabled={!canWork} /></Prop>
           <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
           <Prop label={t('task.assignees')}>
-            <PeoplePicker value={assignees} onChange={changeAssignees} disabled={!manage}
-              filter={canAssignOthers(me) ? undefined : (p) => p.id === me.id} />
+            <PeoplePicker multiple={false} value={assignees} onChange={changeAssignees} disabled={!manage}
+              filter={(p) => canAssignTo(me, p)} />
           </Prop>
           <Prop label={t('task.reviewer')}>
             <PeoplePicker multiple={false} value={task.reviewer_id ? [task.reviewer_id] : []} disabled={!manage}
@@ -356,7 +354,7 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
               <StatusIcon status={s.status} size={20} />
             </button>
             <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-subtle line-through')}>{s.title}</button>
-            {assigneeIds(s).slice(0, 1).map((u) => <Avatar key={u} person={byId.get(u)} size={22} />)}
+            {assigneeIds(s).slice(0, 1).map((u: string) => <Avatar key={u} person={byId.get(u)} size={22} />)}
           </li>
         ))}
       </ul>

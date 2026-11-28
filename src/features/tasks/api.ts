@@ -7,9 +7,9 @@ import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/ty
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
 
-const TASK_SELECT = '*, task_assignees(user_id)'
+const TASK_SELECT = '*, task_people(user_id)'
 // Lists also show checklist progress and comment/file counts on each row.
-const LIST_SELECT = '*, task_assignees(user_id), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
+const LIST_SELECT = '*, task_people(user_id), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
 
 /** Every task the signed-in person may see (the database filters), optionally one project. */
 export function useTasks(projectId?: string) {
@@ -111,8 +111,7 @@ export function useCreateTask() {
   return useMutation({
     mutationFn: async ({ assignees = [], checklist = [], ...input }: NewTask) => {
       const { data: u } = await supabase.auth.getUser()
-      const task = ok(await supabase.from('tasks').insert({ ...input, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
-      if (assignees.length) ok(await supabase.from('task_assignees').insert(assignees.map((user_id) => ({ task_id: task.id, user_id }))))
+      const task = ok(await supabase.from('tasks').insert({ ...input, assignee_id: assignees[0] ?? null, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
       if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
       return task
     },
@@ -124,9 +123,9 @@ export function useCreateTask() {
 export function useSetAssignees() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ taskId, add, remove }: { taskId: string; add: string[]; remove: string[] }) => {
-      if (remove.length) ok(await supabase.from('task_assignees').delete().eq('task_id', taskId).in('user_id', remove))
-      if (add.length) ok(await supabase.from('task_assignees').insert(add.map((user_id) => ({ task_id: taskId, user_id }))))
+    // One assignee per task: the database records whoever reassigns as the new giver.
+    mutationFn: async ({ taskId, userId }: { taskId: string; userId: string | null }) => {
+      ok(await supabase.rpc('assign_task', { p_task: taskId, p_user: userId }))
     },
     onError: fail,
     onSettled: () => refreshTasks(qc),

@@ -18,7 +18,7 @@ const STATUS_RANK = Object.fromEntries(STATUSES.map((s, i) => [s, i]))
 const PRIORITY_RANK = Object.fromEntries(PRIORITIES.map((p, i) => [p, i]))
 
 /** Sortable table with inline edits and bulk changes. */
-export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: Project; phases: Phase[] }) {
+export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; phases: Phase[] }) {
   const { t, pick } = useT()
   const me = useMe()
   const { byId } = usePeople()
@@ -43,7 +43,7 @@ export function TaskTable({ tasks, project, phases }: { tasks: Task[]; project: 
     return [...tasks].sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : a.number - b.number) * sort.dir)
   }, [tasks, sort, phaseById])
 
-  const manageable = (x: Task) => canManageTask(me, x, project)
+  const manageable = (x: Task) => canManageTask(me, x)
   const toggleAll = () => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const applyBulk = (patch: Partial<Task>) => { bulk.mutate({ ids: [...selected], patch }); if ('deleted_at' in patch) setSelected(new Set()) }

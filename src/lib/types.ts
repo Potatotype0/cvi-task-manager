@@ -1,7 +1,7 @@
-// Row shapes of supabase/migrations/0001_core.sql.
+// Row shapes of supabase/migrations/ (0001 core + v0.1 changes).
 // Replace with `supabase gen types` output once the CLI is linked to staging.
 
-export type Role = 'admin' | 'manager' | 'member' | 'guest'
+export type Role = 'admin' | 'top_manager' | 'manager' | 'member' | 'guest'
 export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'done'
 export type Priority = 'urgent' | 'high' | 'medium' | 'low'
 export type ProjectType = 'residential' | 'commercial' | 'industrial' | 'infrastructure' | 'interior'
@@ -11,7 +11,9 @@ export const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done
 export const PRIORITIES: Priority[] = ['urgent', 'high', 'medium', 'low']
 export const PROJECT_TYPES: ProjectType[] = ['residential', 'commercial', 'industrial', 'infrastructure', 'interior']
 export const PROJECT_STATUSES: ProjectStatus[] = ['planning', 'active', 'on_hold', 'completed', 'cancelled']
-export const ROLES: Role[] = ['admin', 'manager', 'member']
+export const ROLES: Role[] = ['admin', 'top_manager', 'manager', 'member']
+
+export interface Label { id: string; kind: 'team' | 'task'; name_ar: string; name_en: string; manager_id: string | null; position: number }
 
 export interface Department { id: string; name_ar: string; name_en: string; position: number }
 
@@ -71,6 +73,9 @@ export interface Task {
   approval_required: boolean
   start_date: string | null
   due_date: string | null
+  due_at: string | null
+  assignee_id: string | null
+  given_by: string | null
   estimate_hours: number | null
   tags: string[]
   sort_order: number
@@ -79,7 +84,7 @@ export interface Task {
   updated_at: string
   completed_at: string | null
   deleted_at: string | null
-  task_assignees?: { user_id: string }[]
+  task_people?: { user_id: string }[]
   // Counts that come with list queries
   checklist_items?: { done: boolean }[]
   comments?: { count: number }[]
@@ -120,9 +125,11 @@ export interface Review { id: string; task_id: string; reviewer_id: string | nul
 
 export interface Activity {
   id: number; task_id: string | null; project_id: string | null; actor_id: string | null
-  action: 'created' | 'changed' | 'assigned' | 'unassigned' | 'reviewed' | 'commented'
+  action: 'created' | 'changed' | 'assigned' | 'unassigned' | 'tagged' | 'untagged' | 'reviewed' | 'commented'
   field: string | null; old_value: string | null; new_value: string | null; created_at: string
 }
 
-export const assigneeIds = (t: Task) => (t.task_assignees ?? []).map((a) => a.user_id)
+/** One assignee per task (v0.1); kept as a list so avatar stacks stay simple. */
+export const assigneeIds = (t: Task) => (t.assignee_id ? [t.assignee_id] : [])
+export const taggedIds = (t: Task) => (t.task_people ?? []).map((p) => p.user_id)
 export const taskKey = (t: Pick<Task, 'number'>) => `CVI-${t.number}`
