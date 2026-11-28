@@ -46,8 +46,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setTitle('')
     setProjectId(defaults.projectId ?? null)
     setPhaseId(defaults.phaseId ?? null)
-    // From My Tasks the task is for me; on a project board the manager picks someone.
-    setAssignees(assignOthers && defaults.projectId ? [] : [me.id])
+    // Managers always choose who does it (it used to default to themselves); members do their own.
+    setAssignees(assignOthers ? [] : [me.id])
     setReviewer([me.id])
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
@@ -62,9 +62,10 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // A task given to someone else must have a deadline (the database refuses it too).
   const forOther = !!assignees[0] && assignees[0] !== me.id
   const missingDue = forOther && !due
+  const missingAssignee = !assignees[0]
 
   const submit = () => {
-    if (!title.trim() || missingDue) return
+    if (!title.trim() || missingDue || missingAssignee) return
     create.mutate({
       title: title.trim(), project_id: projectId, phase_id: phaseId, priority, due_at: due, required_deliverables: needs,
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
@@ -86,7 +87,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
       footer={<>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || create.isPending}>{t('common.create')}</Button>
+        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}

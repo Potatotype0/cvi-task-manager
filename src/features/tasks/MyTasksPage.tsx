@@ -6,15 +6,15 @@ import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { dueBucket, TIME_ZONE, todayISO, type DueBucket } from '@/lib/dates'
-import { assigneeIds, changesRequested, taskKey, type Project, type Task } from '@/lib/types'
+import { changesRequested, taskKey, type Project, type Task } from '@/lib/types'
 import { useTasks } from './api'
 import { ProjectDeadlines, RecentActivity, TodayProgress, WaitingOnOthers, WeekStrip } from './MyTasksSide'
 import { QuickAdd } from './QuickAdd'
+import { buildViews, VIEWS, type View } from './myTasksViews'
 import { FreeButton } from '@/features/people/FreeButton'
 import { useTaskPanel } from './TaskPanel'
 import { TaskRow } from './TaskRow'
 
-type View = 'mine' | 'urgent' | 'review' | 'created'
 const ORDER: DueBucket[] = ['overdue', 'today', 'week', 'later', 'none']
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 }
 const sortTasks = (a: Task, b: Task) =>
@@ -47,22 +47,7 @@ export function MyTasksPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const views = useMemo(() => {
-    const mine = all.filter((x) => assigneeIds(x).includes(me.id) && !x.parent_id)
-    const open = mine.filter((x) => x.status !== 'done')
-    return {
-      mine,
-      urgent: open.filter((x) => x.priority === 'urgent' || x.priority === 'high'),
-      review: all.filter((x) => x.status === 'in_review' && x.reviewer_id === me.id),
-      created: all.filter((x) => x.created_by === me.id && !x.parent_id),
-      counts: {
-        mine: open.length,
-        urgent: open.filter((x) => x.priority === 'urgent' || x.priority === 'high').length,
-        review: all.filter((x) => x.status === 'in_review' && x.reviewer_id === me.id).length,
-        created: all.filter((x) => x.created_by === me.id && !x.parent_id && x.status !== 'done').length,
-      },
-    }
-  }, [all, me.id])
+  const { views, counts } = useMemo(() => buildViews(all, me.id), [all, me.id])
 
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -114,12 +99,12 @@ export function MyTasksPage() {
       <QuickAdd ref={quickRef} />
 
       <div role="tablist" aria-label={t('myTasks.views')} className="flex flex-wrap items-center gap-2">
-        {(['mine', 'urgent', 'review', 'created'] as View[]).map((v) => (
+        {VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
             className={cn('press inline-flex h-[38px] items-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-colors',
               view === v ? 'border-fg bg-fg text-bg' : 'border-line bg-surface hover:border-subtle')}>
             {t(`myTasks.view.${v}`)}
-            <span className="font-num text-xs font-bold opacity-75">{views.counts[v]}</span>
+            <span className="font-num text-xs font-bold opacity-75">{counts[v]}</span>
           </button>
         ))}
         {day && (

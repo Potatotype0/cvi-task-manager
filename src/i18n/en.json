@@ -112,7 +112,8 @@
       "mine": "Assigned to me",
       "urgent": "Urgent & high",
       "review": "Waiting for my review",
-      "created": "Created by me"
+      "created": "Created by me",
+      "tagged": "Tagged on"
     },
     "dayFilter": "Day",
     "noMatch": "Nothing matches",
