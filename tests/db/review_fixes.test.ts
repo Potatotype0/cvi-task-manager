@@ -82,8 +82,9 @@ describe('2. open tasks left in a closed round stop nagging', () => {
     expect(n[0].n).toBeGreaterThan(0)
     await as(db, null, `update public.tasks set deleted_at = now() where assignee_id = $1 and id <> $2`, [u.m1, leftover])
     await as(db, null, `update public.profiles set free_since = null where id = $1`, [u.m1])
-    const free = await as(db, u.top, `select profile_id from public.free_people(now())`)
-    expect(free.map((r: any) => r.profile_id)).toContain(u.m1)
+    // 0012: free = asked only; the open-work check behind reminders still skips closed rounds.
+    const [w] = await as(db, null, `select public.has_open_work($1, now()) as busy`, [u.m1])
+    expect(w.busy).toBe(false)
     await as(db, null, `update public.tasks set deleted_at = null where assignee_id = $1`, [u.m1])
   })
 })

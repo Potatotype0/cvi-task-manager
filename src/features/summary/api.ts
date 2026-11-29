@@ -91,3 +91,20 @@ export function useAnswerRequest() {
     onSettled: refresh,
   })
 }
+
+export interface WeeklyReport {
+  week_start: string; week_end: string
+  finished: number; finished_on_time: number; finished_late: number
+  new: number; open_now: number; late_now: number; extensions: number
+  last_week: { finished: number; new: number }
+  projects_closed: { id: string; name: string; round: number }[]
+  projects: { id: string; name: string; done: number; total: number; done_this_week: number; late: number; paused: boolean }[]
+}
+
+/** The whole office's week (Saturday–Thursday); managers only. */
+export function useWeekly(at: string | null = null) {
+  return useQuery({
+    queryKey: ['weekly', at ?? 'now'], refetchInterval: 5 * 60_000,
+    queryFn: async () => ok(await supabase.rpc('weekly_report', at ? { p_at: at } : {})) as WeeklyReport,
+  })
+}

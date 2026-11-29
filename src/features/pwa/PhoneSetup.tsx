@@ -56,3 +56,40 @@ export function PushBar() {
     </div>
   )
 }
+
+const ASK_KEY = 'cvi-notify-asked-at'
+const ASK_AGAIN_MS = 2 * 864e5
+
+/** Right after sign-in: a clear window asking to turn notifications on (the bar alone was easy to miss).
+ *  Asks again two days after "Later", until they are on. iPhones get the Home Screen guide instead. */
+export function NotifyPrompt() {
+  const { t, locale } = useT()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [denied, setDenied] = useState(false)
+  useEffect(() => {
+    const last = Number(localStorage.getItem(ASK_KEY) ?? 0)
+    if (Date.now() - last < ASK_AGAIN_MS) return
+    void pushState().then((s) => setOpen(s === 'off'))
+  }, [])
+  const later = () => { localStorage.setItem(ASK_KEY, String(Date.now())); setOpen(false) }
+  const turnOn = async () => {
+    setBusy(true)
+    const r = await enablePush(locale).catch(() => 'denied' as const)
+    setBusy(false)
+    if (r === 'granted') { localStorage.removeItem(ASK_KEY); setOpen(false) } else setDenied(true)
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && later()} title={t('pwa.askTitle')}
+      footer={<>
+        <Button variant="ghost" onClick={later}>{t('pwa.later')}</Button>
+        {!denied && <Button variant="primary" onClick={() => void turnOn()} disabled={busy}><Bell /> {t('pwa.askButton')}</Button>}
+      </>}>
+      <div className="flex flex-col items-center gap-3 py-2 text-center">
+        <span className="grid size-16 place-items-center rounded-full bg-fg text-bg"><Bell className="size-8" /></span>
+        <p className="text-[15px] leading-7">{denied ? t('pwa.blocked') : t('pwa.askWhy')}</p>
+        {!denied && <p className="text-xs text-muted">{t('pwa.askNext')}</p>}
+      </div>
+    </Dialog>
+  )
+}

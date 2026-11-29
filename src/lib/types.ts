@@ -141,8 +141,10 @@ export interface Activity {
   field: string | null; old_value: string | null; new_value: string | null; created_at: string
 }
 
-export type FileType = 'revit' | 'pdf' | 'pptx' | 'excel'
-export const FILE_TYPES: FileType[] = ['revit', 'pdf', 'pptx', 'excel']
+export type FileType = 'revit' | 'autocad' | 'pdf' | 'pptx' | 'excel' | 'image' | 'video'
+export const FILE_TYPES: FileType[] = ['revit', 'autocad', 'pdf', 'pptx', 'excel', 'image', 'video']
+/** Usually too big for the app (10 MB): kept on pCloud and handed in as a link. */
+export const BIG_FILE_TYPES: FileType[] = ['revit', 'autocad', 'video']
 
 /** Everyone doing the task (المكلَّفون), first doer first. */
 export const assigneeIds = (t: Task) => {

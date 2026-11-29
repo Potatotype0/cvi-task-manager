@@ -19,7 +19,9 @@
     "trash": "سلة المحذوفات",
     "summary": "الملخص",
     "activity": "النشاط",
-    "requests": "الطلبات"
+    "requests": "الطلبات",
+    "daily": "ملخص اليوم",
+    "weekly": "التقرير الأسبوعي"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -284,7 +286,12 @@
     "fileType_pdf": "PDF",
     "fileType_pptx": "PowerPoint",
     "fileType_excel": "Excel",
-    "pickPeople": "اختر الأشخاص"
+    "pickPeople": "اختر الأشخاص",
+    "fileType_autocad": "AutoCAD",
+    "fileType_image": "صور",
+    "fileType_video": "فيديو",
+    "bigFileHint": "ملفات Revit و AutoCAD والفيديو كبيرة: ارفعها على pCloud والصق الرابط هنا.",
+    "fileLinkHint": "أو ملف أكبر من 10 ميغابايت؟ ضعه على pCloud والصق الرابط."
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -462,7 +469,7 @@
     "yesterday_finished": "أُنجزت أمس",
     "yesterday_late": "تأخرت أمس",
     "none": "لا شيء هنا",
-    "imFree": "أنا متفرغ، أعطوني عملاً",
+    "imFree": "ليس لدي عمل",
     "freeSent": "أُبلغ مديرك أنك متفرغ"
   },
   "requests": {
@@ -501,7 +508,11 @@
     "later": "لاحقاً",
     "turnOn": "فعّل التنبيهات لتعرف مواعيدك ومهامك الجديدة",
     "enable": "تفعيل",
-    "blocked": "التنبيهات مغلقة لهذا الموقع. افتحها من إعدادات المتصفح"
+    "blocked": "التنبيهات مغلقة لهذا الموقع. افتحها من إعدادات المتصفح",
+    "askTitle": "فعّل الإشعارات",
+    "askWhy": "حتى يصلك تنبيه على جهازك فور تكليفك بمهمة، وقبل موعد التسليم.",
+    "askNext": "بعد الضغط سيسألك الجهاز: اختر «سماح».",
+    "askButton": "تفعيل الإشعارات"
   },
   "offline": {
     "saved": "لا توجد إشارة. حُفظ التغيير وسيُرسل عند عودتها",
@@ -524,5 +535,58 @@
     "none": "بلا موعد",
     "clear": "إزالة الموعد",
     "close": "تم"
+  },
+  "daily": {
+    "title": "ملخص اليوم",
+    "greeting": "صباح الخير",
+    "late": "متأخرة",
+    "today": "مطلوبة اليوم",
+    "finishedYesterday": "أُنجزت أمس",
+    "free": "بلا عمل",
+    "noneLate": "لا توجد مهام متأخرة ✓",
+    "noneToday": "لا شيء مطلوب اليوم",
+    "noneFree": "لم يطلب أحد عملاً",
+    "daysLate_zero": "موعدها اليوم",
+    "daysLate_one": "متأخرة يوماً واحداً",
+    "daysLate_two": "متأخرة يومين",
+    "daysLate_few": "متأخرة {{count}} أيام",
+    "daysLate_many": "متأخرة {{count}} يوماً",
+    "daysLate_other": "متأخرة {{count}} يوم",
+    "share": "أرسل على واتساب"
+  },
+  "weekly": {
+    "title": "التقرير الأسبوعي",
+    "prev": "الأسبوع السابق",
+    "next": "الأسبوع التالي",
+    "finished": "أُنجزت",
+    "new": "مهام جديدة",
+    "lateNow": "متأخرة الآن",
+    "open": "مفتوحة",
+    "lastWeek": "الأسبوع الماضي: {{n}}",
+    "howFinished": "كيف أُنجزت",
+    "onTime": "في وقتها",
+    "lateDone": "بعد موعدها",
+    "extensions_zero": "لا طلبات تمديد",
+    "extensions_one": "طُلب تمديد مرة واحدة",
+    "extensions_two": "طُلب تمديد مرتين",
+    "extensions_few": "طُلب تمديد {{count}} مرات",
+    "extensions_many": "طُلب تمديد {{count}} مرة",
+    "extensions_other": "طُلب تمديد {{count}} مرة",
+    "closed": "مشاريع أُغلقت هذا الأسبوع",
+    "projects": "المشاريع",
+    "noProjects": "لا مشاريع نشطة",
+    "thisWeek_zero": "لا شيء هذا الأسبوع",
+    "thisWeek_one": "مهمة أُنجزت هذا الأسبوع",
+    "thisWeek_two": "مهمتان هذا الأسبوع",
+    "thisWeek_few": "{{count}} مهام هذا الأسبوع",
+    "thisWeek_many": "{{count}} مهمة هذا الأسبوع",
+    "thisWeek_other": "{{count}} مهمة هذا الأسبوع",
+    "projectLate_zero": "",
+    "projectLate_one": "مهمة متأخرة",
+    "projectLate_two": "مهمتان متأخرتان",
+    "projectLate_few": "{{count}} مهام متأخرة",
+    "projectLate_many": "{{count}} مهمة متأخرة",
+    "projectLate_other": "{{count}} مهمة متأخرة",
+    "paused": "متوقف مؤقتاً"
   }
 }

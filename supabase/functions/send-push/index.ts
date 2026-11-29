@@ -26,7 +26,8 @@ const messages: Record<Language, Record<string, string>> = {
     request_declined: 'اعتُذر عن طلبك: {0}',
     free: '{0} متفرغ ويحتاج عملاً',
     project_closed: 'أُغلق مشروع: {0}',
-    morning: 'متأخرة: {0} · اليوم: {1} · متفرغون: {2}',
+    morning: 'ملخص اليوم — متأخرة: {0} · مطلوبة اليوم: {1} · بلا عمل: {2}',
+    weekly: 'التقرير الأسبوعي — أُنجزت: {0} · متأخرة: {1} · جديدة: {2}',
     backup: 'حان وقت تنزيل النسخة الاحتياطية الشهرية',
   },
   en: {
@@ -47,7 +48,8 @@ const messages: Record<Language, Record<string, string>> = {
     request_declined: 'Request declined: {0}',
     free: '{0} is free and needs work',
     project_closed: 'Project closed: {0}',
-    morning: 'Late: {0} · Today: {1} · Free: {2}',
+    morning: 'Today — Late: {0} · Due today: {1} · No work: {2}',
+    weekly: 'Weekly report — Finished: {0} · Late: {1} · New: {2}',
     backup: 'Time to download the monthly backup',
   },
 }

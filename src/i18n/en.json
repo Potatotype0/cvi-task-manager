@@ -19,7 +19,9 @@
     "trash": "Trash",
     "summary": "Summary",
     "activity": "Activity",
-    "requests": "Requests"
+    "requests": "Requests",
+    "daily": "Today",
+    "weekly": "Weekly report"
   },
   "auth": {
     "title": "Sign in",
@@ -280,7 +282,12 @@
     "fileType_pdf": "PDF",
     "fileType_pptx": "PowerPoint",
     "fileType_excel": "Excel",
-    "pickPeople": "Choose people"
+    "pickPeople": "Choose people",
+    "fileType_autocad": "AutoCAD",
+    "fileType_image": "Images",
+    "fileType_video": "Video",
+    "bigFileHint": "Revit, AutoCAD and video files are big: put them on pCloud and paste the link here.",
+    "fileLinkHint": "File over 10 MB? Put it on pCloud and paste the link."
   },
   "activity": {
     "created": "created the task",
@@ -458,7 +465,7 @@
     "yesterday_finished": "Finished yesterday",
     "yesterday_late": "Late yesterday",
     "none": "Nothing here",
-    "imFree": "I'm free, give me work",
+    "imFree": "I have no work",
     "freeSent": "Your manager knows you are free"
   },
   "requests": {
@@ -497,7 +504,11 @@
     "later": "Later",
     "turnOn": "Turn on notifications to hear about deadlines and new tasks",
     "enable": "Turn on",
-    "blocked": "Notifications are blocked for this site. Allow them in the browser settings"
+    "blocked": "Notifications are blocked for this site. Allow them in the browser settings",
+    "askTitle": "Turn on notifications",
+    "askWhy": "So your device alerts you the moment you get a task, and before deadlines.",
+    "askNext": "Your device will ask next: choose \"Allow\".",
+    "askButton": "Turn on notifications"
   },
   "offline": {
     "saved": "No signal. Saved here, it will be sent when signal returns",
@@ -520,5 +531,42 @@
     "none": "No deadline",
     "clear": "Remove deadline",
     "close": "Done"
+  },
+  "daily": {
+    "title": "Daily summary",
+    "greeting": "Good morning",
+    "late": "Late",
+    "today": "Due today",
+    "finishedYesterday": "Done yesterday",
+    "free": "No work",
+    "noneLate": "Nothing is late ✓",
+    "noneToday": "Nothing due today",
+    "noneFree": "Nobody asked for work",
+    "daysLate_one": "1 day late",
+    "daysLate_other": "{{count}} days late",
+    "share": "Send on WhatsApp"
+  },
+  "weekly": {
+    "title": "Weekly report",
+    "prev": "Previous week",
+    "next": "Next week",
+    "finished": "Finished",
+    "new": "New tasks",
+    "lateNow": "Late now",
+    "open": "Open",
+    "lastWeek": "Last week: {{n}}",
+    "howFinished": "How they finished",
+    "onTime": "On time",
+    "lateDone": "After the deadline",
+    "extensions_one": "1 extension asked",
+    "extensions_other": "{{count}} extensions asked",
+    "closed": "Projects closed this week",
+    "projects": "Projects",
+    "noProjects": "No active projects",
+    "thisWeek_one": "1 done this week",
+    "thisWeek_other": "{{count}} done this week",
+    "projectLate_one": "1 late",
+    "projectLate_other": "{{count}} late",
+    "paused": "Paused"
   }
 }

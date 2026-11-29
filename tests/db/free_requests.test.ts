@@ -22,10 +22,10 @@ beforeAll(async () => {
 const NOW = '2026-12-01T06:00:00Z'
 
 describe('free people', () => {
-  it('member with a task due in 3 days is free', async () => {
+  it('nobody is listed as free automatically (0012: only "I have no work")', async () => {
     await give('m1', '2026-12-04T13:00:00Z')
     const free = await freeAt('office', NOW)
-    expect(free.find((f) => f.profile_id === u.m1)?.reason).toBe('no_tasks')
+    expect(free.some((f) => f.profile_id === u.m1)).toBe(false)
   })
   it('member with task due tomorrow is not free', async () => {
     await give('m1', '2026-12-02T13:00:00Z')

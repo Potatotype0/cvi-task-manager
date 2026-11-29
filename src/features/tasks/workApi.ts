@@ -100,9 +100,12 @@ export function useDeliverables(taskId: string | null) {
 export function useAddDeliverable(taskId: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async (input: { kind: 'link'; link: string } | { kind: 'answer'; answer: string } | { kind: 'file'; file: File }) => {
+    mutationFn: async (input: { kind: 'link'; link: string } | { kind: 'answer'; answer: string } | { kind: 'file'; file: File } | { kind: 'file'; link: string }) => {
       const { data: u } = await supabase.auth.getUser()
-      if (input.kind === 'file') {
+      if (input.kind === 'file' && 'link' in input) {
+        // A big file kept on pCloud: its link stands in for the upload.
+        ok(await supabase.from('task_deliverables').insert({ task_id: taskId, kind: 'file', link: input.link, created_by: u.user?.id }))
+      } else if (input.kind === 'file') {
         const file = await prepareUpload(input.file)
         if (!navigator.onLine) {
           await runOrQueue({ id: crypto.randomUUID(), kind: 'photo', taskId, payload: { blob: file, name: file.name, type: file.type, deliverable: true } }, async () => {})

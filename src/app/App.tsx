@@ -8,8 +8,10 @@ import { ProjectPage } from '@/features/projects/ProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { ArchivePage } from '@/features/projects/ArchivePage'
 import { TrashPage } from '@/features/projects/TrashPage'
-import { isManagerRole } from '@/lib/permissions'
+import { canSeeEverything, isManagerRole } from '@/lib/permissions'
 import { SummaryPage } from '@/features/summary/SummaryPage'
+import { DailyPage } from '@/features/summary/DailyPage'
+import { WeeklyPage } from '@/features/summary/WeeklyPage'
 import { ActivityPage } from '@/features/activity/ActivityPage'
 import { RequestsPage } from '@/features/requests/RequestsPage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
@@ -44,6 +46,8 @@ export function App() {
             <Route path="archive" element={<ArchivePage />} />
             <Route path="requests" element={<RequestsPage />} />
             {isManagerRole(me) && <Route path="summary" element={<SummaryPage />} />}
+            {canSeeEverything(me) && <Route path="daily" element={<DailyPage />} />}
+            {isManagerRole(me) && <Route path="weekly" element={<WeeklyPage />} />}
             {isManagerRole(me) && <Route path="activity" element={<ActivityPage />} />}
             {isManagerRole(me) && <Route path="trash" element={<TrashPage />} />}
             {me.role === 'admin' && <Route path="people" element={<PeoplePage />} />}

@@ -9,7 +9,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDue } from '@/lib/dates'
 import { canManageTask, canTagPeople } from '@/lib/permissions'
-import { FILE_TYPES, assigneeIds, ownerIds, taggedIds, type FileType, type Task } from '@/lib/types'
+import { BIG_FILE_TYPES, FILE_TYPES, assigneeIds, ownerIds, taggedIds, type FileType, type Task } from '@/lib/types'
 import { acceptFor, fileMatches } from '@/lib/fileTypes'
 import { PeoplePicker } from './pickers'
 import { DuePicker } from './DuePicker'
@@ -182,13 +182,16 @@ export function Deliverables({ task }: { task: Task }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const [link, setLink] = useState('')
+  const [fileLink, setFileLink] = useState('')
   const [answer, setAnswer] = useState('')
   const needs = task.required_deliverables ?? []
   const types = task.required_file_types ?? []
   const isAssignee = assigneeIds(task).includes(me.id)
   if (!needs.length && !items.length) return null
   const has = (k: DeliverableKind) => items.some((d) => d.kind === k)
-  const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && fileMatches(d.attachments?.name ?? '', ft))
+  // A pCloud link handed in as the file counts for any type.
+  const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && (d.attachments ? fileMatches(d.attachments.name, ft) : !!d.link))
+  const bigFiles = types.some((ft) => BIG_FILE_TYPES.includes(ft))
   const onFiles = (files?: FileList | null) => { for (const f of Array.from(files ?? [])) add.mutate({ kind: 'file', file: f }) }
 
   return (
@@ -213,7 +216,7 @@ export function Deliverables({ task }: { task: Task }) {
             {d.kind === 'link' ? <Link2 className="size-4" /> : d.kind === 'file' ? <FileUp className="size-4" /> : <PenLine className="size-4" />}
             <span className="bidi min-w-0 flex-1 truncate">
               {d.kind === 'link' ? <a href={d.link ?? '#'} target="_blank" rel="noreferrer" className="underline">{d.link}</a>
-                : d.kind === 'file' ? d.attachments?.name : d.answer}
+                : d.kind === 'file' ? (d.attachments?.name ?? <a href={d.link ?? '#'} target="_blank" rel="noreferrer" className="underline">{d.link}</a>) : d.answer}
             </span>
             {d.created_by === me.id && task.status !== 'done' && (
               <button aria-label={t('common.remove')} onClick={() => remove.mutate(d.id)} className="text-muted hover:text-fg"><Trash2 className="size-4" /></button>
@@ -227,9 +230,19 @@ export function Deliverables({ task }: { task: Task }) {
             <div className="flex flex-wrap gap-2">
               <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFiles(e.target.files)} />
               <input ref={fileRef} type="file" multiple accept={acceptFor(types)} hidden onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
-              {!types.length && <Button onClick={() => camRef.current?.click()} disabled={add.isPending}><Camera /> {t('task.takePhoto')}</Button>}
+              {(!types.length || types.includes('image')) && <Button onClick={() => camRef.current?.click()} disabled={add.isPending}><Camera /> {t('task.takePhoto')}</Button>}
               <Button onClick={() => fileRef.current?.click()} disabled={add.isPending}><FileUp /> {t('task.uploadFile')}</Button>
             </div>
+          )}
+          {needs.includes('file') && (
+            <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); fileLink.trim() && add.mutate({ kind: 'file', link: fileLink.trim() }, { onSuccess: () => setFileLink('') }) }}>
+              <span className="text-xs text-muted">{bigFiles ? t('task.bigFileHint') : t('task.fileLinkHint')}</span>
+              <div className="flex gap-2">
+                <input value={fileLink} onChange={(e) => setFileLink(e.target.value)} type="url" dir="ltr" placeholder="https://u.pcloud.link/…"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm" />
+                <Button type="submit" disabled={!fileLink.trim() || add.isPending}>{t('task.addLink')}</Button>
+              </div>
+            </form>
           )}
           {needs.includes('link') && (
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); link.trim() && add.mutate({ kind: 'link', link: link.trim() }, { onSuccess: () => setLink('') }) }}>

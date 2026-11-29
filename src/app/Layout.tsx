@@ -1,8 +1,8 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2, LayoutDashboard, Inbox, Activity } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2, LayoutDashboard, Inbox, Activity, Sunrise, CalendarRange } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { isManagerRole } from '@/lib/permissions'
-import { InstallGuide, PushBar } from '@/features/pwa/PhoneSetup'
+import { canSeeEverything, isManagerRole } from '@/lib/permissions'
+import { InstallGuide, NotifyPrompt, PushBar } from '@/features/pwa/PhoneSetup'
 import { OfflineBadge } from '@/features/offline/OfflineBadge'
 import logo from '@/assets/logo.png'
 import { Avatar, projectTint } from '@/components/ui/bits'
@@ -55,8 +55,10 @@ export function Layout() {
   }
 
   const links = [
+    ...(canSeeEverything(me) ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise /> }] : []),
     { to: '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: openCount },
     ...(isManagerRole(me) ? [{ to: '/summary', label: t('nav.summary'), icon: <LayoutDashboard /> }] : []),
+    ...(isManagerRole(me) ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     { to: '/requests', label: t('nav.requests'), icon: <Inbox /> },
     ...(isManagerRole(me) ? [{ to: '/activity', label: t('nav.activity'), icon: <Activity /> }] : []),
@@ -161,6 +163,7 @@ export function Layout() {
       </div>
       <TaskPanelHost />
       <InstallGuide />
+      <NotifyPrompt />
     </div>
   )
 }
