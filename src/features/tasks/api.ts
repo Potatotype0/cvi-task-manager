@@ -9,9 +9,9 @@ import { runOrQueue } from '@/features/offline/sync'
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
 
-const TASK_SELECT = '*, task_people(user_id)'
+const TASK_SELECT = '*, task_people(user_id), task_team(user_id, role)'
 // Lists also show checklist progress and comment/file counts on each row.
-const LIST_SELECT = '*, task_people(user_id), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
+const LIST_SELECT = '*, task_people(user_id), task_team(user_id, role), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
 
 /** Every task the signed-in person may see (the database filters), optionally one project. */
 export function useTasks(projectId?: string) {
@@ -107,6 +107,7 @@ export interface NewTask {
   due_date?: string | null
   due_at?: string | null
   required_deliverables?: ('file' | 'link' | 'answer')[]
+  required_file_types?: Task['required_file_types']
   start_date?: string | null
   reviewer_id?: string | null
   approval_required?: boolean
@@ -114,15 +115,19 @@ export interface NewTask {
   estimate_hours?: number | null
   tags?: string[]
   assignees?: string[]
+  /** المسؤولون: managers in charge; the first one reviews. */
+  owners?: string[]
   checklist?: { text: string; required: boolean; needs_proof: boolean }[]
 }
 
 export function useCreateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ assignees = [], checklist = [], ...input }: NewTask) => {
+    mutationFn: async ({ assignees = [], owners = [], checklist = [], ...input }: NewTask) => {
       const { data: u } = await supabase.auth.getUser()
       const task = ok(await supabase.from('tasks').insert({ ...input, assignee_id: assignees[0] ?? null, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
+      // Several doers or people in charge: the whole team in one call.
+      if (assignees.length > 1 || owners.length) ok(await supabase.rpc('set_task_team', { p_task: task.id, p_doers: assignees, p_owners: owners }))
       if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
       return task
     },
@@ -137,6 +142,18 @@ export function useSetAssignees() {
     // One assignee per task: the database records whoever reassigns as the new giver.
     mutationFn: async ({ taskId, userId }: { taskId: string; userId: string | null }) => {
       ok(await supabase.rpc('assign_task', { p_task: taskId, p_user: userId }))
+    },
+    onError: fail,
+    onSettled: () => refreshTasks(qc),
+  })
+}
+
+/** Replace the doers and the people in charge of a task. */
+export function useSetTeam() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ taskId, doers, owners }: { taskId: string; doers: string[]; owners: string[] }) => {
+      ok(await supabase.rpc('set_task_team', { p_task: taskId, p_doers: doers, p_owners: owners }))
     },
     onError: fail,
     onSettled: () => refreshTasks(qc),

@@ -46,8 +46,7 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
   children?: ReactNode
 }) {
   const { t } = useT()
-  const { active, byId, deptById } = usePeople()
-  const { pick } = useT()
+  const { active, byId } = usePeople()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const list = useMemo(() => {
@@ -81,15 +80,35 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
         {list.map((p) => (
           <button key={p.id} className={option} onClick={() => toggle(p.id)}>
             <Avatar person={p} size={22} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{p.full_name}</span>
-              <span className="block truncate text-xs text-muted">{pick(deptById.get(p.department_id ?? ''))}</span>
-            </span>
+            <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
             <Check className={cn('size-4 text-gold', !value.includes(p.id) && 'invisible')} />
           </button>
         ))}
       </div>
     </Popover>
+  )
+}
+
+/** Everyone in the list as tap-to-choose chips (several can be chosen). Good on phones. */
+export function PeopleChips({ value, onChange, people, disabled }: {
+  value: string[]; onChange: (ids: string[]) => void; people: Profile[]; disabled?: boolean
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {people.map((p) => {
+        const on = value.includes(p.id)
+        return (
+          <button key={p.id} type="button" disabled={disabled} aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}
+            className={cn('press flex h-9 items-center gap-1.5 rounded-full pe-3 ps-1 text-[13px] disabled:opacity-60',
+              on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
+            <Avatar person={p} size={26} />
+            <span className="bidi">{p.full_name}</span>
+            {on && <Check className="size-3.5" />}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

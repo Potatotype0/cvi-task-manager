@@ -54,3 +54,31 @@ describe('deadlines with an optional time', () => {
     expect(formatDue('2026-12-01T13:00:00.000Z', 'ar')).toMatch(/١٦:٠٠|16:00|٤:٠٠/)
   })
 })
+
+describe('deadline picker helpers (Friday is never a work day)', () => {
+  // 2026-12-02 is a Wednesday; 2026-12-04 is a Friday.
+  it('the day strip lists only work days', async () => {
+    const { workdayStrip } = await import('@/lib/dates')
+    const days = workdayStrip('2026-12-02', 6)
+    expect(days).toEqual(['2026-12-02', '2026-12-03', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'])
+  })
+  it('starting on a Friday begins on Saturday', async () => {
+    const { workdayStrip } = await import('@/lib/dates')
+    expect(workdayStrip('2026-12-04', 2)).toEqual(['2026-12-05', '2026-12-06'])
+  })
+  it('6 work days from Wednesday skips Friday', async () => {
+    const { addWorkdays } = await import('@/lib/dates')
+    // Thu, Sat, Sun, Mon, Tue, Wed
+    expect(addWorkdays('2026-12-02', 6)).toBe('2026-12-09')
+  })
+  it('quick choices: today, next work day, 2 work days, same day next week', async () => {
+    const { quickDueDays } = await import('@/lib/dates')
+    expect(quickDueDays('2026-12-03')).toEqual({ today: '2026-12-03', tomorrow: '2026-12-05', in2: '2026-12-06', nextWeek: '2026-12-10' })
+    expect(quickDueDays('2026-12-04').today).toBe('2026-12-05') // Friday: "today" means Saturday
+  })
+  it('counts work days between two dates', async () => {
+    const { workdaysBetween } = await import('@/lib/dates')
+    expect(workdaysBetween('2026-12-02', '2026-12-09')).toBe(6)
+    expect(workdaysBetween('2026-12-02', '2026-12-02')).toBe(0)
+  })
+})

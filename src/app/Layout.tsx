@@ -8,7 +8,7 @@ import logo from '@/assets/logo.png'
 import { Avatar, projectTint } from '@/components/ui/bits'
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { applyTheme, useAuth, useMe } from '@/features/auth/AuthProvider'
-import { saveMySettings, usePeople } from '@/features/people/api'
+import { saveMySettings } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
@@ -21,8 +21,7 @@ const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 export function Layout() {
   const me = useMe()
   const { signOut } = useAuth()
-  const { t, locale, pick } = useT()
-  const { deptById } = usePeople()
+  const { t, locale } = useT()
   const { data: projects = [] } = useProjects()
   const { data: tasks = [] } = useTasks()
   const [open, setOpen] = useState(false)
@@ -123,7 +122,7 @@ export function Layout() {
             {!collapsed && (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold">{me.full_name}</span>
-                <span className="block truncate text-xs text-muted">{t(`role.${me.role}`)}{me.department_id && ` · ${pick(deptById.get(me.department_id))}`}</span>
+                <span className="block truncate text-xs text-muted">{t(`role.${me.role}`)}</span>
               </span>
             )}
           </button>

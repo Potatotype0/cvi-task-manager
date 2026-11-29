@@ -16,9 +16,9 @@ const blank = (deptId: string | null, leadId: string): ProjectInput => ({
 export function ProjectDialog({ open, onOpenChange, project, onSaved }: {
   open: boolean; onOpenChange: (o: boolean) => void; project?: Project | null; onSaved?: (p: Project) => void
 }) {
-  const { t, pick } = useT()
+  const { t } = useT()
   const me = useMe()
-  const { departments, active } = usePeople()
+  const { active } = usePeople()
   const save = useSaveProject()
   const [form, setForm] = useState<ProjectInput>(blank(me.department_id, me.id))
   useEffect(() => { if (open) setForm(project ? { ...project } : blank(me.department_id, me.id)) }, [open, project]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,27 +54,14 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: {
             {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{t(`projectStatus.${x}`)}</option>)}
           </Select>
         </Field>
-        <Field label={t('projects.department')}>
-          <Select value={form.department_id ?? ''} onChange={(e) => set('department_id', e.target.value || null)}>
-            <option value="">—</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{pick(d)}</option>)}
-          </Select>
-        </Field>
         <Field label={t('projects.lead')}>
           <Select value={form.lead_id ?? ''} onChange={(e) => set('lead_id', e.target.value || null)}>
             <option value="">—</option>
-            {active.filter((p) => p.role === 'admin' || p.role === 'manager').map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+            {active.filter((p) => p.role === 'admin' || p.role === 'top_manager' || p.role === 'manager').map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
           </Select>
-        </Field>
-        <Field label={t('projects.budget')}>
-          <Input type="number" min={0} value={form.budget_hours ?? ''} onChange={(e) => set('budget_hours', e.target.value ? Number(e.target.value) : null)} />
         </Field>
         <Field label={t('projects.start')}><Input type="date" value={form.start_date ?? ''} onChange={(e) => set('start_date', e.target.value || null)} /></Field>
         <Field label={t('projects.end')}><Input type="date" value={form.end_date ?? ''} onChange={(e) => set('end_date', e.target.value || null)} /></Field>
-        <label className="col-span-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!form.track_hours} onChange={(e) => set('track_hours', e.target.checked)} className="accent-[hsl(var(--gold))]" />
-          {t('projects.trackHours')}
-        </label>
       </div>
     </Dialog>
   )

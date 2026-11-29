@@ -16,8 +16,8 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
-import { assigneeIds, taskKey, type Activity, type Task } from '@/lib/types'
-import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetAssignees, useSubtasks, useTask, useUpdateTask } from './api'
+import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
+import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
 import { Checklist } from './Checklist'
 import { DeadlineBanner, Deliverables, DueInput, LabelsField, NeedsPicker, TagPeople } from './TaskWork'
 import { undoable } from '@/components/UndoToast'
@@ -65,7 +65,8 @@ function TaskPanel({ id }: { id: string }) {
   const { data: rounds = [] } = useRounds(task?.project_id ?? undefined)
   const { byId } = usePeople()
   const update = useUpdateTask()
-  const setAssignees = useSetAssignees()
+  const setTeam = useSetTeam()
+  const { active } = usePeople()
   const { open, close } = useTaskPanel()
   const [title, setTitle] = useState('')
   // Untagged while the panel is open: the next fetch comes back empty.
@@ -85,11 +86,13 @@ function TaskPanel({ id }: { id: string }) {
   const review = canReview(me, task)
   const assignees = assigneeIds(task)
   const isAssignee = assignees.includes(me.id)
-  const canWork = !closedRound && (manage || isAssignee || task.reviewer_id === me.id)
+  const owners = ownerIds(task)
+  const canWork = !closedRound && (manage || isAssignee || owners.includes(me.id))
   const patch = (p: Partial<Task>) => update.mutate({ id: task.id, patch: p })
   const phase = phases.find((p) => p.id === task.phase_id)
 
-  const changeAssignees = (ids: string[]) => setAssignees.mutate({ taskId: task.id, userId: ids[0] ?? null })
+  const changeTeam = (doers: string[], newOwners: string[]) => setTeam.mutate({ taskId: task.id, doers, owners: newOwners })
+  const hasManagers = active.some((p) => p.role === 'manager')
   const copyLink = () => {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
@@ -142,7 +145,7 @@ function TaskPanel({ id }: { id: string }) {
 
             <DeadlineBanner task={task} />
 
-            <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={byId.get(task.reviewer_id ?? '')?.full_name} />
+            <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />
 
             <section>
               <h3 className="mb-1.5 text-sm font-semibold">{t('task.description')}</h3>
@@ -180,13 +183,15 @@ function TaskPanel({ id }: { id: string }) {
               () => update.mutateAsync({ id: task.id, patch: { status: before } }).then(() => {}))
           }} /></Prop>
           <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
+          {hasManagers && (
+            <Prop label={t('task.owners')}>
+              <PeoplePicker value={owners.filter((id) => byId.get(id)?.role === 'manager')} disabled={!manage}
+                onChange={(ids) => changeTeam(assignees, ids)} filter={(p) => p.role === 'manager'} />
+            </Prop>
+          )}
           <Prop label={t('task.assignees')}>
-            <PeoplePicker multiple={false} value={assignees} onChange={changeAssignees} disabled={!manage}
-              filter={(p) => canAssignTo(me, p)} />
-          </Prop>
-          <Prop label={t('task.reviewer')}>
-            <PeoplePicker multiple={false} value={task.reviewer_id ? [task.reviewer_id] : []} disabled={!manage}
-              onChange={(ids) => patch({ reviewer_id: ids[0] ?? null })} filter={(p) => p.role !== 'guest'} />
+            <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, owners.filter((id) => byId.get(id)?.role === 'manager'))} disabled={!manage}
+              filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} />
           </Prop>
           <Prop label={t('task.approval')}>
             <button role="switch" aria-checked={task.approval_required} disabled={!manage} title={t('task.approvalHint')}
@@ -196,11 +201,13 @@ function TaskPanel({ id }: { id: string }) {
             </button>
           </Prop>
           <Prop label={t('task.start')}><DateInput value={task.start_date} onChange={(v) => patch({ start_date: v })} disabled={!manage} /></Prop>
-          <Prop label={t('task.deadline')}><DueInput key={task.due_at ?? 'none'} value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
-          <Prop label={t('task.needs')}><NeedsPicker value={task.required_deliverables ?? []} onChange={(v) => patch({ required_deliverables: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.deadline')}><DueInput compact value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
+          <Prop label={t('task.needs')}><NeedsPicker value={task.required_deliverables ?? []} disabled={!manage}
+            onChange={(v) => patch(v.includes('file') ? { required_deliverables: v } : { required_deliverables: v, required_file_types: [] })}
+            fileTypes={task.required_file_types ?? []} onFileTypes={(v) => patch({ required_file_types: v })} /></Prop>
           <Prop label={t('task.labels')}><LabelsField taskId={task.id} disabled={!manage} /></Prop>
           <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
-          {task.project_id && <Prop label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Prop>}
+          {task.project_id && task.phase_id && <Prop label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Prop>}
           <Prop label={t('task.estimate')}>
             <input type="number" min={0} step={0.5} defaultValue={task.estimate_hours ?? ''} disabled={!manage} key={task.estimate_hours ?? 'e'}
               onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== task.estimate_hours) patch({ estimate_hours: v }) }}

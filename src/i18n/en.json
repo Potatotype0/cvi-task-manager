@@ -190,10 +190,10 @@
     "descriptionPlaceholder": "Add details, links, drawing numbers…",
     "status": "Status",
     "priority": "Priority",
-    "assignees": "Assignees",
+    "assignees": "Assigned to",
     "reviewer": "Reviewer",
     "approval": "Needs approval",
-    "approvalHint": "The reviewer approves before the task closes.",
+    "approvalHint": "Someone in charge approves before the task closes.",
     "start": "Start",
     "due": "Due",
     "estimate": "Estimate (h)",
@@ -272,7 +272,15 @@
     "doneUndo": "Task marked done",
     "approvedUndo": "Approved",
     "sentBackUndo": "Sent back",
-    "giver": "Given by"
+    "giver": "Given by",
+    "owners": "In charge",
+    "ownersHint": "Any one of them can approve the work.",
+    "fileTypes": "File type",
+    "fileType_revit": "Revit",
+    "fileType_pdf": "PDF",
+    "fileType_pptx": "PowerPoint",
+    "fileType_excel": "Excel",
+    "pickPeople": "Choose people"
   },
   "activity": {
     "created": "created the task",
@@ -497,5 +505,20 @@
     "dropped": "{{count}} changes could not be saved: the task was removed or you lost access",
     "badge": "No signal",
     "waiting": "{{count}} waiting to send"
+  },
+  "due": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "in2": "In 2 days",
+    "nextWeek": "Next week",
+    "other": "Other date",
+    "after": "In",
+    "workdays": "work days (no Fridays)",
+    "time_10": "10 AM",
+    "time_12": "12 PM",
+    "time_16": "4 PM",
+    "none": "No deadline",
+    "clear": "Remove deadline",
+    "close": "Done"
   }
 }

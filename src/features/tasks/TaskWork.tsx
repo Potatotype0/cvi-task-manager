@@ -7,10 +7,12 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDue, toDueAt } from '@/lib/dates'
+import { formatDue } from '@/lib/dates'
 import { canManageTask, canTagPeople } from '@/lib/permissions'
-import { taggedIds, type Task } from '@/lib/types'
+import { FILE_TYPES, assigneeIds, ownerIds, taggedIds, type FileType, type Task } from '@/lib/types'
+import { acceptFor, fileMatches } from '@/lib/fileTypes'
 import { PeoplePicker } from './pickers'
+import { DuePicker } from './DuePicker'
 import {
   DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useDecideExtension, useDeliverables, useExtensions,
   useLabels, useRemoveDeliverable, useRequestExtension, useSetTaskLabels, useTagPerson, useTaskLabels, type DeliverableKind,
@@ -19,28 +21,9 @@ import {
 const box = 'rounded-xl bg-surface p-4 shadow-[0_0_0_1px_rgb(var(--line))]'
 
 /** Baghdad date + optional time → due_at. Empty date gives null. */
-export function DueInput({ value, onChange, disabled }: { value: string | null; onChange: (dueAt: string | null) => void; disabled?: boolean }) {
-  const { t } = useT()
-  const parts = value ? baghdadParts(value) : null
-  const [date, setDate] = useState(parts?.date ?? '')
-  const [time, setTime] = useState(parts?.time === '16:00' ? '' : parts?.time ?? '')
-  const emit = (d: string, tm: string) => onChange(d ? toDueAt(d, tm || undefined) : null)
-  return (
-    <div className="flex items-center gap-1.5">
-      {/* Past dates are allowed: managers record late work too. */}
-      <input type="date" value={date} disabled={disabled}
-        onChange={(e) => { setDate(e.target.value); emit(e.target.value, time) }}
-        className="h-9 rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-70" />
-      <input type="time" value={time} disabled={disabled || !date} title={t('task.deadlineHint')} aria-label={t('task.deadlineTime')}
-        onChange={(e) => { setTime(e.target.value); emit(date, e.target.value) }}
-        className="h-9 w-[118px] rounded-md border border-line bg-surface px-2 font-num text-sm disabled:opacity-50" />
-    </div>
-  )
-}
-
-function baghdadParts(iso: string) {
-  const d = new Date(new Date(iso).getTime() + 3 * 3600_000).toISOString()
-  return { date: d.slice(0, 10), time: d.slice(11, 16) }
+/** Deadline: one-tap choices, work days (no Fridays) and time. */
+export function DueInput(props: { value: string | null; onChange: (dueAt: string | null) => void; disabled?: boolean; compact?: boolean }) {
+  return <DuePicker {...props} />
 }
 
 /** The deadline shown large, "Got it" for the assignee, "not opened" for the giver, extensions. */
@@ -56,7 +39,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
   const [newDue, setNewDue] = useState<string | null>(null)
   const [reason, setReason] = useState('')
 
-  const isAssignee = task.assignee_id === me.id
+  const isAssignee = assigneeIds(task).includes(me.id)
   const isGiver = canManageTask(me, task)
   const late = !!task.due_at && task.status !== 'done' && new Date(task.due_at) < new Date()
   const pending = extensions.filter((e) => e.status === 'pending')
@@ -121,7 +104,7 @@ export function TagPeople({ task }: { task: Task }) {
   const tag = useTagPerson()
   const ids = taggedIds(task)
   const can = canTagPeople(me)
-  const fixed = new Set([task.assignee_id, task.given_by, task.created_by].filter(Boolean) as string[])
+  const fixed = new Set([...assigneeIds(task), ...ownerIds(task), task.given_by, task.created_by].filter(Boolean) as string[])
   return (
     <section>
       <h3 className="mb-2 text-sm font-semibold">{t('task.tagged')}</h3>
@@ -146,21 +129,45 @@ export function TagPeople({ task }: { task: Task }) {
   )
 }
 
-/** Chips to choose what finishing needs (creating or editing a task). */
-export function NeedsPicker({ value, onChange, disabled }: { value: DeliverableKind[]; onChange: (v: DeliverableKind[]) => void; disabled?: boolean }) {
+/** Chips to choose what finishing needs (creating or editing a task). "File" opens the file types. */
+export function NeedsPicker({ value, onChange, fileTypes = [], onFileTypes, disabled }: {
+  value: DeliverableKind[]; onChange: (v: DeliverableKind[]) => void
+  fileTypes?: FileType[]; onFileTypes?: (v: FileType[]) => void; disabled?: boolean
+}) {
   const { t } = useT()
+  const chipCls = (on: boolean) => cn('press h-8 rounded-full px-3 text-[13px] disabled:opacity-60', on ? 'bg-fg text-bg' : 'bg-raised text-fg')
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {DELIVERABLE_KINDS.map((k) => {
-        const on = value.includes(k)
-        return (
-          <button key={k} type="button" disabled={disabled} aria-pressed={on}
-            onClick={() => onChange(on ? value.filter((x) => x !== k) : [...value, k])}
-            className={cn('press h-8 rounded-full px-3 text-[13px] disabled:opacity-60', on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
-            {t(`task.need_${k}`)}
-          </button>
-        )
-      })}
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5">
+        {DELIVERABLE_KINDS.map((k) => {
+          const on = value.includes(k)
+          return (
+            <button key={k} type="button" disabled={disabled} aria-pressed={on}
+              onClick={() => {
+                onChange(on ? value.filter((x) => x !== k) : [...value, k])
+                if (k === 'file' && on && fileTypes.length) onFileTypes?.([])
+              }}
+              className={chipCls(on)}>
+              {t(`task.need_${k}`)}
+            </button>
+          )
+        })}
+      </div>
+      {value.includes('file') && onFileTypes && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-raised/60 p-1.5">
+          <span className="px-1.5 text-xs text-muted">{t('task.fileTypes')}</span>
+          {FILE_TYPES.map((ft) => {
+            const on = fileTypes.includes(ft)
+            return (
+              <button key={ft} type="button" disabled={disabled} aria-pressed={on}
+                onClick={() => onFileTypes(on ? fileTypes.filter((x) => x !== ft) : [...fileTypes, ft])}
+                className={cn(chipCls(on), !on && 'bg-surface')}>
+                {on && <Check className="me-1 inline size-3.5" />}{t(`task.fileType_${ft}`)}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -177,10 +184,12 @@ export function Deliverables({ task }: { task: Task }) {
   const [link, setLink] = useState('')
   const [answer, setAnswer] = useState('')
   const needs = task.required_deliverables ?? []
-  const isAssignee = task.assignee_id === me.id
+  const types = task.required_file_types ?? []
+  const isAssignee = assigneeIds(task).includes(me.id)
   if (!needs.length && !items.length) return null
   const has = (k: DeliverableKind) => items.some((d) => d.kind === k)
-  const onFile = (f?: File | null) => f && add.mutate({ kind: 'file', file: f })
+  const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && fileMatches(d.attachments?.name ?? '', ft))
+  const onFiles = (files?: FileList | null) => { for (const f of Array.from(files ?? [])) add.mutate({ kind: 'file', file: f }) }
 
   return (
     <section className={box}>
@@ -190,6 +199,11 @@ export function Deliverables({ task }: { task: Task }) {
         {needs.map((k) => (
           <span key={k} className={cn('rounded-full px-2 py-0.5', has(k) ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
             {has(k) && <Check className="me-1 inline size-3" />}{t(`task.need_${k}`)}
+          </span>
+        ))}
+        {types.map((ft) => (
+          <span key={ft} className={cn('rounded-full px-2 py-0.5', hasType(ft) ? 'bg-fg text-bg' : 'bg-surface text-fg shadow-[0_0_0_1px_rgb(var(--line))]')}>
+            {hasType(ft) && <Check className="me-1 inline size-3" />}{t(`task.fileType_${ft}`)}
           </span>
         ))}
       </p>
@@ -211,9 +225,9 @@ export function Deliverables({ task }: { task: Task }) {
         <div className="flex flex-col gap-2">
           {needs.includes('file') && (
             <div className="flex flex-wrap gap-2">
-              <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-              <input ref={fileRef} type="file" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-              <Button onClick={() => camRef.current?.click()} disabled={add.isPending}><Camera /> {t('task.takePhoto')}</Button>
+              <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFiles(e.target.files)} />
+              <input ref={fileRef} type="file" multiple accept={acceptFor(types)} hidden onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
+              {!types.length && <Button onClick={() => camRef.current?.click()} disabled={add.isPending}><Camera /> {t('task.takePhoto')}</Button>}
               <Button onClick={() => fileRef.current?.click()} disabled={add.isPending}><FileUp /> {t('task.uploadFile')}</Button>
             </div>
           )}

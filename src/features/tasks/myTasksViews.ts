@@ -1,4 +1,4 @@
-import { assigneeIds, taggedIds, type Task } from '@/lib/types'
+import { assigneeIds, ownerIds, taggedIds, type Task } from '@/lib/types'
 
 export type View = 'mine' | 'urgent' | 'review' | 'created' | 'tagged'
 export const VIEWS: View[] = ['mine', 'urgent', 'tagged', 'review', 'created']
@@ -11,7 +11,7 @@ export function buildViews(all: Task[], meId: string) {
   const urgent = open.filter((x) => x.priority === 'urgent' || x.priority === 'high')
   const review = all.filter((x) => x.status === 'in_review' && x.reviewer_id === meId)
   const created = top.filter((x) => x.created_by === meId)
-  const tagged = top.filter((x) => taggedIds(x).includes(meId) && !assigneeIds(x).includes(meId))
+  const tagged = top.filter((x) => (taggedIds(x).includes(meId) || ownerIds(x).includes(meId)) && !assigneeIds(x).includes(meId))
   return {
     views: { mine, urgent, review, created, tagged } as Record<View, Task[]>,
     counts: {

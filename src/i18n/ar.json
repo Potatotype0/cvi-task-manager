@@ -190,10 +190,10 @@
     "descriptionPlaceholder": "أضف التفاصيل والروابط وأرقام المخططات…",
     "status": "الحالة",
     "priority": "الأولوية",
-    "assignees": "المسؤولون",
+    "assignees": "المكلَّفون",
     "reviewer": "المراجِع",
     "approval": "تحتاج موافقة",
-    "approvalHint": "يوافق المراجِع قبل إغلاق المهمة.",
+    "approvalHint": "يوافق أحد المسؤولين قبل إغلاق المهمة.",
     "start": "البداية",
     "due": "التسليم",
     "estimate": "التقدير (ساعة)",
@@ -276,7 +276,15 @@
     "doneUndo": "تم إنهاء المهمة",
     "approvedUndo": "تمت الموافقة",
     "sentBackUndo": "أُعيدت للتعديل",
-    "giver": "أسندها"
+    "giver": "أسندها",
+    "owners": "المسؤولون",
+    "ownersHint": "أي واحد منهم يوافق على العمل.",
+    "fileTypes": "نوع الملف",
+    "fileType_revit": "Revit",
+    "fileType_pdf": "PDF",
+    "fileType_pptx": "PowerPoint",
+    "fileType_excel": "Excel",
+    "pickPeople": "اختر الأشخاص"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -501,5 +509,20 @@
     "dropped": "تعذّر حفظ {{count}} تغيير: المهمة حُذفت أو لم تعد لديك صلاحية",
     "badge": "بلا إشارة",
     "waiting": "{{count}} بانتظار الإرسال"
+  },
+  "due": {
+    "today": "اليوم",
+    "tomorrow": "غداً",
+    "in2": "بعد يومين",
+    "nextWeek": "الأسبوع القادم",
+    "other": "تاريخ آخر",
+    "after": "بعد",
+    "workdays": "أيام عمل (بدون الجمعة)",
+    "time_10": "10 صباحاً",
+    "time_12": "12 ظهراً",
+    "time_16": "4 عصراً",
+    "none": "بلا موعد",
+    "clear": "إزالة الموعد",
+    "close": "تم"
   }
 }

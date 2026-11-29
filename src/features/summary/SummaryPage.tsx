@@ -1,7 +1,7 @@
 import { AlertTriangle, CalendarClock, EyeOff, Hand, Inbox, LayoutDashboard, MessageCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Skeleton } from '@/components/ui/bits'
+import { Avatar, AvatarStack, Skeleton } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { whatsappLink } from '@/features/tasks/whatsapp'
@@ -27,12 +27,14 @@ export function SummaryPage() {
   const panel = useTaskPanel()
 
   const name = (id: string | null | undefined) => byId.get(id ?? '')?.full_name ?? '—'
+  // Every person doing the task, not only the first one.
+  const doersOf = (x: SummaryTask) => (x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])
   const taskLine = (x: SummaryTask, right: ReactNode, wa?: boolean) => (
     <li key={x.id} className="flex items-center gap-3 px-4 py-2.5">
-      <Avatar person={byId.get(x.assignee_id ?? '')} size={26} />
+      <AvatarStack people={doersOf(x).map((id) => byId.get(id))} size={26} />
       <button onClick={() => panel.open(x.id)} className="min-w-0 flex-1 text-start">
         <span className="bidi block truncate text-sm">{x.title}</span>
-        <span className="text-xs text-muted">{name(x.assignee_id)}{x.due_at && ` · ${formatDue(x.due_at, locale)}`}</span>
+        <span className="text-xs text-muted">{doersOf(x).map(name).join('، ') || '—'}{x.due_at && ` · ${formatDue(x.due_at, locale)}`}</span>
       </button>
       {right}
       {wa && (

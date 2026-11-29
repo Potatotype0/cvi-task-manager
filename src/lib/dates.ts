@@ -37,6 +37,35 @@ export const addWorkdays = (iso: string, n: number) => {
   return d
 }
 
+/** The next `count` work days starting at iso (iso itself if it is one). */
+export const workdayStrip = (iso: string, count: number) => {
+  const out: string[] = []
+  let d = nextWorkday(iso)
+  while (out.length < count) {
+    out.push(d)
+    d = nextWorkday(addDays(d, 1))
+  }
+  return out
+}
+
+/** Work days from `from` to `to` (Fridays not counted). */
+export const workdaysBetween = (from: string, to: string) => {
+  let n = 0
+  for (let d = from; d < to; d = addDays(d, 1)) if (isWorkday(addDays(d, 1))) n++
+  return n
+}
+
+/** The one-tap deadline choices. On a Friday, "today" means Saturday. */
+export const quickDueDays = (today: string = todayISO()) => {
+  const base = nextWorkday(today)
+  return {
+    today: base,
+    tomorrow: addWorkdays(base, 1),
+    in2: addWorkdays(base, 2),
+    nextWeek: nextWorkday(addDays(today, 7)),
+  }
+}
+
 /** Saturday that starts the week containing iso. */
 export const weekStartOf = (iso: string) => addDays(iso, -((weekday(iso) - WEEK_START + 7) % 7))
 /** Thursday that ends that work week. */

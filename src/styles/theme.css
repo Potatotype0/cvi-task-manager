@@ -104,6 +104,17 @@
   @apply pointer-events-none float-start h-0 text-subtle;
 }
 
+/* Readex Pro draws the dots under ي below its own line box, and a one-line text box clips
+   anything outside its line box. So the line box must fill the text box: boxes with a fixed
+   height (h-8 … h-11) get a line box taller than any of them (the text stays centred); boxes
+   that size themselves get 2.5×. Checked in Chrome at 14px and 16px, 2026-11-29. */
+input:is(:not([type]), [type='text'], [type='search'], [type='url'], [type='email'], [type='password'], [type='tel']) {
+  line-height: 2.5 !important;
+}
+input:is(:not([type]), [type='text'], [type='search'], [type='url'], [type='email'], [type='password'], [type='tel'])[class*='h-'] {
+  line-height: 48px !important;
+}
+
 /* iPhone Safari zooms into any text box under 16px; keep phones at 16px. */
 @media (max-width: 767px) {
   input, textarea, select { font-size: 16px !important; }

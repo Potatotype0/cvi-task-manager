@@ -44,6 +44,11 @@ describe('screen permissions mirror the database', () => {
     expect(canReview(member, t)).toBe(true)
     expect(canManageTask(member, t)).toBe(false)
   })
+  it('lets either person in charge review', () => {
+    const t = { ...task, reviewer_id: 'r1', task_team: [{ user_id: 'u1', role: 'owner' as const }] }
+    expect(canReview(member, t)).toBe(true)
+    expect(canReview(member, { ...t, task_team: [{ user_id: 'u1', role: 'doer' as const }] })).toBe(false)
+  })
   it('gives a removed account nothing', () => {
     expect(canManageTask({ ...admin, active: false }, task)).toBe(false)
     expect(canSeeEverything({ ...top, active: false })).toBe(false)

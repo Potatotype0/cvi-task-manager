@@ -84,6 +84,7 @@ export interface Task {
   given_by: string | null
   acknowledged_at: string | null
   required_deliverables: ('file' | 'link' | 'answer')[]
+  required_file_types?: FileType[]
   round_id: string | null
   estimate_hours: number | null
   tags: string[]
@@ -94,6 +95,8 @@ export interface Task {
   completed_at: string | null
   deleted_at: string | null
   task_people?: { user_id: string }[]
+  /** المكلَّفون (doer) and المسؤولون (owner), from task_team. */
+  task_team?: { user_id: string; role: 'doer' | 'owner' }[]
   // Counts that come with list queries
   checklist_items?: { done: boolean }[]
   comments?: { count: number }[]
@@ -138,7 +141,20 @@ export interface Activity {
   field: string | null; old_value: string | null; new_value: string | null; created_at: string
 }
 
-/** One assignee per task (v0.1); kept as a list so avatar stacks stay simple. */
-export const assigneeIds = (t: Task) => (t.assignee_id ? [t.assignee_id] : [])
+export type FileType = 'revit' | 'pdf' | 'pptx' | 'excel'
+export const FILE_TYPES: FileType[] = ['revit', 'pdf', 'pptx', 'excel']
+
+/** Everyone doing the task (المكلَّفون), first doer first. */
+export const assigneeIds = (t: Task) => {
+  const team = (t.task_team ?? []).filter((m) => m.role === 'doer').map((m) => m.user_id)
+  const first = t.assignee_id ? [t.assignee_id] : []
+  return [...first, ...team.filter((id) => id !== t.assignee_id)]
+}
+/** The managers in charge (المسؤولون); the reviewer counts as one. */
+export const ownerIds = (t: Task) => {
+  const team = (t.task_team ?? []).filter((m) => m.role === 'owner').map((m) => m.user_id)
+  const first = t.reviewer_id && (team.length === 0 || team.includes(t.reviewer_id)) ? [t.reviewer_id] : []
+  return [...first, ...team.filter((id) => id !== t.reviewer_id)]
+}
 export const taggedIds = (t: Task) => (t.task_people ?? []).map((p) => p.user_id)
 export const taskKey = (t: Pick<Task, 'number'>) => `CVI-${t.number}`

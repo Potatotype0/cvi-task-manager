@@ -13,12 +13,12 @@ import { useProjects } from './api'
 import { ProjectDialog } from './ProjectDialog'
 
 export function ProjectsPage() {
-  const { t, pick } = useT()
+  const { t } = useT()
   const me = useMe()
   const navigate = useNavigate()
   const { data: projects, isLoading } = useProjects()
   const { data: tasks = [] } = useTasks()
-  const { byId, deptById } = usePeople()
+  const { byId } = usePeople()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
 
@@ -71,7 +71,6 @@ export function ProjectsPage() {
                 <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
                   {p.client_name && <span className="bidi">{p.client_name}</span>}
                   {p.location && <span className="bidi inline-flex items-center gap-1"><MapPin className="size-3" />{p.location}</span>}
-                  {p.department_id && <span>{pick(deptById.get(p.department_id))}</span>}
                 </div>
                 <div className="mt-auto pt-4">
                   <div className="mb-1.5 flex justify-between text-xs text-muted">

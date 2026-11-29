@@ -6,7 +6,7 @@ import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, daysBetween, formatDateTime, isWorkday, todayISO, weekStartOf } from '@/lib/dates'
-import { assigneeIds, taskKey, type Project, type Task } from '@/lib/types'
+import { assigneeIds, ownerIds, taskKey, type Project, type Task } from '@/lib/types'
 import { useRecentActivity } from './api'
 
 const card = 'card p-4'
@@ -99,7 +99,7 @@ export function WaitingOnOthers({ tasks, onOpen }: { tasks: Task[]; onOpen: (id:
   const { byId } = usePeople()
   const today = todayISO()
   const list = tasks.filter((x) => x.status !== 'done' && (
-    (x.status === 'in_review' && x.reviewer_id === me.id && !assigneeIds(x).includes(me.id))
+    (x.status === 'in_review' && ownerIds(x).includes(me.id) && !assigneeIds(x).includes(me.id))
     || (x.created_by === me.id && !assigneeIds(x).includes(me.id) && x.status !== 'in_review' && !!x.due_date && x.due_date <= addDays(today, 1))
   )).slice(0, 5)
   if (!list.length) return null

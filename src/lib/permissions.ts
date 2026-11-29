@@ -25,8 +25,9 @@ export function canManageTask(me: Me, task: Pick<Task, 'given_by' | 'created_by'
 }
 
 /** May approve or send back. */
-export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | 'reviewer_id'>) {
-  return me.active && (task.reviewer_id === me.id || canManageTask(me, task))
+export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | 'reviewer_id'> & Pick<Partial<Task>, 'task_team'>) {
+  const owner = task.reviewer_id === me.id || !!task.task_team?.some((m) => m.role === 'owner' && m.user_id === me.id)
+  return me.active && (owner || canManageTask(me, task))
 }
 
 /** Lower managers give tasks to anyone but the top manager and admin; members only to themselves. */

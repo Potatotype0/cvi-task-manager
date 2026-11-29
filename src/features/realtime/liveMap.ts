@@ -5,6 +5,7 @@ const MAP: Record<string, string[]> = {
   tasks: TASK_VIEWS,
   // Adding or removing a person changes what they can see.
   task_people: TASK_VIEWS,
+  task_team: TASK_VIEWS,
   projects: ['projects', 'summary', 'stalled', 'tasks'],
   project_rounds: ['rounds', 'projects', 'tasks'],
   requests: ['requests', 'summary', 'tasks'],

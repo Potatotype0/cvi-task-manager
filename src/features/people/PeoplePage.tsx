@@ -16,8 +16,8 @@ import { parseStaffList, useCreateAccounts, usePasswords, usePeople, useSetPassw
 type Result = { name: string; username?: string; password?: string; error?: string }
 
 export function PeoplePage() {
-  const { t, pick } = useT()
-  const { profiles, departments, deptById } = usePeople()
+  const { t } = useT()
+  const { profiles, departments } = usePeople()
   const { data: passwords = [] } = usePasswords(true)
   const update = useUpdateProfile()
   const setPw = useSetPassword()
@@ -119,15 +119,14 @@ export function PeoplePage() {
       <LabelsAdmin people={profiles} />
 
       <AddPersonDialog open={adding} onOpenChange={setAdding} onDone={setResults} />
-      <ImportDialog open={importing} onOpenChange={setImporting} onDone={setResults} departments={departments} deptName={(id) => pick(deptById.get(id))} />
+      <ImportDialog open={importing} onOpenChange={setImporting} onDone={setResults} departments={departments} />
       <ResultsDialog results={results} onClose={() => setResults(null)} />
     </div>
   )
 }
 
 function AddPersonDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: (r: Result[]) => void }) {
-  const { t, pick } = useT()
-  const { departments } = usePeople()
+  const { t } = useT()
   const create = useCreateAccounts()
   const [p, setP] = useState<NewPerson>({ username: '', full_name: '', role: 'member', department_id: null, phone: null })
   const submit = () => create.mutate([p], {
@@ -148,20 +147,14 @@ function AddPersonDialog({ open, onOpenChange, onDone }: { open: boolean; onOpen
             {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
           </Select>
         </Field>
-        <Field label={t('people.department')}>
-          <Select value={p.department_id ?? ''} onChange={(e) => setP({ ...p, department_id: e.target.value || null })}>
-            <option value="">{t('people.noDepartment')}</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{pick(d)}</option>)}
-          </Select>
-        </Field>
       </div>
     </Dialog>
   )
 }
 
-function ImportDialog({ open, onOpenChange, onDone, departments, deptName }: {
+function ImportDialog({ open, onOpenChange, onDone, departments }: {
   open: boolean; onOpenChange: (o: boolean) => void; onDone: (r: Result[]) => void
-  departments: ReturnType<typeof usePeople>['departments']; deptName: (id: string) => string
+  departments: ReturnType<typeof usePeople>['departments']
 }) {
   const { t } = useT()
   const create = useCreateAccounts()
@@ -184,7 +177,7 @@ function ImportDialog({ open, onOpenChange, onDone, departments, deptName }: {
             <li key={p.username} className="flex gap-3">
               <span className="w-28 font-mono text-xs text-muted" dir="ltr">@{p.username}</span>
               <span className="flex-1">{p.full_name}</span>
-              <span className="text-xs text-muted">{t(`role.${p.role}`)}{p.department_id && ` · ${deptName(p.department_id)}`}</span>
+              <span className="text-xs text-muted">{t(`role.${p.role}`)}</span>
             </li>
           ))}
         </ul>

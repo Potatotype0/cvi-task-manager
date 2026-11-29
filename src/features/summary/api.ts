@@ -7,7 +7,7 @@ import type { Activity } from '@/lib/types'
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
 
-export interface SummaryTask { id: string; title: string; assignee_id: string | null; project_id?: string | null; due_at: string | null; days_late?: number; given_by?: string }
+export interface SummaryTask { id: string; title: string; assignee_id: string | null; doers?: string[]; project_id?: string | null; due_at: string | null; days_late?: number; given_by?: string }
 export interface OfficeSummary {
   late: SummaryTask[]
   due_soon: SummaryTask[]
