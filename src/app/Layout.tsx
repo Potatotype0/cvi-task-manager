@@ -1,7 +1,7 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2, LayoutDashboard, Inbox, Activity, Sunrise, CalendarRange } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2, Activity, Sunrise, CalendarRange, Ellipsis, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
-import { canSeeEverything, isManagerRole } from '@/lib/permissions'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { isManagerRole } from '@/lib/permissions'
 import { InstallGuide, NotifyPrompt, PushBar } from '@/features/pwa/PhoneSetup'
 import { OfflineBadge } from '@/features/offline/OfflineBadge'
 import logo from '@/assets/logo.png'
@@ -54,18 +54,25 @@ export function Layout() {
     saveMySettings(undefined, next)
   }
 
+  const isMgr = isManagerRole(me)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const { pathname } = useLocation()
+  // The five things people use every day.
   const links = [
-    ...(canSeeEverything(me) ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise /> }] : []),
+    ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise /> }] : []),
     { to: '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: openCount },
-    ...(isManagerRole(me) ? [{ to: '/summary', label: t('nav.summary'), icon: <LayoutDashboard /> }] : []),
-    ...(isManagerRole(me) ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
-    { to: '/requests', label: t('nav.requests'), icon: <Inbox /> },
-    ...(isManagerRole(me) ? [{ to: '/activity', label: t('nav.activity'), icon: <Activity /> }] : []),
+    ...(isMgr ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
+  ]
+  // Used now and then: folded under "More" (open while you are on one of them).
+  const moreLinks = [
+    ...(isMgr ? [{ to: '/activity', label: t('nav.activity'), icon: <Activity /> }] : []),
     { to: '/archive', label: t('nav.archive'), icon: <Archive /> },
-    ...(isManagerRole(me) ? [{ to: '/trash', label: t('nav.trash'), icon: <Trash2 /> }] : []),
+    ...(isMgr ? [{ to: '/trash', label: t('nav.trash'), icon: <Trash2 /> }] : []),
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
+
+  const inMore = moreLinks.some((l) => pathname.startsWith(l.to))
 
   const navItem = (isActive: boolean, collapsed: boolean) => cn(
     'press flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-raised hover:text-fg [&_svg]:size-5 [&_svg]:shrink-0',
@@ -88,6 +95,18 @@ export function Layout() {
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
             {!collapsed && l.count ? <span className="rounded-full bg-fg px-2 py-px font-num text-xs font-bold text-bg">{l.count}</span> : null}
+          </NavLink>
+        ))}
+        <button onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} title={collapsed ? t('common.more') : undefined}
+          className={cn(navItem(false, collapsed), 'w-full')}>
+          <Ellipsis />
+          {!collapsed && <><span className="flex-1 text-start">{t('common.more')}</span><ChevronDown className={cn('!size-4 transition-transform', moreOpen && 'rotate-180')} /></>}
+        </button>
+        {(moreOpen || inMore) && moreLinks.map((l) => (
+          <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} title={collapsed ? l.label : undefined}
+            className={({ isActive }) => cn(navItem(isActive, collapsed), !collapsed && 'ms-4 h-10')}>
+            {l.icon}
+            {!collapsed && <span className="flex-1">{l.label}</span>}
           </NavLink>
         ))}
       </nav>

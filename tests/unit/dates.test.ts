@@ -51,7 +51,7 @@ describe('deadlines with an optional time', () => {
   it('shows the Baghdad day and time', async () => {
     const { formatDue } = await import('@/lib/dates')
     expect(formatDue('2026-12-01T13:00:00.000Z', 'en')).toMatch(/Dec.*1.*4:00\s?PM/)
-    expect(formatDue('2026-12-01T13:00:00.000Z', 'ar')).toMatch(/١٦:٠٠|16:00|٤:٠٠/)
+    expect(formatDue('2026-12-01T13:00:00.000Z', 'ar')).toMatch(/4:00/)
   })
 })
 

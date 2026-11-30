@@ -112,7 +112,7 @@ export const toDueAt = (date: string, time: string = DEFAULT_DUE_TIME) =>
 
 /** "Tue, Dec 1, 4:00 PM" in Baghdad time, in the person's language. */
 export const formatDue = (dueAt: string, lang: 'ar' | 'en') =>
-  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-IQ' : 'en-US', {
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-US', {
     timeZone: TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-    hour12: lang === 'en',
+    hour12: true,
   }).format(new Date(dueAt))

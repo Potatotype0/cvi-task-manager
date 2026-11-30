@@ -1,21 +1,19 @@
-/** v0.1 parts of the task panel: deadline + "Got it", extensions, tagged people, hand-ins, labels. */
-import { Camera, Check, Clock, FileUp, Link2, PenLine, Trash2, UserPlus, X } from 'lucide-react'
+/** Parts of the task window: deadline + "Got it", extensions, hand-ins, file types. */
+import { Camera, Check, Clock, FileUp, Link2, PenLine, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Avatar } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDue } from '@/lib/dates'
-import { canManageTask, canTagPeople } from '@/lib/permissions'
-import { BIG_FILE_TYPES, FILE_TYPES, assigneeIds, ownerIds, taggedIds, type FileType, type Task } from '@/lib/types'
+import { canManageTask } from '@/lib/permissions'
+import { BIG_FILE_TYPES, FILE_TYPES, assigneeIds, type FileType, type Task } from '@/lib/types'
 import { acceptFor, fileMatches } from '@/lib/fileTypes'
-import { PeoplePicker } from './pickers'
 import { DuePicker } from './DuePicker'
 import {
   DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useDecideExtension, useDeliverables, useExtensions,
-  useLabels, useRemoveDeliverable, useRequestExtension, useSetTaskLabels, useTagPerson, useTaskLabels, type DeliverableKind,
+  useRemoveDeliverable, useRequestExtension, type DeliverableKind,
 } from './workApi'
 
 const box = 'rounded-xl bg-surface p-4 shadow-[0_0_0_1px_rgb(var(--line))]'
@@ -93,39 +91,6 @@ export function DeadlineBanner({ task }: { task: Task }) {
         </div>
       ))}
     </div>
-  )
-}
-
-/** People tagged on the task; managers add and remove. */
-export function TagPeople({ task }: { task: Task }) {
-  const { t } = useT()
-  const me = useMe()
-  const { byId } = usePeople()
-  const tag = useTagPerson()
-  const ids = taggedIds(task)
-  const can = canTagPeople(me)
-  const fixed = new Set([...assigneeIds(task), ...ownerIds(task), task.given_by, task.created_by].filter(Boolean) as string[])
-  return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold">{t('task.tagged')}</h3>
-      <div className="flex flex-wrap items-center gap-2">
-        {ids.map((id) => (
-          <span key={id} className="flex items-center gap-1.5 rounded-full bg-raised py-1 pe-2 ps-1 text-[13px]">
-            <Avatar person={byId.get(id)} size={22} />{byId.get(id)?.full_name ?? '—'}
-            {can && (
-              <button aria-label={t('common.remove')} onClick={() => tag.mutate({ taskId: task.id, userId: id, tag: false })}
-                className="rounded-full p-0.5 text-muted hover:bg-sand hover:text-fg"><X className="size-3.5" /></button>
-            )}
-          </span>
-        ))}
-        {can && (
-          <PeoplePicker multiple={false} value={[]} filter={(p) => p.active && !ids.includes(p.id) && !fixed.has(p.id)}
-            onChange={(sel) => sel[0] && tag.mutate({ taskId: task.id, userId: sel[0], tag: true })}
-            placeholder={<span className="flex items-center gap-1.5 text-[13px] text-muted"><UserPlus className="size-4" /> {t('task.tagPerson')}</span>} />
-        )}
-        {!ids.length && !can && <span className="text-[13px] text-muted">—</span>}
-      </div>
-    </section>
   )
 }
 
@@ -261,28 +226,5 @@ export function Deliverables({ task }: { task: Task }) {
         </div>
       )}
     </section>
-  )
-}
-
-/** Team and task labels on a task. */
-export function LabelsField({ taskId, disabled }: { taskId: string; disabled?: boolean }) {
-  const { pick } = useT()
-  const { data: labels = [] } = useLabels()
-  const { data: current = [] } = useTaskLabels(taskId)
-  const set = useSetTaskLabels()
-  return (
-    <div className="flex flex-wrap justify-end gap-1">
-      {labels.map((l) => {
-        const on = current.includes(l.id)
-        if (disabled && !on) return null
-        return (
-          <button key={l.id} disabled={disabled} aria-pressed={on}
-            onClick={() => set.mutate({ taskId, current, labelIds: on ? current.filter((x) => x !== l.id) : [...current, l.id] })}
-            className={cn('h-7 rounded-full px-2.5 text-xs', on ? 'bg-fg text-bg' : 'bg-surface text-muted shadow-[0_0_0_1px_rgb(var(--line))]')}>
-            {pick(l)}
-          </button>
-        )
-      })}
-    </div>
   )
 }

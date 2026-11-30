@@ -114,7 +114,7 @@ begin
   end loop;
 end $$;
 
--- v0.1 life-cycle demo: one paused project, one closed project (R1) with its history, two requests.
+-- v0.1 life-cycle demo: one paused project, one closed project (R1) with its history.
 do $$
 declare
   v_lead uuid := (select id from public.profiles where username = 'adel');
@@ -155,10 +155,6 @@ begin
          close_note = 'Handed over to the client; snag list closed.'
    where project_id = v_closed;
   update public.projects set status = 'completed' where id = v_closed;
-
-  insert into public.requests (from_id, to_id, title, note, needed_by)
-  values (v_member, v_site, 'صور الموقع للبلوك B', 'قبل اجتماع العميل يوم الخميس', now() + interval '2 days'),
-         (v_site, v_member, 'Updated stair section PDF', null, now() + interval '1 day');
 end $$;
 
 select (select count(*) from public.profiles) as people,

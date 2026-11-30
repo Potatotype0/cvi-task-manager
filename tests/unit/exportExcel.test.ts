@@ -32,6 +32,6 @@ describe('Excel backup file', () => {
     expect(xml).not.toContain('r="B1"')
   })
   it('backs up every table the owner needs', () => {
-    expect(BACKUP_SHEETS).toEqual(['Tasks', 'Projects', 'Rounds', 'Requests', 'People', 'Activity'])
+    expect(BACKUP_SHEETS).toEqual(['Tasks', 'Projects', 'Rounds', 'People', 'Activity'])
   })
 })

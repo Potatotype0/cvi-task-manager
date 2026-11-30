@@ -111,11 +111,9 @@
     "search": "Search my tasks",
     "views": "Views",
     "view": {
-      "mine": "Assigned to me",
-      "urgent": "Urgent & high",
-      "review": "Waiting for my review",
-      "created": "Created by me",
-      "tagged": "Tagged on"
+      "mine": "Mine",
+      "follow": "Following",
+      "review": "To approve"
     },
     "dayFilter": "Day",
     "noMatch": "Nothing matches",
@@ -287,7 +285,8 @@
     "fileType_image": "Images",
     "fileType_video": "Video",
     "bigFileHint": "Revit, AutoCAD and video files are big: put them on pCloud and paste the link here.",
-    "fileLinkHint": "File over 10 MB? Put it on pCloud and paste the link."
+    "fileLinkHint": "File over 10 MB? Put it on pCloud and paste the link.",
+    "moreOptions": "More options"
   },
   "activity": {
     "created": "created the task",
@@ -522,15 +521,16 @@
     "tomorrow": "Tomorrow",
     "in2": "In 2 days",
     "nextWeek": "Next week",
-    "other": "Other date",
+    "other": "Pick from calendar",
     "after": "In",
-    "workdays": "work days (no Fridays)",
+    "workdays": "work days",
     "time_10": "10 AM",
     "time_12": "12 PM",
     "time_16": "4 PM",
     "none": "No deadline",
     "clear": "Remove deadline",
-    "close": "Done"
+    "close": "Done",
+    "half": ":30"
   },
   "daily": {
     "title": "Daily summary",
@@ -544,7 +544,21 @@
     "noneFree": "Nobody asked for work",
     "daysLate_one": "1 day late",
     "daysLate_other": "{{count}} days late",
-    "share": "Send on WhatsApp"
+    "share": "Send on WhatsApp",
+    "workload": "Who is on what",
+    "noPeople": "No people",
+    "asked": "Asked for work",
+    "noTasks": "No tasks",
+    "lateN": "{{n}} late",
+    "openN": "{{n}} open",
+    "dueToday": "Due today",
+    "toApprove": "Waiting for approval",
+    "waitingFor": "Waiting for {{name}}",
+    "givenYesterday": "Given yesterday",
+    "notOpened": "Not opened yet",
+    "givenBy": "From {{name}}",
+    "projects": "Projects",
+    "noProjects": "No active projects"
   },
   "weekly": {
     "title": "Weekly report",

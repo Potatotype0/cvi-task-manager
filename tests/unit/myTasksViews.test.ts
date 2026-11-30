@@ -4,29 +4,39 @@ import type { Task } from '@/lib/types'
 
 const task = (id: string, extra: Partial<Task> = {}) =>
   ({ id, title: id, status: 'todo', priority: 'medium', parent_id: null, assignee_id: null, created_by: 'boss',
-     reviewer_id: null, task_people: [], ...extra }) as unknown as Task
+     reviewer_id: null, task_people: [], task_team: [], ...extra }) as unknown as Task
 
-describe('My Tasks tabs', () => {
-  it('a task you are only tagged on shows under Tagged', () => {
+describe('My Tasks tabs (three)', () => {
+  it('a task you are only added to shows under Follow, not Mine', () => {
     const v = buildViews([task('t1', { assignee_id: 'admin', task_people: [{ user_id: 'laith' }] })], 'laith')
-    expect(v.views.tagged.map((x) => x.id)).toEqual(['t1'])
+    expect(v.views.follow.map((x) => x.id)).toEqual(['t1'])
     expect(v.views.mine).toEqual([])
-    expect(v.counts.tagged).toBe(1)
+    expect(v.counts.follow).toBe(1)
   })
-  it('done tagged tasks stay listed but are not counted', () => {
+  it('done tasks stay listed but are not counted', () => {
     const v = buildViews([task('t1', { status: 'done', task_people: [{ user_id: 'laith' }] })], 'laith')
-    expect(v.views.tagged).toHaveLength(1)
-    expect(v.counts.tagged).toBe(0)
+    expect(v.views.follow).toHaveLength(1)
+    expect(v.counts.follow).toBe(0)
   })
-  it('keeps the other tabs as before', () => {
+  it('tasks I gave, or am in charge of, are in Follow', () => {
     const v = buildViews([
-      task('a', { assignee_id: 'me', priority: 'urgent' }),
-      task('b', { status: 'in_review', reviewer_id: 'me' }),
-      task('c', { created_by: 'me' }),
+      task('gave', { created_by: 'me', assignee_id: 'x' }),
+      task('owner', { task_team: [{ user_id: 'me', role: 'owner' }], assignee_id: 'x' }),
     ], 'me')
+    expect(v.views.follow.map((x) => x.id).sort()).toEqual(['gave', 'owner'])
+  })
+  it('a task I do myself stays in Mine only', () => {
+    const v = buildViews([task('a', { assignee_id: 'me', created_by: 'me' })], 'me')
     expect(v.views.mine.map((x) => x.id)).toEqual(['a'])
-    expect(v.views.urgent.map((x) => x.id)).toEqual(['a'])
-    expect(v.views.review.map((x) => x.id)).toEqual(['b'])
-    expect(v.views.created.map((x) => x.id)).toEqual(['c'])
+    expect(v.views.follow).toEqual([])
+  })
+  it('Review holds work waiting for either person in charge', () => {
+    const v = buildViews([
+      task('b', { status: 'in_review', reviewer_id: 'me' }),
+      task('c', { status: 'in_review', reviewer_id: 'other', task_team: [{ user_id: 'me', role: 'owner' }] }),
+      task('d', { status: 'in_review', reviewer_id: 'other' }),
+    ], 'me')
+    expect(v.views.review.map((x) => x.id).sort()).toEqual(['b', 'c'])
+    expect(v.counts.review).toBe(2)
   })
 })

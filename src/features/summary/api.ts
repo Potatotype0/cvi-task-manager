@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { errorKey, supabase } from '@/lib/supabase'
@@ -11,17 +11,25 @@ export interface SummaryTask { id: string; title: string; assignee_id: string | 
 export interface OfficeSummary {
   late: SummaryTask[]
   due_soon: SummaryTask[]
-  free: { profile_id: string; reason: 'no_tasks' | 'asked' }[]
+  free: { profile_id: string; reason: 'asked' }[]
   not_opened: SummaryTask[]
-  open_requests: { id: string; title: string; from_id: string; to_id: string; needed_by: string }[]
-  projects: { id: string; name: string; done: number; total: number; stalled: boolean }[]
+  /** One row per person: open and late tasks, the next task, and whether they pressed "I have no work". */
+  workload: { profile_id: string; open: number; late: number; asked: boolean; next: { id: string; title: string; due_at: string | null } | null }[]
+  given_yesterday: { id: string; title: string; doers: string[]; given_by: string | null; due_at: string | null }[]
+  finished_yesterday: { id: string; title: string; doers: string[] }[]
+  to_review: { id: string; title: string; doers: string[]; reviewer_id: string | null }[]
+  projects: { id: string; name: string; done: number; total: number; late: number; stalled: boolean }[]
   yesterday: { assigned: number; finished: number; late: number }
 }
 
 export function useSummary(labelId: string | null) {
   return useQuery({
     queryKey: ['summary', labelId ?? 'all'], refetchInterval: 5 * 60_000,
-    queryFn: async () => ok(await supabase.rpc('office_summary', { p_label: labelId })) as OfficeSummary,
+    queryFn: async () => {
+      const s = ok(await supabase.rpc('office_summary', { p_label: labelId })) as OfficeSummary
+      // An older database (before 0013) has no such lists: show them empty instead of failing.
+      return { ...s, workload: s.workload ?? [], given_yesterday: s.given_yesterday ?? [], finished_yesterday: s.finished_yesterday ?? [], to_review: s.to_review ?? [] }
+    },
   })
 }
 
@@ -46,49 +54,6 @@ export function useMarkFree() {
     mutationFn: async () => { ok(await supabase.rpc('mark_me_free')) },
     onSuccess: () => toast.success(i18n.t('summary.freeSent')),
     onError: fail,
-  })
-}
-
-export interface Request {
-  id: string; from_id: string; to_id: string; title: string; note: string | null; link: string | null
-  needed_by: string; status: 'open' | 'accepted' | 'declined'; reply: string | null; task_id: string | null; created_at: string
-}
-
-export function useRequests() {
-  return useQuery({
-    queryKey: ['requests'],
-    queryFn: async () => ok(await supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200)) as Request[],
-  })
-}
-
-function useRefreshRequests() {
-  const qc = useQueryClient()
-  return () => { qc.invalidateQueries({ queryKey: ['requests'] }); qc.invalidateQueries({ queryKey: ['summary'] }); qc.invalidateQueries({ queryKey: ['tasks'] }) }
-}
-
-export function useSendRequest() {
-  const refresh = useRefreshRequests()
-  return useMutation({
-    mutationFn: async (r: { to_id: string; title: string; note?: string; link?: string; needed_by: string }) => {
-      const { data: u } = await supabase.auth.getUser()
-      ok(await supabase.from('requests').insert({ ...r, from_id: u.user?.id }))
-    },
-    onSuccess: () => toast.success(i18n.t('requests.sent')),
-    onError: fail,
-    onSettled: refresh,
-  })
-}
-
-export function useAnswerRequest() {
-  const refresh = useRefreshRequests()
-  return useMutation({
-    mutationFn: async ({ id, accept, reply }: { id: string; accept: boolean; reply?: string }) => {
-      if (accept) return ok(await supabase.rpc('accept_request', { p_request: id })) as string
-      ok(await supabase.rpc('decline_request', { p_request: id, p_reply: reply ?? '' }))
-      return null
-    },
-    onError: fail,
-    onSettled: refresh,
   })
 }
 

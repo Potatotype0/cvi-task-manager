@@ -34,7 +34,6 @@ describe('1. outsiders and members cannot run internal functions', () => {
     [`select * from public.due_reminders(now())`, null],
     [`select public.purge_trash()`, null],
     [`select public.notify($1, 'free', null, 'FAKE')`, 'user'],
-    [`select public.accept_request($1)`, 'task'],
     [`select public.tag_person($1, $1)`, 'task'],
   ] as const
   for (const [sql, arg] of internal) {

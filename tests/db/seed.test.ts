@@ -13,8 +13,8 @@ it('staging seed creates 9 people, 5 projects and 67 tasks, and can run twice', 
     (select count(*) from public.project_phases)::int as phases`)
   expect(c).toEqual({ people: 9, projects: 5, tasks: 67, phases: 35 })
   const [life] = await as(db, null, `select (select count(*) from public.projects where status = 'on_hold' and pause_note is not null)::int as paused,
-    (select count(*) from public.projects where status = 'completed')::int as closed, (select count(*) from public.requests)::int as requests`)
-  expect(life).toEqual({ paused: 1, closed: 1, requests: 2 })
+    (select count(*) from public.projects where status = 'completed')::int as closed`)
+  expect(life).toEqual({ paused: 1, closed: 1 })
 
   const names = (await as<{ username: string }>(db, null, `select username from public.profiles order by username`)).map((r) => r.username)
   expect(names).toEqual(['adel', 'admin', 'aws', 'karrar', 'laith', 'mahmood', 'nawar', 'reda', 'yasser'])

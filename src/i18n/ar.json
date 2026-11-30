@@ -111,11 +111,9 @@
     "search": "ابحث في مهامي",
     "views": "العروض",
     "view": {
-      "mine": "المسندة إليّ",
-      "urgent": "العاجلة والمهمة",
-      "review": "بانتظار مراجعتي",
-      "created": "أنشأتها",
-      "tagged": "المضاف إليها"
+      "mine": "مهامي",
+      "follow": "أتابعها",
+      "review": "بانتظار موافقتي"
     },
     "dayFilter": "اليوم",
     "noMatch": "لا نتائج",
@@ -291,7 +289,8 @@
     "fileType_image": "صور",
     "fileType_video": "فيديو",
     "bigFileHint": "ملفات Revit و AutoCAD والفيديو كبيرة: ارفعها على pCloud والصق الرابط هنا.",
-    "fileLinkHint": "أو ملف أكبر من 10 ميغابايت؟ ضعه على pCloud والصق الرابط."
+    "fileLinkHint": "أو ملف أكبر من 10 ميغابايت؟ ضعه على pCloud والصق الرابط.",
+    "moreOptions": "خيارات أكثر"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -526,15 +525,16 @@
     "tomorrow": "غداً",
     "in2": "بعد يومين",
     "nextWeek": "الأسبوع القادم",
-    "other": "تاريخ آخر",
+    "other": "اختر من التقويم",
     "after": "بعد",
-    "workdays": "أيام عمل (بدون الجمعة)",
+    "workdays": "أيام عمل",
     "time_10": "10 صباحاً",
     "time_12": "12 ظهراً",
     "time_16": "4 عصراً",
     "none": "بلا موعد",
     "clear": "إزالة الموعد",
-    "close": "تم"
+    "close": "تم",
+    "half": "ونصف"
   },
   "daily": {
     "title": "ملخص اليوم",
@@ -552,7 +552,21 @@
     "daysLate_few": "متأخرة {{count}} أيام",
     "daysLate_many": "متأخرة {{count}} يوماً",
     "daysLate_other": "متأخرة {{count}} يوم",
-    "share": "أرسل على واتساب"
+    "share": "أرسل على واتساب",
+    "workload": "من يعمل على ماذا",
+    "noPeople": "لا يوجد أشخاص",
+    "asked": "طلب عملاً",
+    "noTasks": "بلا مهام",
+    "lateN": "متأخرة {{n}}",
+    "openN": "مفتوحة {{n}}",
+    "dueToday": "موعدها اليوم",
+    "toApprove": "بانتظار الموافقة",
+    "waitingFor": "بانتظار {{name}}",
+    "givenYesterday": "أُعطيت أمس",
+    "notOpened": "لم تُفتح بعد",
+    "givenBy": "من {{name}}",
+    "projects": "المشاريع",
+    "noProjects": "لا مشاريع نشطة"
   },
   "weekly": {
     "title": "التقرير الأسبوعي",

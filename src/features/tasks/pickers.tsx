@@ -100,11 +100,10 @@ export function PeopleChips({ value, onChange, people, disabled }: {
         return (
           <button key={p.id} type="button" disabled={disabled} aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}
-            className={cn('press flex h-9 items-center gap-1.5 rounded-full pe-3 ps-1 text-[13px] disabled:opacity-60',
+            className={cn('press flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] disabled:opacity-60',
               on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
-            <Avatar person={p} size={26} />
             <span className="bidi">{p.full_name}</span>
-            {on && <Check className="size-3.5" />}
+            {on && <Check className="size-4" />}
           </button>
         )
       })}

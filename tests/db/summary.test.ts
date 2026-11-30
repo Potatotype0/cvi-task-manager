@@ -32,6 +32,8 @@ beforeAll(async () => {
   await give('tomorrow', 'm2', '2026-12-02T13:00:00Z')
   await give('later', 'm2', '2026-12-09T13:00:00Z')
   await give('doneYesterday', 'm1', '2026-11-30T13:00:00Z', { status: 'done', completed_at: '2026-11-30T10:00:00Z' })
+  // Every history row is dated by the real clock; pin them all in the past so "yesterday" is only the one we choose.
+  await as(db, null, `update public.activity_log set created_at = '2026-11-20T08:00:00Z'`)
   await as(db, null, `update public.activity_log set created_at = '2026-11-30T08:00:00Z' where action = 'assigned' and task_id = $1`, [ids.doneYesterday])
   await as(db, u.m1, `select public.acknowledge_task($1)`, [ids.today])
 })
@@ -68,11 +70,10 @@ describe('office summary', () => {
     const s = await summary('top')
     expect(s.yesterday).toEqual({ assigned: 1, finished: 1, late: 0 })
   })
-  it('lists free people for managers and open requests', async () => {
-    await as(db, u.m2, `insert into public.requests (from_id, to_id, title, needed_by) values ($1, $2, 'Photos', now())`, [u.m2, u.top])
+  it('lists free people for managers', async () => {
     const s = await summary('top')
-    expect(s.open_requests).toHaveLength(1)
     expect(Array.isArray(s.free)).toBe(true)
+    expect(s.open_requests).toBeUndefined() // requests were removed in 0013
   })
   it('members get a summary of their own work only', async () => {
     const s = await summary('m2')
@@ -86,5 +87,39 @@ describe('activity', () => {
     const rows = await as(db, u.site, `select id from public.activity_log where task_id = $1`, [ids.late])
     expect(rows).toHaveLength(0)
     expect((await as(db, u.top, `select id from public.activity_log where task_id = $1`, [ids.late])).length).toBeGreaterThan(0)
+  })
+})
+
+describe('daily summary details (0013)', () => {
+  it('workload: one row per person with open tasks, late tasks and the next task', async () => {
+    const s = await summary('top')
+    const karrar = s.workload.find((w: any) => w.profile_id === u.m1)
+    expect(karrar).toMatchObject({ open: 2, late: 1, asked: false })
+    expect(karrar.next.id).toBe(ids.late) // earliest deadline first
+    const sara = s.workload.find((w: any) => w.profile_id === u.m2)
+    expect(sara).toMatchObject({ open: 2, late: 0 })
+  })
+  it('workload shows who pressed "I have no work"', async () => {
+    await as(db, u.m2, `select public.mark_me_free()`)
+    const s = await summary('top')
+    expect(s.workload.find((w: any) => w.profile_id === u.m2).asked).toBe(true)
+  })
+  it('finished yesterday lists the task and its doers', async () => {
+    const s = await summary('top')
+    expect(s.finished_yesterday.map((x: any) => x.id)).toEqual([ids.doneYesterday])
+    expect(s.finished_yesterday[0].doers).toEqual([u.m1])
+  })
+  it('to_review lists work waiting for approval', async () => {
+    await as(db, null, `update public.tasks set status = 'in_review' where id = $1`, [ids.today])
+    const s = await summary('top')
+    expect(s.to_review.map((x: any) => x.id)).toEqual([ids.today])
+  })
+  it('on a Saturday, "yesterday" is Thursday (Friday is skipped)', async () => {
+    const [{ s }] = await as(db, u.top, `select public.office_summary(null, '2026-12-05T06:00:00Z'::timestamptz) as s`)
+    // Thu 3 Dec: nothing finished, nothing assigned
+    expect(s.yesterday).toEqual({ assigned: 0, finished: 0, late: expect.any(Number) })
+  })
+  it('members get no workload list', async () => {
+    expect((await summary('m1')).workload).toEqual([])
   })
 })

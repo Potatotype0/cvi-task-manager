@@ -1,12 +1,12 @@
-import { ArrowLeft, CalendarDays, Check, CheckSquare, MessageSquare, Paperclip, Send, SquareArrowOutUpRight } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, MessageSquare, Paperclip, Send, SquareArrowOutUpRight } from 'lucide-react'
 import { useRef } from 'react'
-import { AvatarStack, Code, PriorityIcon, PriorityPill, projectTint, StatusIcon, Tag } from '@/components/ui/bits'
+import { AvatarStack, Code, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, dueLabel, nextWorkday, todayISO } from '@/lib/dates'
-import { assigneeIds, checklistCount, countOf, taskKey, type Project, type Task } from '@/lib/types'
+import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
 import { useUpdateTask } from './api'
 
 export function DueChip({ due, done, className }: { due: string | null; done?: boolean; className?: string }) {
@@ -26,7 +26,6 @@ export function DueChip({ due, done, className }: { due: string | null; done?: b
 
 /** Checklist, comment and file counts under a title. */
 export function TaskMeta({ task, project, showProject = true }: { task: Task; project?: Project; showProject?: boolean }) {
-  const checks = checklistCount(task)
   const comments = countOf(task.comments)
   const files = countOf(task.attachments)
   return (
@@ -38,7 +37,6 @@ export function TaskMeta({ task, project, showProject = true }: { task: Task; pr
         </span>
       )}
       <Code>{taskKey(task)}</Code>
-      {checks && <span className="inline-flex items-center gap-1"><CheckSquare className="size-3.5" /><span dir="ltr" className="font-num font-semibold">{checks}</span></span>}
       {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num font-semibold">{comments}</span></span>}
       {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num font-semibold">{files}</span></span>}
     </span>
@@ -102,7 +100,6 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
 /** Card on the board. */
 export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () => void; dragging?: boolean }) {
   const { byId } = usePeople()
-  const checks = checklistCount(task)
   return (
     <div onClick={onOpen}
       className={cn('cursor-pointer select-none rounded-xl border border-border bg-surface p-3.5 shadow-card transition-shadow hover:border-line',
@@ -110,12 +107,8 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
       <div className="mb-1.5 flex items-center gap-2">
         <PriorityIcon priority={task.priority} />
         <Code>{taskKey(task)}</Code>
-        {checks && <span className="ms-auto inline-flex items-center gap-1 text-xs text-muted"><CheckSquare className="size-3.5" /><span dir="ltr" className="font-num font-semibold">{checks}</span></span>}
       </div>
       <p className="bidi line-clamp-3 text-sm font-medium leading-6">{task.title}</p>
-      {task.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">{task.tags.slice(0, 3).map((g) => <Tag key={g}>#{g}</Tag>)}</div>
-      )}
       <div className="mt-3 flex items-center gap-2">
         <DueChip due={task.due_date} done={task.status === 'done'} className="h-6 min-w-0 px-2.5" />
         <span className="flex-1" />

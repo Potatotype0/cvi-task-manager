@@ -105,11 +105,6 @@ describe('event notifications', () => {
     const rows = await as(db, null, `select user_id from public.notifications where kind = 'free' order by user_id`)
     expect(rows.map((r: any) => r.user_id).sort()).toEqual([u.site, u.top].sort())
   })
-  it('a request notifies the receiver', async () => {
-    await as(db, u.m1, `insert into public.requests (from_id, to_id, title, needed_by) values ($1, $2, 'Photos', now())`, [u.m1, u.m2])
-    const rows = await as(db, null, `select user_id from public.notifications where kind = 'request'`)
-    expect(rows.map((r: any) => r.user_id)).toEqual([u.m2])
-  })
   it('people read only their own notifications', async () => {
     expect((await as(db, u.m1, `select distinct user_id from public.notifications`)).map((r: any) => r.user_id)).toEqual([u.m1])
   })

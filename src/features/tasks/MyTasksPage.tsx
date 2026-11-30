@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn'
 import { dueBucket, TIME_ZONE, todayISO, type DueBucket } from '@/lib/dates'
 import { changesRequested, taskKey, type Project, type Task } from '@/lib/types'
 import { useTasks } from './api'
-import { ProjectDeadlines, RecentActivity, TodayProgress, WaitingOnOthers, WeekStrip } from './MyTasksSide'
+import { WaitingOnOthers, WeekStrip } from './MyTasksSide'
 import { QuickAdd } from './QuickAdd'
 import { buildViews, VIEWS, type View } from './myTasksViews'
 import { FreeButton } from '@/features/people/FreeButton'
@@ -67,8 +67,6 @@ export function MyTasksPage() {
     ].filter((g) => g.items.length)
   }, [views, view, q, day, today, projectById])
 
-  const overdue = views.mine.filter((x) => x.status !== 'done' && x.due_date && x.due_date < today).length
-  const dueToday = views.mine.filter((x) => x.status !== 'done' && x.due_date === today).length
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(new Date()))
   const firstName = me.full_name.split(/\s+/)[0]
   const dateLine = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE }).format(new Date())
@@ -79,12 +77,6 @@ export function MyTasksPage() {
         <div className="flex min-w-[260px] flex-1 flex-col gap-1">
           <span className="text-[13px] text-muted">{dateLine}</span>
           <h1 className="text-[30px] font-semibold leading-tight">{t(hour < 12 ? 'myTasks.morning' : 'myTasks.evening', { name: firstName })}</h1>
-          <p className="text-sm text-muted">
-            {overdue && dueToday ? t('myTasks.summaryBoth', { overdue, today: dueToday })
-              : overdue ? t('myTasks.summaryLate', { overdue })
-              : dueToday ? t('myTasks.summaryToday', { today: dueToday })
-              : t('myTasks.calm')}
-          </p>
         </div>
         <label className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3.5 sm:w-64">
           <Search className="size-[18px] shrink-0 text-muted" />
@@ -127,20 +119,11 @@ export function MyTasksPage() {
           ) : groups.map((g) => (
             <Group key={g.key} id={g.key} items={g.items} projectById={projectById} onOpen={panel.open} />
           ))}
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1.5 text-xs text-muted">
-            {[['N', t('keys.new')], ['/', t('keys.search')], ['Esc', t('keys.close')], ['[', t('keys.sidebar')]].map(([k, label]) => (
-              <span key={k} className="inline-flex items-center gap-1.5"><span className="kbd" dir="ltr">{k}</span>{label}</span>
-            ))}
-          </div>
         </div>
 
         <aside className="flex min-w-[280px] flex-[1_1_300px] flex-col gap-4 lg:max-w-[340px]">
-          <TodayProgress tasks={all} />
           <WeekStrip tasks={all} selected={day} onSelect={setDay} />
           <WaitingOnOthers tasks={all} onOpen={panel.open} />
-          <ProjectDeadlines projects={projects} tasks={all} />
-          <RecentActivity tasks={all} onOpen={panel.open} />
         </aside>
       </div>
     </div>

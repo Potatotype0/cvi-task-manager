@@ -8,7 +8,6 @@ const MAP: Record<string, string[]> = {
   task_team: TASK_VIEWS,
   projects: ['projects', 'summary', 'stalled', 'tasks'],
   project_rounds: ['rounds', 'projects', 'tasks'],
-  requests: ['requests', 'summary', 'tasks'],
   comments: ['comments', 'activity'],
   checklist_items: ['checklist', 'tasks'],
   task_deliverables: ['deliverables', 'task'],

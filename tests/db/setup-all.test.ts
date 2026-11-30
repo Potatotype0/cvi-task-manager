@@ -28,5 +28,5 @@ it('setup-all.sql runs again on a database that already has it (file rules inclu
   await db.exec(strip(read('supabase/setup-all.sql')))
   await db.exec(strip(read('supabase/setup-all.sql')))
   const r = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'storage' and tablename = 'objects'`)
-  expect(r.rows[0].n).toBe(5)
+  expect(r.rows[0].n).toBe(3) // task files read/write/delete (request-file rules went with the requests table)
 })

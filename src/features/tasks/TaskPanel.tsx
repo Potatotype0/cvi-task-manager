@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, CheckCircle2, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
+import { Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -18,12 +18,11 @@ import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
-import { Checklist } from './Checklist'
-import { DeadlineBanner, Deliverables, DueInput, LabelsField, NeedsPicker, TagPeople } from './TaskWork'
+import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { undoable } from '@/components/UndoToast'
 import { useRounds } from '@/features/projects/lifecycleApi'
 import { Files } from './Files'
-import { DateInput, PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
+import { PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
 import { RichText } from './RichText'
 
 /** Open a task in the side panel from anywhere (?task=<id>). */
@@ -69,6 +68,7 @@ function TaskPanel({ id }: { id: string }) {
   const { active } = usePeople()
   const { open, close } = useTaskPanel()
   const [title, setTitle] = useState('')
+  const [more, setMore] = useState(false)
   // Untagged while the panel is open: the next fetch comes back empty.
   const [hadTask, setHadTask] = useState(false)
   useEffect(() => {
@@ -154,10 +154,8 @@ function TaskPanel({ id }: { id: string }) {
             </section>
 
             {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
-            <Checklist taskId={task.id} canEdit={manage} canWork={!closedRound} canAdd={!closedRound} />
             <Deliverables task={task} />
             <Files taskId={task.id} canManage={manage} />
-            <TagPeople task={task} />
 
             <Tabs.Root defaultValue="comments">
               <Tabs.List className="mb-4 flex gap-1.5">
@@ -182,7 +180,6 @@ function TaskPanel({ id }: { id: string }) {
             void undoable(t('task.doneUndo'), () => update.mutateAsync({ id: task.id, patch: { status: s } }).then(() => {}),
               () => update.mutateAsync({ id: task.id, patch: { status: before } }).then(() => {}))
           }} /></Prop>
-          <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
           {hasManagers && (
             <Prop label={t('task.owners')}>
               <PeoplePicker value={owners.filter((id) => byId.get(id)?.role === 'manager')} disabled={!manage}
@@ -193,35 +190,32 @@ function TaskPanel({ id }: { id: string }) {
             <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, owners.filter((id) => byId.get(id)?.role === 'manager'))} disabled={!manage}
               filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} />
           </Prop>
-          <Prop label={t('task.approval')}>
-            <button role="switch" aria-checked={task.approval_required} disabled={!manage} title={t('task.approvalHint')}
-              onClick={() => patch({ approval_required: !task.approval_required })}
-              className={cn('relative h-6 w-11 rounded-full transition-colors disabled:opacity-60', task.approval_required ? 'bg-fg' : 'bg-line')}>
-              <span className={cn('absolute top-[3px] size-[18px] rounded-full bg-surface transition-all', task.approval_required ? 'end-[3px]' : 'start-[3px]')} />
-            </button>
-          </Prop>
-          <Prop label={t('task.start')}><DateInput value={task.start_date} onChange={(v) => patch({ start_date: v })} disabled={!manage} /></Prop>
           <Prop label={t('task.deadline')}><DueInput compact value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
-          <Prop label={t('task.needs')}><NeedsPicker value={task.required_deliverables ?? []} disabled={!manage}
-            onChange={(v) => patch(v.includes('file') ? { required_deliverables: v } : { required_deliverables: v, required_file_types: [] })}
-            fileTypes={task.required_file_types ?? []} onFileTypes={(v) => patch({ required_file_types: v })} /></Prop>
-          <Prop label={t('task.labels')}><LabelsField taskId={task.id} disabled={!manage} /></Prop>
           <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
-          {task.project_id && task.phase_id && <Prop label={t('task.phase')}><PhaseField task={task} disabled={!manage} onChange={patch} /></Prop>}
-          <Prop label={t('task.estimate')}>
-            <input type="number" min={0} step={0.5} defaultValue={task.estimate_hours ?? ''} disabled={!manage} key={task.estimate_hours ?? 'e'}
-              onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== task.estimate_hours) patch({ estimate_hours: v }) }}
-              className="h-8 w-20 rounded-sm border border-transparent bg-transparent px-1.5 text-end font-num text-sm hover:border-line focus:border-fg" />
-          </Prop>
-          <div className="flex flex-col gap-2 py-3">
-            <span className="text-xs text-muted">{t('task.tags')}</span>
-            <input defaultValue={task.tags.join(', ')} disabled={!manage} placeholder={t('task.tagsHint')} key={task.tags.join()}
-              onBlur={(e) => {
-                const tags = e.target.value.split(/[,،]/).map((s) => s.trim().replace(/^#/, '')).filter(Boolean)
-                if (tags.join() !== task.tags.join()) patch({ tags })
-              }}
-              className="bidi h-9 w-full rounded-md border border-line bg-surface px-3 text-sm disabled:opacity-70" />
-          </div>
+
+          {/* Rarely changed: one tap away */}
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
+            className="flex w-full items-center gap-1.5 py-3 text-sm text-muted hover:text-fg">
+            <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} />{t('task.moreOptions')}
+          </button>
+          {more && (
+            <>
+              <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
+              <Prop label={t('task.approval')}>
+                <button role="switch" aria-checked={task.approval_required} disabled={!manage} title={t('task.approvalHint')}
+                  onClick={() => patch({ approval_required: !task.approval_required })}
+                  className={cn('relative h-6 w-11 rounded-full transition-colors disabled:opacity-60', task.approval_required ? 'bg-fg' : 'bg-line')}>
+                  <span className={cn('absolute top-[3px] size-[18px] rounded-full bg-surface transition-all', task.approval_required ? 'end-[3px]' : 'start-[3px]')} />
+                </button>
+              </Prop>
+              <div className="flex flex-col gap-2 py-3">
+                <span className="text-xs text-muted">{t('task.needs')}</span>
+                <NeedsPicker value={task.required_deliverables ?? []} disabled={!manage}
+                  onChange={(v) => patch(v.includes('file') ? { required_deliverables: v } : { required_deliverables: v, required_file_types: [] })}
+                  fileTypes={task.required_file_types ?? []} onFileTypes={(v) => patch({ required_file_types: v })} />
+              </div>
+            </>
+          )}
           <p className="hidden pt-3 text-xs leading-6 text-muted md:block">
             {t('task.createdBy', { name: byId.get(task.created_by ?? '')?.full_name ?? '—' })} · {formatDateTime(task.created_at, locale)}
           </p>
@@ -344,17 +338,6 @@ function ProjectField({ task, disabled, onChange }: { task: Task; disabled: bool
       onChange={(e) => onChange({ project_id: e.target.value || null, phase_id: null, column_id: null })}>
       <option value="">{t('task.noProject')}</option>
       {projects.filter((p) => !p.archived_at || p.id === task.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </select>
-  )
-}
-
-function PhaseField({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
-  const { t, pick } = useT()
-  const { data: phases = [] } = usePhases(task.project_id)
-  return (
-    <select value={task.phase_id ?? ''} disabled={disabled} className={selectCls} onChange={(e) => onChange({ phase_id: e.target.value || null })}>
-      <option value="">{t('projects.noPhase')}</option>
-      {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
     </select>
   )
 }

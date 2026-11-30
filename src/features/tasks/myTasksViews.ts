@@ -1,25 +1,23 @@
 import { assigneeIds, ownerIds, taggedIds, type Task } from '@/lib/types'
 
-export type View = 'mine' | 'urgent' | 'review' | 'created' | 'tagged'
-export const VIEWS: View[] = ['mine', 'urgent', 'tagged', 'review', 'created']
+export type View = 'mine' | 'follow' | 'review'
+export const VIEWS: View[] = ['mine', 'follow', 'review']
 
-/** The My Tasks tabs. "Tagged" holds tasks you were added to but don't do yourself. */
+/**
+ * The My Tasks tabs.
+ *   mine    tasks I do
+ *   follow  tasks I gave, am in charge of, or was added to, but don't do myself
+ *   review  work waiting for my approval
+ */
 export function buildViews(all: Task[], meId: string) {
   const top = all.filter((x) => !x.parent_id)
   const mine = top.filter((x) => assigneeIds(x).includes(meId))
-  const open = mine.filter((x) => x.status !== 'done')
-  const urgent = open.filter((x) => x.priority === 'urgent' || x.priority === 'high')
-  const review = all.filter((x) => x.status === 'in_review' && x.reviewer_id === meId)
-  const created = top.filter((x) => x.created_by === meId)
-  const tagged = top.filter((x) => (taggedIds(x).includes(meId) || ownerIds(x).includes(meId)) && !assigneeIds(x).includes(meId))
+  const follow = top.filter((x) => !assigneeIds(x).includes(meId)
+    && (x.created_by === meId || x.given_by === meId || ownerIds(x).includes(meId) || taggedIds(x).includes(meId)))
+  const review = all.filter((x) => x.status === 'in_review' && ownerIds(x).includes(meId))
+  const open = (l: Task[]) => l.filter((x) => x.status !== 'done').length
   return {
-    views: { mine, urgent, review, created, tagged } as Record<View, Task[]>,
-    counts: {
-      mine: open.length,
-      urgent: urgent.length,
-      review: review.length,
-      created: created.filter((x) => x.status !== 'done').length,
-      tagged: tagged.filter((x) => x.status !== 'done').length,
-    } as Record<View, number>,
+    views: { mine, follow, review } as Record<View, Task[]>,
+    counts: { mine: open(mine), follow: open(follow), review: review.length } as Record<View, number>,
   }
 }
