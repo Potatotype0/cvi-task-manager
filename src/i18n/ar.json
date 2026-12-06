@@ -74,7 +74,8 @@
     "commercial": "تجاري",
     "industrial": "صناعي",
     "infrastructure": "بنى تحتية",
-    "interior": "تصميم داخلي"
+    "interior": "تصميم داخلي",
+    "services": "خدمي"
   },
   "projectStatus": {
     "planning": "تخطيط",

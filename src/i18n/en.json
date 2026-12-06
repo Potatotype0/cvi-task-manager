@@ -74,7 +74,8 @@
     "commercial": "Commercial",
     "industrial": "Industrial",
     "infrastructure": "Infrastructure",
-    "interior": "Interior"
+    "interior": "Interior",
+    "services": "Services"
   },
   "projectStatus": {
     "planning": "Planning",

@@ -4,12 +4,12 @@
 export type Role = 'admin' | 'top_manager' | 'manager' | 'member' | 'guest'
 export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'done'
 export type Priority = 'urgent' | 'high' | 'medium' | 'low'
-export type ProjectType = 'residential' | 'commercial' | 'industrial' | 'infrastructure' | 'interior'
+export type ProjectType = 'residential' | 'commercial' | 'industrial' | 'infrastructure' | 'interior' | 'services'
 export type ProjectStatus = 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled'
 
 export const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done']
 export const PRIORITIES: Priority[] = ['urgent', 'high', 'medium', 'low']
-export const PROJECT_TYPES: ProjectType[] = ['residential', 'commercial', 'industrial', 'infrastructure', 'interior']
+export const PROJECT_TYPES: ProjectType[] = ['residential', 'commercial', 'industrial', 'infrastructure', 'interior', 'services']
 export const PROJECT_STATUSES: ProjectStatus[] = ['planning', 'active', 'on_hold', 'completed', 'cancelled']
 export const ROLES: Role[] = ['admin', 'top_manager', 'manager', 'member']
 

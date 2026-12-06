@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0013_no_requests_richer_summary.sql.
+--  0001_core.sql … 0014_services_type.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -3272,6 +3272,21 @@ grant execute on function
   public.save_push_subscription(text, text, text, text), public.delete_push_subscription(text),
   public.update_my_settings(text, text, text), public.admin_set_password(uuid, text)
 to authenticated;
+
+
+-- ===== migrations/0014_services_type.sql =====
+-- =====================================================================
+--  0014 — "Services" project type  (2026-12-06)
+--
+--  The office's project list (P:\CVI\CVI_SOW_Tracker.xlsx) sorts work
+--  into Residential, Commercial, Industrial and Services. The app had no
+--  Services type (schools, parks, clinics, government buildings).
+--
+--  Run this ALONE first: Postgres can't use a new enum value in the
+--  same paste that adds it.
+-- =====================================================================
+
+alter type public.project_type add value if not exists 'services';
 
 
 -- ===== check =====
