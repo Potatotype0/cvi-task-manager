@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { cleanUsername, emailOf, makePassword, signupClient, supabase } from '@/lib/supabase'
+import { cleanUsername, makePassword, supabase } from '@/lib/supabase'
 import type { Department, Invite, Profile, Role } from '@/lib/types'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
@@ -49,14 +49,15 @@ export function usePasswords(enabled: boolean) {
 
 export interface NewPerson { username: string; full_name: string; role: Role; department_id: string | null; phone: string | null }
 
-/** Invite, store the company password, then create the login. */
+/** Invite, store the company password and create the login, all in the database (0015).
+ *  Supabase Auth sign-up refuses the @cvi-tasks.local address, so it isn't used. */
 export async function createAccount(p: NewPerson, password = makePassword()) {
   const username = cleanUsername(p.username)
   if (!username) throw new Error('username')
-  ok(await supabase.from('invites').upsert({ ...p, username }))
-  ok(await supabase.from('account_passwords').upsert({ username, password }))
-  const { error } = await signupClient.auth.signUp({ email: emailOf(username), password })
-  if (error) throw error
+  ok(await supabase.rpc('admin_create_account', {
+    p_username: username, p_full_name: p.full_name, p_role: p.role,
+    p_department: p.department_id, p_phone: p.phone, p_password: password,
+  }))
   return { username, password }
 }
 

@@ -9,11 +9,6 @@ export const supabase = createClient(url || 'http://localhost', key || 'missing'
   auth: { storageKey: 'cvi-tasks-v3' },
 })
 
-// Second client so the admin can create an account without being signed out.
-export const signupClient = createClient(url || 'http://localhost', key || 'missing', {
-  auth: { persistSession: false, autoRefreshToken: false, storageKey: 'cvi-tasks-signup' },
-})
-
 export const FILES_BUCKET = 'task-files'
 
 export const emailOf = (username: string) =>
