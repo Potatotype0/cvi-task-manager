@@ -1,4 +1,4 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Sun, Users, X, Archive, Trash2, Activity, Sunrise, CalendarRange, Ellipsis, ChevronDown } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Activity, Sunrise, CalendarRange, Ellipsis, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
@@ -12,6 +12,8 @@ import { saveMySettings } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
+import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
+import { FreeButton } from '@/features/people/FreeButton'
 import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { assigneeIds } from '@/lib/types'
@@ -29,11 +31,15 @@ export function Layout() {
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* private mode */ } }, [collapsed])
 
-  // "[" toggles the sidebar, like the hint says.
+  const [newTask, setNewTask] = useState(false)
+  // "[" toggles the sidebar, "N" opens a new task, like the hints say.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (e.key === '[' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !el.isContentEditable) setCollapsed((c) => !c)
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.querySelector('[role="dialog"]')) return
+      if (e.key === '[') setCollapsed((c) => !c)
+      if (e.key === 'n' || e.key === 'N' || e.key === 'ى') { e.preventDefault(); setNewTask(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -75,18 +81,23 @@ export function Layout() {
   const inMore = moreLinks.some((l) => pathname.startsWith(l.to))
 
   const navItem = (isActive: boolean, collapsed: boolean) => cn(
-    'press flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-raised hover:text-fg [&_svg]:size-5 [&_svg]:shrink-0',
-    isActive && 'bg-sand font-semibold text-fg',
+    'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm text-fg transition-colors hover:bg-black/[.04] dark:hover:bg-white/[.06] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted',
+    isActive && 'bg-black/[.07] font-semibold dark:bg-white/[.10] [&_svg]:text-fg',
     collapsed && 'justify-center px-0',
   )
 
   // The phone menu always shows labels; only the desktop sidebar collapses.
   const renderSidebar = (collapsed: boolean) => (
-    <div className="flex h-full flex-col gap-6">
-      <div className={cn('flex items-center gap-2.5 px-2 pt-1', collapsed && 'justify-center px-0')}>
-        <img src={logo} alt="CVI Arch" className={cn('w-auto dark:invert', collapsed ? 'h-5' : 'h-6')} />
-        {!collapsed && <span className="text-sm font-semibold text-muted">| {t('app.short')}</span>}
+    <div className="flex h-full flex-col gap-4">
+      <div className={cn('flex items-center justify-between gap-2.5 px-2 pt-1', collapsed && 'justify-center px-0')}>
+        <img src={logo} alt="CVI Arch" className={cn('w-auto dark:invert', collapsed ? 'h-4' : 'h-[18px]')} />
+        {!collapsed && <span className="text-[13px] text-muted">{t('app.short')}</span>}
       </div>
+      <button onClick={() => { setOpen(false); setNewTask(true) }} title={collapsed ? t('task.new') : undefined}
+        className={cn('press flex h-10 items-center gap-2 rounded-md bg-fg px-3 text-sm font-medium text-bg hover:bg-fg/85 [&_svg]:size-4', collapsed && 'justify-center px-0')}>
+        <Plus />
+        {!collapsed && <><span className="flex-1 text-start">{t('task.new')}</span><span dir="ltr" className="font-num text-[11px] opacity-70">N</span></>}
+      </button>
 
       <nav className="flex flex-col gap-1">
         {links.map((l) => (
@@ -94,7 +105,7 @@ export function Layout() {
             className={({ isActive }) => navItem(isActive, collapsed)}>
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
-            {!collapsed && l.count ? <span className="rounded-full bg-fg px-2 py-px font-num text-xs font-bold text-bg">{l.count}</span> : null}
+            {!collapsed && l.count ? <span className="font-num text-xs text-muted">{l.count}</span> : null}
           </NavLink>
         ))}
         <button onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} title={collapsed ? t('common.more') : undefined}
@@ -104,7 +115,7 @@ export function Layout() {
         </button>
         {(moreOpen || inMore) && moreLinks.map((l) => (
           <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} title={collapsed ? l.label : undefined}
-            className={({ isActive }) => cn(navItem(isActive, collapsed), !collapsed && 'ms-4 h-10')}>
+            className={({ isActive }) => cn(navItem(isActive, collapsed), !collapsed && 'h-8 ps-4 text-[13px]')}>
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
           </NavLink>
@@ -113,18 +124,17 @@ export function Layout() {
 
       {pinned.length > 0 && (
         <div className="flex min-h-0 flex-col gap-0.5">
-          {!collapsed && <div className="px-3 pb-1.5 text-xs font-semibold text-muted">{t('nav.pinned')}</div>}
+          {!collapsed && <div className="px-2.5 pb-1 text-xs text-muted">{t('nav.pinned')}</div>}
           <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">
             {pinned.map((p) => (
               <NavLink key={p.id} to={`/projects/${p.id}`} onClick={() => setOpen(false)} title={p.name}
-                className={({ isActive }) => cn('flex min-h-[46px] items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-raised', isActive && 'bg-sand', collapsed && 'justify-center px-0')}>
-                <span className="size-3 shrink-0 rounded-[4px]" style={{ background: projectTint(p.id) }} />
-                {!collapsed && (
-                  <span className="flex min-w-0 flex-col">
-                    <span className="bidi truncate text-[13px] font-medium leading-5">{p.name}</span>
-                    {p.code && <span dir="ltr" className="text-start font-num text-[11px] font-semibold tracking-wide text-subtle">{p.code}</span>}
-                  </span>
-                )}
+                className={({ isActive }) => cn('flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] hover:bg-black/[.04] dark:hover:bg-white/[.06]', isActive && 'bg-black/[.07] font-medium dark:bg-white/[.10]', collapsed && 'justify-center px-0')}>
+                {collapsed
+                  ? <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: projectTint(p.id) }} />
+                  : <>
+                      <span dir="ltr" className="w-8 shrink-0 font-num text-[11px] text-muted">{p.code ? p.code.slice(0, 3) : '·'}</span>
+                      <span className="bidi min-w-0 flex-1 truncate">{p.name}</span>
+                    </>}
               </NavLink>
             ))}
           </div>
@@ -132,14 +142,15 @@ export function Layout() {
       )}
 
       <div className="mt-auto flex flex-col gap-2">
+        {!collapsed && <div className="hidden md:block [&>button]:w-full"><FreeButton /></div>}
         <button onClick={() => setCollapsed((c) => !c)} title={t('nav.collapse')}
-          className={cn('hidden h-10 items-center gap-2 rounded-md bg-raised px-3 text-xs text-muted hover:text-fg md:flex', collapsed && 'justify-center px-0')}>
+          className={cn('hidden h-8 items-center gap-2 rounded-md px-2.5 text-xs text-muted hover:text-fg md:flex', collapsed && 'justify-center px-0')}>
           {collapsed === (locale === 'ar') ? <ChevronsLeft className="size-4" /> : <ChevronsRight className="size-4" />}
           {!collapsed && <><span className="flex-1 text-start">{t('nav.collapse')}</span><span className="kbd" dir="ltr">[</span></>}
         </button>
         <Menu align="start" trigger={
-          <button className={cn('flex items-center gap-2.5 rounded-lg border-t border-border p-2 pt-3 text-start hover:bg-raised', collapsed && 'justify-center')}>
-            <Avatar person={me} size={34} />
+          <button className={cn('flex items-center gap-2.5 rounded-[10px] border border-border bg-surface p-2 text-start hover:bg-raised', collapsed && 'justify-center border-0 bg-transparent')}>
+            <Avatar person={me} size={32} />
             {!collapsed && (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold">{me.full_name}</span>
@@ -160,8 +171,8 @@ export function Layout() {
   return (
     <div className="flex h-screen h-dvh overflow-hidden bg-bg">
       {/* Sidebar card (desktop): right in Arabic, left in English */}
-      <aside className={cn('hidden shrink-0 p-4 pe-0 md:block', collapsed ? 'w-[92px]' : 'w-[264px]')}>
-        <div className="card h-full p-3.5">{renderSidebar(collapsed)}</div>
+      <aside className={cn('hidden shrink-0 border-e border-border bg-side px-3 py-4 md:block', collapsed ? 'w-[68px]' : 'w-[240px]')}>
+        {renderSidebar(collapsed)}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -172,7 +183,7 @@ export function Layout() {
             {open ? <X className="size-5" /> : <MenuIcon className="size-5" />}
           </button>
         </header>
-        {open && <div className="max-h-[70vh] border-b border-border bg-surface p-4 md:hidden">{renderSidebar(false)}</div>}
+        {open && <div className="max-h-[70vh] overflow-y-auto border-b border-border bg-side p-4 md:hidden">{renderSidebar(false)}</div>}
 
         <OfflineBadge />
         <PushBar />
@@ -181,6 +192,7 @@ export function Layout() {
         </main>
       </div>
       <TaskPanelHost />
+      <NewTaskDialog open={newTask} onOpenChange={setNewTask} />
       <InstallGuide />
       <NotifyPrompt />
     </div>

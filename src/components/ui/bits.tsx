@@ -3,10 +3,10 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import type { Priority, Profile, TaskStatus } from '@/lib/types'
 
-// Ink, stone and sand avatars; one warm rose. No bright colours in the CVI palette.
+// Grey and ink avatars: colour is kept for meaning (late, waiting).
 const AVATAR_TONES = [
-  'bg-fg text-bg', 'bg-[#4B4A47] text-white', 'bg-[#E7DFCF] text-[#0A0A0A]',
-  'bg-[#CFC7B8] text-[#0A0A0A]', 'bg-[#F4C9C2] text-[#7A1A0E]', 'bg-[#8E897C] text-white',
+  'bg-[#E9E8E4] text-[#0A0A0A]', 'bg-[#DCDAD5] text-[#0A0A0A]', 'bg-[#0A0A0A] text-white',
+  'bg-[#E9E8E4] text-[#0A0A0A]', 'bg-[#5E5A53] text-white', 'bg-[#DCDAD5] text-[#0A0A0A]',
 ]
 
 export function Avatar({ person, size = 24, className }: { person?: Pick<Profile, 'full_name' | 'username'> | null; size?: number; className?: string }) {
@@ -109,10 +109,10 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
   return <span className={cn('inline-flex h-6 items-center rounded-full bg-chip px-2.5 text-[11px] text-muted', className)}>{children}</span>
 }
 
-/** Project code in Saira, e.g. CVI-25-014. */
+/** Project code in Plex Mono, e.g. 004-RES-ZRC. */
 export function Code({ children, solid, className }: { children: ReactNode; solid?: boolean; className?: string }) {
   return (
-    <span dir="ltr" className={cn('font-num text-[11px] font-semibold tracking-wide', solid ? 'rounded-md bg-fg px-1.5 py-0.5 text-bg' : 'text-subtle', className)}>
+    <span dir="ltr" className={cn('font-num text-[11px] font-medium', solid ? 'rounded-md bg-chip px-1.5 py-0.5 text-muted' : 'text-muted', className)}>
       {children}
     </span>
   )
@@ -137,16 +137,16 @@ export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; ti
 export function DoneArt({ size = 84 }: { size?: number }) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 84 84" fill="none">
-      <rect x="14" y="14" width="56" height="56" rx="16" fill="hsl(var(--sand))" />
+      <rect x="14" y="14" width="56" height="56" rx="12" fill="hsl(var(--sand))" />
       <circle cx="42" cy="42" r="17" fill="hsl(var(--surface))" stroke="hsl(var(--fg))" strokeWidth="2.5" />
       <path d="m34 42.5 5.5 5.5 11-12" stroke="hsl(var(--fg))" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="66" cy="18" r="4" fill="hsl(var(--accent))" />
+      <circle cx="66" cy="18" r="4" fill="hsl(var(--info))" />
       <circle cx="16" cy="64" r="3" fill="hsl(var(--line))" />
     </svg>
   )
 }
 
 /** Project colour: three calm tints, picked by project id. */
-const PROJECT_TINTS = ['#CFC7B8', '#0A0A0A', '#E0301E', '#8E897C', '#E7DFCF', '#4B4A47']
+const PROJECT_TINTS = ['#0A0A0A', '#5E5A53', '#9A968F', '#C9C6C0', '#3F3C37', '#DCDAD5']
 export const projectTint = (id: string | null | undefined) =>
   id ? PROJECT_TINTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PROJECT_TINTS.length] : 'transparent'

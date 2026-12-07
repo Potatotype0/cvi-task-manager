@@ -3,32 +3,35 @@
 @tailwind utilities;
 
 /*
-  CVI design language: paper, ink, soft sand tints, and one red for the main
-  action and anything that needs attention (late, urgent, changes requested).
-  Change the brand here; every screen reads these. Values are "H S% L%".
+  CVI design language (PC redesign 2026-12-07): white sheet, soft greys, ink.
+  Colour only carries meaning: red = late / stalled / changes requested,
+  blue = waiting for work / waiting on someone. Values are "H S% L%".
 */
 :root {
-  --bg: 37 26% 94%;          /* paper #F4F1EC */
+  --bg: 0 0% 100%;           /* white #FFFFFF */
   --surface: 0 0% 100%;
-  --raised: 37 26% 96%;      /* hover rows, inputs */
-  --sand: 38 41% 92%;        /* soft highlight #F3EDE2 */
-  --chip: 38 27% 90%;        /* chips #EDE8DE */
-  --border: 36 24% 90%;      /* #ECE7DF */
-  --line: 38 18% 85%;        /* stronger rule #DDD8CF */
+  --raised: 40 9% 97%;       /* hover rows, table heads #F7F7F5 */
+  --sand: 40 9% 94%;         /* selected, chips #F1F0ED */
+  --chip: 40 9% 94%;         /* #F1F0ED */
+  --border: 36 9% 89%;       /* #E6E4E0 */
+  --line: 36 8% 87%;         /* inputs, outlined buttons #E0DEDA */
   --fg: 0 0% 4%;             /* ink #0A0A0A */
-  --muted: 40 6% 40%;        /* #6B675F */
-  --subtle: 42 7% 52%;       /* #8E897C */
+  --muted: 38 6% 35%;        /* #5E5A53 */
+  --subtle: 38 5% 58%;       /* #9A968F */
+  --side: 60 4% 95%;         /* sidebar #F4F4F2 */
   --gold: 0 0% 4%;           /* "selected" = ink (name kept for old classes) */
   --gold-fg: 0 0% 100%;
-  --accent: 6 76% 50%;       /* CVI red #E0301E */
+  --accent: 5 75% 40%;       /* red #B3261A: late, stalled, urgent */
   --accent-fg: 0 0% 100%;
-  --accent-soft: 8 76% 94%;  /* #FBE9E6 */
-  --accent-ink: 7 85% 38%;   /* #B5200F, red text on soft red */
-  --danger: 6 76% 50%;
-  --p-urgent: 6 76% 50%;
+  --accent-soft: 6 70% 95%;  /* #FCEBE9 */
+  --accent-ink: 5 75% 40%;
+  --info: 230 60% 35%;       /* blue #24368F: waiting, free, today */
+  --info-soft: 229 45% 95%;  /* #EEF0F8 */
+  --danger: 5 75% 40%;
+  --p-urgent: 5 75% 40%;
   --p-high: 0 0% 4%;
   --p-medium: 40 3% 28%;
-  --p-low: 42 7% 52%;
+  --p-low: 38 5% 58%;
   color-scheme: light;
 }
 
@@ -44,8 +47,11 @@
   --fg: 37 26% 94%;
   --muted: 38 8% 64%;
   --subtle: 38 6% 52%;
+  --side: 30 4% 9%;
   --gold: 37 26% 94%;
   --gold-fg: 0 0% 4%;
+  --info: 228 70% 74%;
+  --info-soft: 228 30% 18%;
   --accent: 6 80% 56%;
   --accent-fg: 0 0% 100%;
   --accent-soft: 6 40% 16%;
@@ -62,7 +68,7 @@
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-fg antialiased;
-    font-family: 'Readex Pro', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
   }
   *:focus-visible { @apply outline-none ring-2 ring-fg/40 ring-offset-0; }
   ::selection { @apply bg-accent/20; }
@@ -70,8 +76,8 @@
 }
 
 @layer components {
-  /* White rounded card with a soft lift. */
-  .card { @apply rounded-[22px] border border-border bg-surface shadow-card; }
+  /* Flat white card with a hairline border. */
+  .card { @apply rounded-[12px] border border-border bg-surface; }
   .chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs; }
   .kbd { @apply rounded-md border border-line bg-surface px-1.5 py-px font-num text-[11px] font-semibold text-fg; }
 }

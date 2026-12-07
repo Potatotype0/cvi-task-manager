@@ -52,7 +52,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <div className="card flex min-h-[60px] items-center gap-3 rounded-[20px] py-2 pe-2 ps-3.5">
+      <div className="card flex min-h-[52px] items-center gap-3 rounded-xl py-1.5 pe-1.5 ps-3.5">
         <button type="button" onClick={() => setFull(true)} title={t('task.new')} aria-label={t('task.new')}
           className="press flex size-9 shrink-0 items-center justify-center rounded-md bg-sand hover:bg-line"><Plus className="size-[18px]" /></button>
         <label className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
         </label>
         <span className="kbd hidden sm:inline" dir="ltr">N</span>
         <button onClick={submit} disabled={!parsed.title || create.isPending}
-          className="press flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-accent-fg shadow-cta hover:bg-accent/90 disabled:opacity-50">
+          className="press flex h-10 shrink-0 items-center gap-2 rounded-md bg-fg px-4 text-sm font-medium text-bg hover:bg-fg/85 disabled:opacity-40">
           {create.isPending && <Loader2 className="size-4 animate-spin" />}
           {t('common.add')}
         </button>

@@ -3,17 +3,19 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { CalendarClock, CheckCircle2, Hand, MessageCircle, TriangleAlert } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { MessageCircle } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Skeleton } from '@/components/ui/bits'
+import { Avatar, Skeleton } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useTaskPanel } from '@/features/tasks/TaskPanel'
+import { useTasks } from '@/features/tasks/api'
 import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDue, todayISO } from '@/lib/dates'
+import { addDays, formatDue, todayISO, weekStartOf } from '@/lib/dates'
+import { assigneeIds } from '@/lib/types'
 import { canSeeEverything } from '@/lib/permissions'
 import { useSummary, type OfficeSummary, type SummaryTask } from './api'
 
@@ -30,6 +32,27 @@ export function DailyPage() {
   const { data: s, isLoading } = useSummary(team)
   const panel = useTaskPanel()
   const today = todayISO()
+  const { data: allTasks = [] } = useTasks()
+  const weekStart = weekStartOf(today)
+  const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart])
+
+  // Open tasks per person per day of this week (Sat–Thu). Older late tasks sit on Saturday.
+  const grid = useMemo(() => {
+    const m = new Map<string, { id: string; title: string; late: boolean }[][]>()
+    for (const x of allTasks) {
+      if (x.status === 'done' || x.parent_id) continue
+      const due = x.due_at ? baghdadDay(x.due_at) : x.due_date
+      if (!due || due > weekDays[5]) continue
+      const col = due < weekStart ? 0 : weekDays.indexOf(due)
+      if (col < 0) continue
+      for (const pid of assigneeIds(x)) {
+        const row = m.get(pid) ?? weekDays.map(() => [])
+        row[col].push({ id: x.id, title: x.title, late: due < today })
+        m.set(pid, row)
+      }
+    }
+    return m
+  }, [allTasks, weekDays, weekStart, today])
 
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
@@ -39,7 +62,9 @@ export function DailyPage() {
   const dueToday = s.due_soon.filter((x) => x.due_at && baghdadDay(x.due_at) === today)
   const asked = s.free.map((f) => name(f.profile_id))
   const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date())
-  const people = [...s.workload].sort((a, b) => Number(b.asked) - Number(a.asked) || b.late - a.late || a.open - b.open)
+  const people = [...s.workload].sort((a, b) => Number(b.asked) - Number(a.asked) || b.late - a.late || b.open - a.open)
+  const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
+  const dayNum = (iso: string) => String(Number(iso.slice(8, 10)))
 
   const share = () => {
     const lines = [
@@ -53,120 +78,148 @@ export function DailyPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 pb-16 md:p-8">
-      <header className="space-y-3">
+    <div className="mx-auto max-w-[1400px] space-y-7 p-4 pb-16 md:px-9 md:py-7">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight md:text-[34px]">{t('daily.greeting')}</h1>
-          <p className="mt-1 text-lg text-muted">{date}</p>
+          <p className="text-[13px] text-muted">{date}</p>
+          <h1 className="mt-1.5 text-[26px] font-semibold leading-tight">{t('daily.greeting')}{me.full_name ? `${locale === 'ar' ? '، ' : ', '}${me.full_name.split(/\s+/)[0]}` : ''}</h1>
         </div>
-        {teams.length > 1 && (
-          <div className="flex w-fit rounded-full border border-line bg-surface p-1">
-            {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
-              <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)}
-                className={cn('press h-9 rounded-full px-4 text-sm text-muted', team === o.id && 'bg-fg text-bg')}>{o.label}</button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {teams.length > 1 && (
+            <div className="flex rounded-[9px] bg-chip p-[3px]">
+              {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
+                <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)}
+                  className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
+              ))}
+            </div>
+          )}
+          <Link to="/weekly" className="flex h-9 items-center rounded-md border border-line px-3.5 text-sm hover:bg-raised">{t('nav.weekly')}</Link>
+          <button onClick={share} className="flex h-9 items-center gap-2 rounded-md border border-line px-3.5 text-sm hover:bg-raised"><MessageCircle className="size-4" />{t('daily.share')}</button>
+        </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Big n={s.late.length} label={t('daily.late')} icon={<TriangleAlert />} alert={s.late.length > 0} />
-        <Big n={dueToday.length} label={t('daily.today')} icon={<CalendarClock />} />
-        <Big n={s.finished_yesterday.length} label={t('daily.finishedYesterday')} icon={<CheckCircle2 />} />
-        <Big n={asked.length} label={t('daily.free')} icon={<Hand />} />
-      </div>
+      <section aria-label={t('daily.title')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Big n={s.late.length} label={t('daily.late')} sub={s.late.length ? t('daily.atPeople', { n: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
+        <Big n={dueToday.length} label={t('daily.today')} sub="" />
+        <Big n={s.to_review.length} label={t('daily.toApprove')} sub="" />
+        <Big n={asked.length} label={t('daily.free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />
+      </section>
 
-      <Card title={t('daily.workload')} empty={t('daily.noPeople')}>
-        {people.map((p) => (
-          <li key={p.profile_id} className="px-5 py-3.5">
-            <div className="flex items-center gap-2">
-              <span className="flex-1 text-xl font-semibold">{name(p.profile_id)}</span>
-              {p.asked && <Badge dark>{t('daily.asked')}</Badge>}
-              {!p.asked && p.open === 0 && <Badge>{t('daily.noTasks')}</Badge>}
-              {p.late > 0 && <Badge red>{t('daily.lateN', { n: p.late })}</Badge>}
-              {p.open > 0 && <span className="font-num text-lg text-muted">{t('daily.openN', { n: p.open })}</span>}
+      <section aria-label={t('daily.workload')} className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
+          <span className="text-xs text-muted">{t('daily.weekHint')}</span>
+        </div>
+        {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
+          <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
+            <div className="min-w-[980px]">
+              <div className="grid grid-cols-[200px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border bg-raised text-xs text-muted">
+                <span className="px-3.5 py-2.5">{t('daily.person')}</span>
+                {weekDays.map((d) => (
+                  <span key={d} className={cn('px-2 py-2.5', d === today && 'bg-info-soft font-semibold text-info')}>
+                    {dayFmt.format(new Date(`${d}T00:00:00Z`))}{d === today ? ` · ${t('daily.todayShort')}` : ''} <span className="font-num">{dayNum(d)}</span>
+                  </span>
+                ))}
+                <span className="px-2 py-2.5 text-center">{t('daily.open')}</span>
+                <span className="px-2 py-2.5 text-center">{t('daily.late')}</span>
+              </div>
+              {people.map((p) => {
+                const row = grid.get(p.profile_id) ?? weekDays.map(() => [])
+                const idle = p.asked || p.open === 0
+                const person = byId.get(p.profile_id)
+                return (
+                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[200px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border/70 last:border-0', idle && 'bg-info-soft/60')}>
+                    <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-1.5">
+                      <Avatar person={person} size={28} />
+                      <span className="flex min-w-0 flex-col leading-tight">
+                        <span className="truncate text-[13px] font-medium">{name(p.profile_id)}</span>
+                        {p.asked ? <span className="text-[11px] text-info">{t('daily.asked')}</span>
+                          : p.open === 0 ? <span className="text-[11px] text-info">{t('daily.noTasks')}</span> : null}
+                      </span>
+                    </div>
+                    {row.map((cell, i) => (
+                      <div key={i} className={cn('flex min-w-0 flex-col gap-1 p-1.5', weekDays[i] === today && !idle && 'bg-info-soft/40')}>
+                        {cell.slice(0, 3).map((x) => (
+                          <button key={x.id} onClick={() => panel.open(x.id)} title={x.title}
+                            className={cn('bidi block truncate rounded-md px-2 py-[3px] text-start text-xs leading-snug', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line')}>
+                            {x.title}
+                          </button>
+                        ))}
+                        {cell.length > 3 && <span className="px-2 font-num text-[11px] text-muted">+{cell.length - 3}</span>}
+                      </div>
+                    ))}
+                    <span className="flex items-center justify-center font-num text-[13px]">{p.open || '·'}</span>
+                    <span className={cn('flex items-center justify-center font-num text-[13px] font-semibold', p.late ? 'text-accent-ink' : 'text-subtle')}>{p.late || '·'}</span>
+                  </div>
+                )
+              })}
             </div>
-            {p.next && (
-              <button onClick={() => panel.open(p.next!.id)} className="mt-0.5 block w-full text-start">
-                <span className="bidi text-lg text-muted">{p.next.title}</span>
-                {p.next.due_at && <span className="ms-2 font-num text-base text-muted">· {formatDue(p.next.due_at, locale)}</span>}
-              </button>
-            )}
-          </li>
-        ))}
-      </Card>
+          </div>
+        )}
+      </section>
 
-      <Card title={t('daily.late')} empty={t('daily.noneLate')} alert={s.late.length > 0}>
-        {s.late.map((x) => (
-          <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title}
-            note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
-        ))}
-      </Card>
-
-      <Card title={t('daily.today')} empty={t('daily.noneToday')}>
-        {dueToday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
-      </Card>
-
-      {s.to_review.length > 0 && (
-        <Card title={t('daily.toApprove')} empty="">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title={t('daily.toApprove')} count={s.to_review.length} empty={t('daily.noneToApprove')}>
           {s.to_review.map((x) => (
+            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} note={t('daily.waitingFor', { name: name(x.reviewer_id) })} />
+          ))}
+        </Card>
+        <Card title={t('daily.projects')} empty={t('daily.noProjects')} link={<Link to="/projects" className="text-[13px] text-info hover:underline">{t('daily.allProjects')}</Link>}>
+          {s.projects.map((p) => <ProjectLine key={p.id} p={p} />)}
+        </Card>
+        <Card title={t('daily.late')} count={s.late.length} empty={t('daily.noneLate')} alert={s.late.length > 0}>
+          {s.late.map((x) => (
             <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title}
-              note={t('daily.waitingFor', { name: name(x.reviewer_id) })} />
+              note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
           ))}
         </Card>
-      )}
-
-      {s.given_yesterday.length > 0 && (
-        <Card title={t('daily.givenYesterday')} empty="">
-          {s.given_yesterday.map((x) => (
-            <Row key={x.id} onClick={() => panel.open(x.id)} who={`${name(x.given_by)} ← ${doers(x)}`} what={x.title}
-              note={x.due_at ? formatDue(x.due_at, locale) : undefined} />
-          ))}
+        <Card title={t('daily.today')} count={dueToday.length} empty={t('daily.noneToday')}>
+          {dueToday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
         </Card>
-      )}
-
-      {s.finished_yesterday.length > 0 && (
-        <Card title={t('daily.finishedYesterday')} empty="">
-          {s.finished_yesterday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
-        </Card>
-      )}
-
-      {s.not_opened.length > 0 && (
-        <Card title={t('daily.notOpened')} empty="">
-          {s.not_opened.map((x) => (
-            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} note={t('daily.givenBy', { name: name(x.given_by) })} />
-          ))}
-        </Card>
-      )}
-
-      <Card title={t('daily.projects')} empty={t('daily.noProjects')}>
-        {s.projects.map((p) => <ProjectLine key={p.id} p={p} />)}
-      </Card>
-
-      <button onClick={share}
-        className="press flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-fg text-lg font-semibold text-bg">
-        <MessageCircle className="size-6" /> {t('daily.share')}
-      </button>
+        {s.given_yesterday.length > 0 && (
+          <Card title={t('daily.givenYesterday')} count={s.given_yesterday.length} empty="">
+            {s.given_yesterday.map((x) => (
+              <Row key={x.id} onClick={() => panel.open(x.id)} who={`${name(x.given_by)} ← ${doers(x)}`} what={x.title}
+                note={x.due_at ? formatDue(x.due_at, locale) : undefined} />
+            ))}
+          </Card>
+        )}
+        {s.finished_yesterday.length > 0 && (
+          <Card title={t('daily.finishedYesterday')} count={s.finished_yesterday.length} empty="">
+            {s.finished_yesterday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
+          </Card>
+        )}
+        {s.not_opened.length > 0 && (
+          <Card title={t('daily.notOpened')} count={s.not_opened.length} empty="">
+            {s.not_opened.map((x) => (
+              <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} note={t('daily.givenBy', { name: name(x.given_by) })} />
+            ))}
+          </Card>
+        )}
+      </div>
     </div>
   )
 }
 
-function Big({ n, label, icon, alert }: { n: number; label: string; icon: ReactNode; alert?: boolean }) {
+function Big({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: 'red' | 'blue' }) {
   return (
-    <div className={cn('flex flex-col gap-1 rounded-2xl p-5', alert ? 'bg-accent text-white' : 'bg-surface shadow-card')}>
-      <span className={cn('[&_svg]:size-6', alert ? 'text-white/90' : 'text-muted')}>{icon}</span>
-      <span className="font-num text-[56px] font-bold leading-none">{n}</span>
-      <span className={cn('text-lg font-medium', !alert && 'text-muted')}>{label}</span>
+    <div className="flex flex-col gap-1.5 rounded-xl border border-border px-[18px] py-4">
+      <span className={cn('font-num text-[32px] font-semibold leading-none', tone === 'red' && 'text-accent-ink', tone === 'blue' && 'text-info')}>{n}</span>
+      <span className="text-sm font-medium">{label}</span>
+      {sub && <span className="truncate text-xs text-muted">{sub}</span>}
     </div>
   )
 }
 
-function Card({ title, empty, alert, children }: { title: string; empty: string; alert?: boolean; children: ReactNode }) {
+function Card({ title, count, empty, alert, link, children }: { title: string; count?: number; empty: string; alert?: boolean; link?: ReactNode; children: ReactNode }) {
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean)
   return (
-    <section className="overflow-hidden rounded-2xl bg-surface shadow-card">
-      <h2 className={cn('border-b border-border px-5 py-3 text-xl font-bold', alert && 'text-accent-ink')}>{title}</h2>
-      {items.length ? <ul className="divide-y divide-border">{children}</ul> : <p className="px-5 py-4 text-lg text-muted">{empty}</p>}
+    <section className="flex flex-col rounded-xl border border-border p-[18px]">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h2 className={cn('text-base font-semibold', alert && 'text-accent-ink')}>{title} {count ? <span className="font-num font-medium text-muted">{count}</span> : null}</h2>
+        {link}
+      </div>
+      {items.length ? <ul className="divide-y divide-border/70 border-t border-border/70">{children}</ul> : <p className="border-t border-border/70 pt-3 text-sm text-muted">{empty}</p>}
     </section>
   )
 }
@@ -174,18 +227,11 @@ function Card({ title, empty, alert, children }: { title: string; empty: string;
 function Row({ who, what, note, alert, onClick }: { who: string; what: string; note?: string; alert?: boolean; onClick: () => void }) {
   return (
     <li>
-      <button onClick={onClick} className="flex w-full flex-col items-start gap-0.5 px-5 py-3.5 text-start hover:bg-raised">
-        <span className="text-xl font-semibold">{who}</span>
-        <span className="bidi text-lg text-muted">{what}</span>
-        {note && <span className={cn('text-base font-medium', alert ? 'text-accent-ink' : 'text-muted')}>{note}</span>}
+      <button onClick={onClick} className="flex w-full flex-col items-start gap-0.5 py-2.5 text-start hover:bg-raised">
+        <span className="bidi text-sm font-medium">{what}</span>
+        <span className="text-xs text-muted">{who}{note && <> · <span className={cn(alert && 'font-medium text-accent-ink')}>{note}</span></>}</span>
       </button>
     </li>
-  )
-}
-
-function Badge({ children, red, dark }: { children: ReactNode; red?: boolean; dark?: boolean }) {
-  return (
-    <span className={cn('rounded-full px-3 py-0.5 text-sm font-semibold', red ? 'bg-accent-soft text-accent-ink' : dark ? 'bg-fg text-bg' : 'bg-raised text-muted')}>{children}</span>
   )
 }
 
@@ -194,18 +240,12 @@ function ProjectLine({ p }: { p: OfficeSummary['projects'][number] }) {
   const pct = p.total ? (100 * p.done) / p.total : 0
   return (
     <li>
-      <Link to={`/projects/${p.id}`} className="block px-5 py-3.5 hover:bg-raised">
-        <div className="mb-1.5 flex items-baseline gap-2">
-          <span className="bidi flex-1 text-lg font-semibold">{p.name}</span>
-          <span className="font-num text-lg">{p.done}/{p.total}</span>
-        </div>
-        <div className="h-3 overflow-hidden rounded-full bg-raised"><div className="h-full bg-fg" style={{ width: `${pct}%` }} /></div>
-        {(p.late > 0 || p.stalled) && (
-          <div className="mt-1.5 flex gap-3 text-base font-medium text-accent-ink">
-            {p.late > 0 && <span>{t('daily.lateN', { n: p.late })}</span>}
-            {p.stalled && <span>{t('summary.stalled')}</span>}
-          </div>
-        )}
+      <Link to={`/projects/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2.5 hover:bg-raised">
+        <span className="bidi truncate text-[13px] font-medium">{p.name}</span>
+        <span className={cn('text-xs', p.stalled || p.late ? 'text-accent-ink' : 'text-muted')}>
+          {p.stalled ? t('summary.stalled') : p.late ? t('daily.lateN', { n: p.late }) : <span className="font-num" dir="ltr">{p.done}/{p.total}</span>}
+        </span>
+        <div className="col-span-2 h-1 overflow-hidden rounded-full bg-chip"><div className="h-full bg-fg" style={{ width: `${pct}%` }} /></div>
       </Link>
     </li>
   )

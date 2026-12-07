@@ -10,5 +10,5 @@ export function FreeButton() {
   const me = useMe()
   const mark = useMarkFree()
   if (me.role === 'admin' || me.role === 'top_manager') return null
-  return <Button variant="soft" onClick={() => mark.mutate()} disabled={mark.isPending}><Hand /> {t('summary.imFree')}</Button>
+  return <Button variant="secondary" className="border-info text-info hover:bg-info-soft" onClick={() => mark.mutate()} disabled={mark.isPending}><Hand /> {t('summary.imFree')}</Button>
 }

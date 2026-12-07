@@ -51,14 +51,26 @@ export function ProjectPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="px-3 pb-3 pt-5 sm:px-6">
-        <Link to="/projects" className="mb-2 inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
-          <ArrowLeft className="size-3.5 rtl:-scale-x-100" /> {t('projects.title')}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="bidi truncate text-xl font-semibold">{project.name}</h1>
-            <p className="text-xs text-muted">{t('projects.progress', { done, total: visible.length })}{project.client_name && ` · ${project.client_name}`}</p>
+      <div className="px-3 pb-3 pt-5 sm:px-8">
+        <nav aria-label={t('projects.title')} className="mb-2.5 flex items-center gap-1.5 text-[13px] text-muted">
+          <Link to="/projects" className="inline-flex items-center gap-1 text-info hover:underline">
+            <ArrowLeft className="size-3.5 rtl:-scale-x-100" /> {t('projects.title')}
+          </Link>
+          {project.code && <><span>/</span><span dir="ltr" className="font-num">{project.code}</span></>}
+        </nav>
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="bidi truncate text-[26px] font-semibold leading-tight">{project.name}</h1>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className={cn('rounded-md px-2 py-0.5', project.status === 'on_hold' ? 'bg-info-soft text-info' : 'bg-chip')}>{t(`projectStatus.${project.status}`)}</span>
+              <span className="rounded-md border border-line px-2 py-0.5">{t(`projectType.${project.type}`)}</span>
+              {project.location && <span className="bidi rounded-md border border-line px-2 py-0.5">{project.location}</span>}
+              {project.client_name && <span className="bidi rounded-md border border-line px-2 py-0.5">{project.client_name}</span>}
+              <span className="flex items-center gap-2 ps-2 text-muted">
+                <span className="h-1.5 w-24 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${visible.length ? (100 * done) / visible.length : 0}%` }} /></span>
+                <span>{t('projects.progress', { done, total: visible.length })}</span>
+              </span>
+            </div>
           </div>
           {manage && (
             <>
@@ -70,10 +82,10 @@ export function ProjectPage() {
           {project.status !== 'completed' && <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>}
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-full border border-line bg-surface p-1">
+          <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['board', 'list'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={cn('press flex h-9 items-center gap-1.5 rounded-full px-4 text-sm text-muted', view === v && 'bg-fg text-bg')}>
+                className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
               </button>
             ))}

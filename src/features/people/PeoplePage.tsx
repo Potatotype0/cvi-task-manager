@@ -39,22 +39,22 @@ export function PeoplePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-6">
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold">{t('people.title')}</h1>
+    <div className="mx-auto max-w-[1400px] px-3 py-6 sm:px-8">
+      <div className="mb-[18px] flex flex-wrap items-center gap-2">
+        <h1 className="flex-1 text-[22px] font-semibold">{t('people.title')} <span className="font-num text-base font-medium text-muted">{profiles.filter((p) => p.active).length}</span></h1>
         <Button onClick={() => setImporting(true)}><ListPlus /> {t('people.import')}</Button>
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus /> {t('people.add')}</Button>
       </div>
-      <div className="mb-4 flex h-11 items-center gap-2.5 rounded-lg border border-line bg-surface px-3.5">
+      <div className="mb-4 flex h-9 max-w-sm items-center gap-2.5 rounded-md border border-line bg-surface px-3">
         <Search className="size-4 text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b border-border text-xs text-muted">
+          <thead className="border-b border-border bg-raised text-xs text-muted">
             <tr>
-              <th className="px-4 py-2 text-start font-medium">{t('people.fullName')}</th>
+              <th className="px-4 py-2.5 text-start font-medium">{t('people.fullName')}</th>
               <th className="px-2 text-start font-medium">{t('people.role')}</th>
               <th className="px-2 text-start font-medium">{t('people.team')}</th>
               <th className="px-2 text-start font-medium">{t('people.phone')}</th>
@@ -67,13 +67,13 @@ export function PeoplePage() {
               const pw = pwByUser.get(p.username)
               const visible = shown.has(p.username)
               return (
-                <tr key={p.id} className={cn('border-b border-border/60 last:border-0', !p.active && 'opacity-50')}>
+                <tr key={p.id} className={cn('h-12 border-b border-border/60 last:border-0 hover:bg-raised', !p.active && 'opacity-50')}>
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-2.5">
                       <Avatar person={p} size={28} />
                       <div>
                         <div className="font-medium">{p.full_name} {!p.active && <Tag>{t('people.removed')}</Tag>}</div>
-                        <div className="text-xs text-muted" dir="ltr">@{p.username}</div>
+                        <div className="text-start font-num text-[11px] text-muted" dir="ltr">{p.username}</div>
                       </div>
                     </div>
                   </td>

@@ -181,7 +181,18 @@
     "archiveEmpty": "لا توجد مشاريع مغلقة بعد",
     "round": "R{{n}}",
     "roundClosed": "هذه الجولة مغلقة. للاطلاع فقط",
-    "closedOn": "أُغلق في {{date}}"
+    "closedOn": "أُغلق في {{date}}",
+    "table": "جدول",
+    "viewAs": "طريقة العرض",
+    "allStatuses": "الكل",
+    "tasks": "المهام",
+    "lateCol": "متأخرة",
+    "lastActivity": "آخر نشاط",
+    "today": "اليوم",
+    "yesterday": "أمس",
+    "stalledShort": "متعثر",
+    "stalledHint": "المشروع الذي لا يتحرك 14 يوماً يظهر بالأحمر.",
+    "noneInFilter": "لا مشاريع بهذه الحالة"
   },
   "task": {
     "new": "مهمة جديدة",
@@ -567,7 +578,15 @@
     "notOpened": "لم تُفتح بعد",
     "givenBy": "من {{name}}",
     "projects": "المشاريع",
-    "noProjects": "لا مشاريع نشطة"
+    "noProjects": "لا مشاريع نشطة",
+    "weekTitle": "من يعمل على ماذا هذا الأسبوع",
+    "weekHint": "كل مهمة في يوم تسليمها · الأحمر متأخر · الأزرق ينتظر عملاً",
+    "person": "الشخص",
+    "open": "مفتوحة",
+    "todayShort": "اليوم",
+    "atPeople": "عند {{n}} أشخاص",
+    "noneToApprove": "لا شيء بانتظار الموافقة",
+    "allProjects": "كل المشاريع"
   },
   "weekly": {
     "title": "التقرير الأسبوعي",
@@ -602,6 +621,7 @@
     "projectLate_few": "{{count}} مهام متأخرة",
     "projectLate_many": "{{count}} مهمة متأخرة",
     "projectLate_other": "{{count}} مهمة متأخرة",
-    "paused": "متوقف مؤقتاً"
+    "paused": "متوقف مؤقتاً",
+    "thisWeekCol": "هذا الأسبوع"
   }
 }

@@ -181,7 +181,18 @@
     "archiveEmpty": "No closed projects yet",
     "round": "R{{n}}",
     "roundClosed": "This round is closed. Read-only",
-    "closedOn": "Closed on {{date}}"
+    "closedOn": "Closed on {{date}}",
+    "table": "Table",
+    "viewAs": "View",
+    "allStatuses": "All",
+    "tasks": "Tasks",
+    "lateCol": "Late",
+    "lastActivity": "Last activity",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "stalledShort": "Stalled",
+    "stalledHint": "A project with no activity for 14 days shows in red.",
+    "noneInFilter": "No projects with this status"
   },
   "task": {
     "new": "New task",
@@ -559,7 +570,15 @@
     "notOpened": "Not opened yet",
     "givenBy": "From {{name}}",
     "projects": "Projects",
-    "noProjects": "No active projects"
+    "noProjects": "No active projects",
+    "weekTitle": "Who is on what this week",
+    "weekHint": "Each task sits on its due day · red is late · blue is waiting for work",
+    "person": "Person",
+    "open": "Open",
+    "todayShort": "today",
+    "atPeople": "across {{n}} people",
+    "noneToApprove": "Nothing waiting for approval",
+    "allProjects": "All projects"
   },
   "weekly": {
     "title": "Weekly report",
@@ -582,6 +601,7 @@
     "thisWeek_other": "{{count}} done this week",
     "projectLate_one": "1 late",
     "projectLate_other": "{{count}} late",
-    "paused": "Paused"
+    "paused": "Paused",
+    "thisWeekCol": "This week"
   }
 }

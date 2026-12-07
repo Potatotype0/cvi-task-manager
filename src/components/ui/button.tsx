@@ -8,8 +8,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // One red main action per screen.
-        primary: 'bg-accent text-accent-fg shadow-cta hover:bg-accent/90',
+        // Main action: solid ink. Red is kept for late and stalled only.
+        primary: 'bg-fg text-bg hover:bg-fg/85',
         ink: 'bg-fg text-bg hover:bg-fg/90',
         secondary: 'border border-line bg-surface hover:bg-raised',
         soft: 'bg-raised hover:bg-sand',
@@ -19,8 +19,8 @@ const buttonVariants = cva(
       },
       size: {
         sm: 'h-8 rounded-sm px-3 text-xs',
-        md: 'h-10 rounded-md px-4 text-sm',
-        lg: 'h-11 rounded-lg px-5 text-sm',
+        md: 'h-9 rounded-md px-3.5 text-sm',
+        lg: 'h-10 rounded-md px-5 text-sm',
         icon: 'h-9 w-9 rounded-md',
       },
     },

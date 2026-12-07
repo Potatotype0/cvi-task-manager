@@ -85,7 +85,7 @@ export function MyTasksPage() {
             className="min-w-0 flex-1 bg-transparent text-sm outline-none" onKeyDown={(e) => e.key === 'Escape' && (setQ(''), e.currentTarget.blur())} />
           <span className="kbd" dir="ltr">/</span>
         </label>
-        <FreeButton />
+        <div className="md:hidden"><FreeButton /></div>
       </header>
 
       <QuickAdd ref={quickRef} />
@@ -109,7 +109,7 @@ export function MyTasksPage() {
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           {isLoading ? (
-            Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-44 rounded-[22px]" />)
+            Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-44 rounded-xl" />)
           ) : groups.length === 0 ? (
             <section className="card flex flex-col items-center px-6 py-12 text-center">
               <DoneArt />

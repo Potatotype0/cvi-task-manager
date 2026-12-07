@@ -1,92 +1,176 @@
-import { Building2, FolderPlus, MapPin } from 'lucide-react'
+import { Building2, FolderPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Avatar, Code, EmptyState, Skeleton, Tag } from '@/components/ui/bits'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Avatar, EmptyState, Skeleton } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useTasks } from '@/features/tasks/api'
 import { useT } from '@/i18n'
+import { cn } from '@/lib/cn'
 import { todayISO } from '@/lib/dates'
 import { canCreateProject } from '@/lib/permissions'
+import type { Project, ProjectStatus } from '@/lib/types'
 import { useProjects } from './api'
+import { useStalled } from './lifecycleApi'
 import { ProjectDialog } from './ProjectDialog'
 
+type Filter = 'all' | ProjectStatus
+const BOARD: ProjectStatus[] = ['active', 'planning', 'on_hold']
+const COLS = 'grid-cols-[120px_minmax(0,2fr)_80px_120px_110px_minmax(0,1.2fr)_64px_120px]'
+
 export function ProjectsPage() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const me = useMe()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const { data: projects, isLoading } = useProjects()
   const { data: tasks = [] } = useTasks()
+  const { data: stalled = [] } = useStalled()
   const { byId } = usePeople()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
+  const view = (params.get('view') ?? (wide ? 'table' : 'board')) as 'table' | 'board'
+  const filter = (params.get('status') ?? 'all') as Filter
+  const setParam = (k: string, v: string) => setParams((p) => { p.set(k, v); return p }, { replace: true })
 
   const stats = useMemo(() => {
-    const m = new Map<string, { total: number; done: number; late: number }>()
+    const m = new Map<string, { total: number; done: number; late: number; last: string }>()
     const today = todayISO()
     for (const x of tasks) {
       if (!x.project_id || x.parent_id) continue
-      const s = m.get(x.project_id) ?? { total: 0, done: 0, late: 0 }
+      const s = m.get(x.project_id) ?? { total: 0, done: 0, late: 0, last: '' }
       s.total++
       if (x.status === 'done') s.done++
       else if (x.due_date && x.due_date < today) s.late++
+      if (x.updated_at > s.last) s.last = x.updated_at
       m.set(x.project_id, s)
     }
     return m
   }, [tasks])
 
-  const list = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed')))
+  const all = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed')))
+  const list = all.filter((p) => filter === 'all' || p.status === filter)
+  const count = (f: Filter) => (f === 'all' ? all.length : all.filter((p) => p.status === f).length)
+  const filters: Filter[] = ['all', 'active', 'planning', 'on_hold', ...(showArchived ? ['completed' as const] : [])]
+
+  const ago = (iso: string) => {
+    if (!iso) return '—'
+    const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
+    if (days <= 0) return t('projects.today')
+    if (days === 1) return t('projects.yesterday')
+    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(iso))
+  }
+
+  const shape = (p: Project) => {
+    const s = stats.get(p.id) ?? { total: 0, done: 0, late: 0, last: '' }
+    const isStalled = stalled.includes(p.id) && p.status === 'active'
+    return { p, s, pct: s.total ? Math.round((s.done / s.total) * 100) : 0, isStalled, lead: p.lead_id ? byId.get(p.lead_id) : undefined }
+  }
+
+  const statusChip = (p: Project, isStalled: boolean) => (
+    <span className={cn('inline-flex w-fit items-center rounded-md px-2 py-0.5 text-xs',
+      isStalled ? 'bg-accent-soft text-accent-ink'
+        : p.status === 'on_hold' ? 'bg-info-soft text-info'
+          : p.status === 'active' ? 'bg-chip text-fg' : 'border border-border text-muted')}>
+      {isStalled ? t('projects.stalledShort') : t(`projectStatus.${p.status}`)}
+    </span>
+  )
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6">
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-xl font-semibold">{t('projects.title')}</h1>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-[hsl(var(--gold))]" />
-          {t('projects.showArchived')}
-        </label>
-        {canCreateProject(me) && <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus /> {t('projects.new')}</Button>}
+    <div className="mx-auto max-w-[1400px] space-y-[18px] px-3 py-6 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold">{t('projects.title')}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-[13px] text-muted">
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-[hsl(var(--fg))]" />
+            {t('projects.showArchived')}
+          </label>
+          <div role="tablist" aria-label={t('projects.viewAs')} className="flex rounded-[9px] bg-chip p-[3px]">
+            {(['table', 'board'] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => setParam('view', v)}
+                className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', view === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                {t(v === 'table' ? 'projects.table' : 'projects.board')}
+              </button>
+            ))}
+          </div>
+          {canCreateProject(me) && <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus /> {t('projects.new')}</Button>}
+        </div>
+      </header>
+
+      <div className="flex flex-wrap gap-1.5">
+        {filters.map((f) => (
+          <button key={f} onClick={() => setParam('status', f)}
+            className={cn('h-8 rounded-full border px-3 text-[13px]', filter === f ? 'border-fg bg-fg text-bg' : 'border-line bg-surface hover:bg-raised')}>
+            {f === 'all' ? t('projects.allStatuses') : t(`projectStatus.${f}`)} <span className="font-num">{count(f)}</span>
+          </button>
+        ))}
       </div>
 
       {isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40" />)}</div>
-      ) : list.length === 0 ? (
+        <div className="space-y-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>
+      ) : all.length === 0 ? (
         <EmptyState icon={<Building2 />} title={t('projects.empty')} hint={t('projects.emptyHint')}
           action={canCreateProject(me) && <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus /> {t('projects.new')}</Button>} />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((p) => {
-            const s = stats.get(p.id) ?? { total: 0, done: 0, late: 0 }
-            const pct = s.total ? Math.round((s.done / s.total) * 100) : 0
-            return (
+      ) : view === 'table' ? (
+        <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
+          <div className="min-w-[940px]">
+            <div className={cn('grid gap-2.5 border-b border-border bg-raised px-4 py-2.5 text-xs text-muted', COLS)}>
+              <span>{t('projects.code')}</span><span>{t('projects.name')}</span><span>{t('projects.type')}</span><span>{t('projects.status')}</span>
+              <span>{t('projects.lead')}</span><span>{t('projects.tasks')}</span><span>{t('projects.lateCol')}</span><span>{t('projects.lastActivity')}</span>
+            </div>
+            {list.map(shape).map(({ p, s, pct, isStalled, lead }) => (
               <Link key={p.id} to={`/projects/${p.id}`}
-                className="card press group flex flex-col p-5 transition-colors hover:border-line">
-                <div className="mb-2 flex items-center gap-2">
-                  {p.code && <Code solid>{p.code}</Code>}
-                  <Tag>{t(`projectType.${p.type}`)}</Tag>
-                  {p.archived_at ? <Tag>{t('projects.archived')}</Tag> : p.status !== 'active' && <Tag>{t(`projectStatus.${p.status}`)}</Tag>}
-                </div>
-                <h2 className="bidi line-clamp-2 font-semibold group-hover:underline">{p.name}</h2>
-                <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
-                  {p.client_name && <span className="bidi">{p.client_name}</span>}
-                  {p.location && <span className="bidi inline-flex items-center gap-1"><MapPin className="size-3" />{p.location}</span>}
-                </div>
-                <div className="mt-auto pt-4">
-                  <div className="mb-1.5 flex justify-between text-xs text-muted">
-                    <span>{t('projects.progress', { done: s.done, total: s.total })}</span>
-                    {s.late > 0 && <span className="text-accent-ink">{t('myTasks.overdue')} {s.late}</span>}
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-chip">
-                    <div className="h-full rounded-full bg-fg" style={{ width: `${pct}%` }} />
-                  </div>
-                  {p.lead_id && <div className="mt-3 flex items-center gap-2 text-xs text-muted"><Avatar person={byId.get(p.lead_id)} size={20} />{byId.get(p.lead_id)?.full_name}</div>}
-                </div>
+                className={cn('grid min-h-[46px] items-center gap-2.5 border-b border-border/60 px-4 text-[13px] last:border-0 hover:bg-raised', COLS)}>
+                <span dir="ltr" className="text-start font-num text-xs text-muted">{p.code ?? '—'}</span>
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="bidi truncate font-medium">{p.name}</span>
+                  {(p.client_name || p.location) && <span className="bidi truncate text-[11px] text-muted">{[p.client_name, p.location].filter(Boolean).join(' · ')}</span>}
+                </span>
+                <span className="text-muted">{t(`projectType.${p.type}`)}</span>
+                {statusChip(p, isStalled)}
+                <span className="flex min-w-0 items-center gap-1.5">{lead ? <><Avatar person={lead} size={20} /><span className="truncate">{lead.full_name.split(/\s+/)[0]}</span></> : <span className="text-subtle">—</span>}</span>
+                <span className="flex items-center gap-2">
+                  <span className="h-1 flex-1 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${pct}%` }} /></span>
+                  <span dir="ltr" className="font-num text-[11px] text-muted">{s.done}/{s.total}</span>
+                </span>
+                <span className={cn('font-num font-semibold', s.late ? 'text-accent-ink' : 'text-subtle')}>{s.late || '·'}</span>
+                <span className={cn('text-xs', isStalled ? 'text-accent-ink' : 'text-muted')}>{p.status === 'on_hold' && p.pause_note ? <span className="bidi line-clamp-1">{p.pause_note}</span> : ago(s.last || p.created_at)}</span>
               </Link>
+            ))}
+            {list.length === 0 && <p className="px-4 py-6 text-sm text-muted">{t('projects.noneInFilter')}</p>}
+          </div>
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 md:grid-cols-3">
+          {BOARD.filter((k) => filter === 'all' || filter === k).map((k) => {
+            const cards = all.filter((p) => p.status === k).map(shape)
+            return (
+              <section key={k} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+                <h2 className="px-1 pb-1.5 text-[13px] font-semibold">{t(`projectStatus.${k}`)} <span className="font-num font-medium text-muted">{cards.length}</span></h2>
+                {cards.map(({ p, s, pct, isStalled, lead }) => (
+                  <Link key={p.id} to={`/projects/${p.id}`} className="flex flex-col gap-2 rounded-[10px] border border-border bg-surface p-3 hover:border-line">
+                    <span className="flex justify-between gap-2 text-[11px] text-muted">
+                      <span dir="ltr" className="font-num">{p.code ?? ''}</span>
+                      <span>{t(`projectType.${p.type}`)}</span>
+                    </span>
+                    <span className="bidi text-sm font-medium">{p.name}</span>
+                    <span className="h-1 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${pct}%` }} /></span>
+                    <span className="flex justify-between text-xs text-muted">
+                      <span>{lead?.full_name ?? '—'}</span>
+                      <span className={cn(isStalled && 'text-accent-ink', s.late > 0 && 'text-accent-ink')}>
+                        {isStalled ? t('projects.stalledShort') : s.late ? t('daily.lateN', { n: s.late }) : ago(s.last || p.created_at)}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </section>
             )
           })}
         </div>
       )}
+      <p className="text-xs text-muted">{t('projects.stalledHint')}</p>
       <ProjectDialog open={creating} onOpenChange={setCreating} onSaved={(p) => navigate(`/projects/${p.id}`)} />
     </div>
   )
