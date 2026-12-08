@@ -1,5 +1,7 @@
 import { ChevronDown, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { isManagerRole } from '@/lib/permissions'
 import { DoneArt, Skeleton } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
@@ -23,6 +25,7 @@ const sortTasks = (a: Task, b: Task) =>
 export function MyTasksPage() {
   const { t, locale } = useT()
   const me = useMe()
+  const mgr = isManagerRole(me)
   const { data: tasks, isLoading } = useTasks()
   const { data: projects = [] } = useProjects()
   const panel = useTaskPanel()
@@ -91,7 +94,7 @@ export function MyTasksPage() {
       <QuickAdd ref={quickRef} />
 
       <div role="tablist" aria-label={t('myTasks.views')} className="flex flex-wrap items-center gap-2">
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => !(mgr && v === 'review')).map((v) => (
           <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
             className={cn('press inline-flex h-[38px] items-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-colors',
               view === v ? 'border-fg bg-fg text-bg' : 'border-line bg-surface hover:border-subtle')}>
@@ -99,6 +102,12 @@ export function MyTasksPage() {
             <span className="font-num text-xs font-bold opacity-75">{counts[v]}</span>
           </button>
         ))}
+        {/* Managers approve on Today, so here it is only a pointer. */}
+        {mgr && counts.review > 0 && (
+          <Link to="/daily" className="inline-flex h-[38px] items-center gap-2 rounded-full bg-info-soft px-4 text-[13px] text-info hover:underline">
+            {t('myTasks.reviewOnToday', { n: counts.review })} · <b className="font-medium">{t('myTasks.reviewOnTodayLink')}</b>
+          </Link>
+        )}
         {day && (
           <button onClick={() => setDay(null)} className="inline-flex h-[38px] items-center gap-2 rounded-full bg-sand px-4 text-[13px]">
             {t('myTasks.dayFilter')} <b className="font-num">{Number(day.slice(8))}</b> ✕
@@ -123,7 +132,7 @@ export function MyTasksPage() {
 
         <aside className="flex min-w-[280px] flex-[1_1_300px] flex-col gap-4 lg:max-w-[340px]">
           <WeekStrip tasks={all} selected={day} onSelect={setDay} />
-          <WaitingOnOthers tasks={all} onOpen={panel.open} />
+          <WaitingOnOthers tasks={all} onOpen={panel.open} skipReview={mgr} />
         </aside>
       </div>
     </div>

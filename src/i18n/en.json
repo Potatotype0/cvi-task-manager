@@ -21,7 +21,10 @@
     "activity": "Activity",
     "requests": "Requests",
     "daily": "Today",
-    "weekly": "Weekly report"
+    "weekly": "Weekly report",
+    "allProjects": "All projects",
+    "pin": "Pin to sidebar",
+    "unpin": "Unpin"
   },
   "auth": {
     "title": "Sign in",
@@ -55,7 +58,8 @@
     "you": "you",
     "open": "Open",
     "undo": "Undo",
-    "remove": "Remove"
+    "remove": "Remove",
+    "info": "Explain"
   },
   "status": {
     "todo": "To do",
@@ -124,7 +128,9 @@
       "overdue": "Needs your attention first",
       "week": "Until Thursday",
       "doneToday": "Nice work"
-    }
+    },
+    "reviewOnToday": "{{n}} waiting for your approval",
+    "reviewOnTodayLink": "Open Today"
   },
   "projects": {
     "title": "Projects",
@@ -192,7 +198,14 @@
     "yesterday": "Yesterday",
     "stalledShort": "Stalled",
     "stalledHint": "A project with no activity for 14 days shows in red.",
-    "noneInFilter": "No projects with this status"
+    "noneInFilter": "No projects with this status",
+    "search": "Search by name or code",
+    "mine": "Mine",
+    "all": "All",
+    "urgentFirst": "Most urgent first",
+    "team": "Working on it",
+    "projectMenu": "Project options",
+    "noneMine": "No projects you run or pinned. Press \"All\"."
   },
   "task": {
     "new": "New task",
@@ -202,7 +215,7 @@
     "descriptionPlaceholder": "Add details, links, drawing numbers…",
     "status": "Status",
     "priority": "Priority",
-    "assignees": "Assigned to",
+    "assignees": "Doer",
     "reviewer": "Reviewer",
     "approval": "Needs approval",
     "approvalHint": "Someone in charge approves before the task closes.",
@@ -285,7 +298,7 @@
     "approvedUndo": "Approved",
     "sentBackUndo": "Sent back",
     "giver": "Given by",
-    "owners": "In charge",
+    "owners": "Reviewer",
     "ownersHint": "Any one of them can approve the work.",
     "fileTypes": "File type",
     "fileType_revit": "Revit",
@@ -298,7 +311,14 @@
     "fileType_video": "Video",
     "bigFileHint": "Revit, AutoCAD and video files are big: put them on pCloud and paste the link here.",
     "fileLinkHint": "File over 10 MB? Put it on pCloud and paste the link.",
-    "moreOptions": "More options"
+    "moreOptions": "More options",
+    "workingOn": "{{name}} is working on it",
+    "remind": "Remind on WhatsApp",
+    "reassign": "Give to someone else",
+    "closeDone": "Close as done",
+    "loadOpen": "{{n}} open",
+    "loadLate": "{{n}} late",
+    "loadFree": "Free"
   },
   "activity": {
     "created": "created the task",
@@ -348,7 +368,9 @@
     "field_status": "status",
     "field_due_date": "deadline",
     "field_title": "title",
-    "field_priority": "priority"
+    "field_priority": "priority",
+    "pickPerson": "Everyone",
+    "pickProject": "All projects"
   },
   "people": {
     "title": "People",
@@ -457,7 +479,8 @@
     "restore": "Restore",
     "empty": "Trash is empty",
     "tasks": "Tasks",
-    "projects": "Projects"
+    "projects": "Projects",
+    "deletedBy": "Deleted by {{name}}"
   },
   "summary": {
     "title": "Summary",
@@ -542,7 +565,8 @@
     "none": "No deadline",
     "clear": "Remove deadline",
     "close": "Done",
-    "half": ":30"
+    "half": ":30",
+    "change": "Change"
   },
   "daily": {
     "title": "Daily summary",
@@ -578,7 +602,9 @@
     "todayShort": "today",
     "atPeople": "across {{n}} people",
     "noneToApprove": "Nothing waiting for approval",
-    "allProjects": "All projects"
+    "allProjects": "All projects",
+    "giveTask": "Give task",
+    "jumpTo": "Go to the list"
   },
   "weekly": {
     "title": "Weekly report",

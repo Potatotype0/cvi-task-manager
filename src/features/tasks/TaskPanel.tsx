@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, X } from 'lucide-react'
+import { Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, UserRoundPen, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -147,7 +147,10 @@ function TaskPanel({ id }: { id: string }) {
 
             <DeadlineBanner task={task} />
 
-            <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />
+            {/* The next step follows who is looking: the doer sees theirs, a manager sees the manager's. */}
+            {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
+              ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, owners.filter((id) => byId.get(id)?.role === 'manager'))} />
+              : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
 
             <section>
               <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
@@ -330,7 +333,40 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   )
 }
 
-const selectCls = 'h-8 max-w-[170px] truncate rounded-sm border border-transparent bg-transparent px-1 text-end text-sm hover:border-line disabled:opacity-80'
+/** What a manager can do with someone else's task: remind, give it to someone else, or close it. */
+function ManagerBar({ task, onReassign }: { task: Task; onReassign: (ids: string[]) => void }) {
+  const { t, locale } = useT()
+  const me = useMe()
+  const { byId } = usePeople()
+  const update = useUpdateTask()
+  const doers = assigneeIds(task)
+  const names = doers.map((id) => byId.get(id)?.full_name).filter(Boolean).join('، ') || t('common.unassigned')
+  const first = byId.get(doers[0] ?? '')
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
+      <StatusIcon status={task.status} size={22} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <b className="text-sm font-semibold">{t('task.workingOn', { name: names })}</b>
+        <span className="text-xs text-muted">{t(`status.${task.status}`)}{task.due_at ? ` · ${formatDue(task.due_at, locale)}` : ''}</span>
+      </span>
+      {first && (
+        <a href={whatsappLink(first.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
+          target="_blank" rel="noreferrer"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm hover:bg-raised"><MessageCircle className="size-4" />{t('task.remind')}</a>
+      )}
+      <PeoplePicker value={doers} onChange={(ids) => ids.length && onReassign(ids)} filter={(p) => p.role !== 'admin' && canAssignTo(me, p)}>
+        <span className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm hover:bg-raised"><UserRoundPen className="size-4" />{t('task.reassign')}</span>
+      </PeoplePicker>
+      <Button variant="primary" disabled={update.isPending} onClick={() => {
+        const before = task.status
+        void undoable(t('task.doneUndo'), () => update.mutateAsync({ id: task.id, patch: { status: 'done' } }).then(() => {}),
+          () => update.mutateAsync({ id: task.id, patch: { status: before } }).then(() => {}))
+      }}><Check /> {t('task.closeDone')}</Button>
+    </div>
+  )
+}
+
+const selectCls ='h-8 max-w-[170px] truncate rounded-sm border border-transparent bg-transparent px-1 text-end text-sm hover:border-line disabled:opacity-80'
 
 function ProjectField({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
   const { t } = useT()

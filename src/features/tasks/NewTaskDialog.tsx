@@ -1,5 +1,8 @@
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { InfoTip } from '@/components/ui/bits'
+import { assigneeIds } from '@/lib/types'
+import { useTasks } from './api'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -19,7 +22,7 @@ import type { DeliverableKind } from './workApi'
 import { cn } from '@/lib/cn'
 import { useTaskPanel } from './TaskPanel'
 
-export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null }
+export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null; assignees?: string[] }
 
 export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults }) {
   const { t, locale } = useT()
@@ -41,14 +44,31 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const assignOthers = canAssignOthers(me)
   // المسؤولون: the lower managers (Adel, Reda). المكلَّفون: whoever I may give work to.
   const managers = active.filter((p) => p.role === 'manager')
+  const { data: allTasks = [] } = useTasks()
+  // How busy each person is, so the giver can pick someone free (free people first).
+  const load = useMemo(() => {
+    const today = todayISO()
+    const m = new Map<string, { open: number; late: number }>()
+    for (const x of allTasks) {
+      if (x.status === 'done' || x.parent_id) continue
+      for (const id of assigneeIds(x)) {
+        const v = m.get(id) ?? { open: 0, late: 0 }
+        v.open++
+        if (x.due_date && x.due_date < today) v.late++
+        m.set(id, v)
+      }
+    }
+    return m
+  }, [allTasks])
   const doers = active.filter((p) => p.role !== 'admin' && canAssignTo(me, p))
+    .sort((a, b) => (load.get(a.id)?.open ?? 0) - (load.get(b.id)?.open ?? 0))
 
   useEffect(() => {
     if (!open) return
     setTitle('')
     setProjectId(defaults.projectId ?? null)
     // Managers always choose who does it (it used to default to themselves); members do their own.
-    setAssignees(assignOthers ? [] : [me.id])
+    setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
     setOwners(me.role === 'manager' ? [me.id] : [])
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
@@ -95,14 +115,27 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
           value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
         <Field label={t('task.assignees')}>
-          <PeopleChips people={doers} value={assignees} onChange={setAssignees} />
+          <PeopleChips people={doers} value={assignees} onChange={setAssignees}
+            meta={assignOthers ? (id) => {
+              const l = load.get(id)
+              if (!l?.open) return <span className="text-info">{t('task.loadFree')}</span>
+              return <span className={cn('font-num', l.late && 'text-accent-ink')}>{l.late ? t('task.loadLate', { n: l.late }) : t('task.loadOpen', { n: l.open })}</span>
+            } : undefined} />
         </Field>
-        <Field label={t('task.deadline')}>
-          <DueInput value={due} onChange={setDue} />
-          {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
-        </Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <Field label={t('task.deadline')}>
+            <DueInput compact value={due} onChange={setDue} />
+            {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
+          </Field>
+          <Field label={t('task.project')}>
+            <Select value={projectId ?? ''} onChange={(e) => setProjectId(e.target.value || null)}>
+              <option value="">{t('task.noProject')}</option>
+              {usable.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
+            </Select>
+          </Field>
+        </div>
         {managers.length > 0 && (
-          <Field label={t('task.owners')} hint={owners.length > 1 ? t('task.ownersHint') : undefined}>
+          <Field label={<span className="inline-flex items-center gap-1">{t('task.owners')}{owners.length > 1 && <InfoTip text={t('task.ownersHint')} />}</span>}>
             <PeopleChips people={managers} value={owners} onChange={setOwners} />
           </Field>
         )}
@@ -114,13 +147,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
         </button>
         {more && (
           <div className="space-y-4 rounded-xl bg-raised/60 p-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label={t('task.project')}>
-                <Select value={projectId ?? ''} onChange={(e) => setProjectId(e.target.value || null)}>
-                  <option value="">{t('task.noProject')}</option>
-                  {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </Select>
-              </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <Field label={t('task.priority')}>
                 <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
                   {PRIORITIES.map((p) => <option key={p} value={p}>{t(`priority.${p}`)}</option>)}
@@ -130,7 +157,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             <Field label={t('task.needs')}><NeedsPicker value={needs} onChange={setNeeds} fileTypes={fileTypes} onFileTypes={setFileTypes} /></Field>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} className="accent-[hsl(var(--gold))]" />
-              {t('task.approval')} <span className="text-xs text-muted">— {t('task.approvalHint')}</span>
+              {t('task.approval')} <InfoTip text={t('task.approvalHint')} />
             </label>
           </div>
         )}

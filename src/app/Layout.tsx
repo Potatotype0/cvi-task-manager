@@ -16,7 +16,11 @@ import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
 import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { assigneeIds } from '@/lib/types'
+import { assigneeIds, ownerIds } from '@/lib/types'
+import { isMine, usePins } from '@/features/projects/pins'
+import { onOpenNewTask } from '@/features/tasks/newTaskBus'
+import type { NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
+import { todayISO } from '@/lib/dates'
 
 const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 
@@ -32,6 +36,9 @@ export function Layout() {
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* private mode */ } }, [collapsed])
 
   const [newTask, setNewTask] = useState(false)
+  const [newDefaults, setNewDefaults] = useState<NewTaskDefaults>({})
+  // Other screens open the form with things filled in (e.g. Today's "Give task").
+  useEffect(() => onOpenNewTask((d) => { setNewDefaults(d); setNewTask(true) }), [])
   // "[" toggles the sidebar, "N" opens a new task, like the hints say.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,14 +46,19 @@ export function Layout() {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('[role="dialog"]')) return
       if (e.key === '[') setCollapsed((c) => !c)
-      if (e.key === 'n' || e.key === 'N' || e.key === 'ى') { e.preventDefault(); setNewTask(true) }
+      if (e.key === 'n' || e.key === 'N' || e.key === 'ى') { e.preventDefault(); setNewDefaults({}); setNewTask(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   const openCount = useMemo(() => tasks.filter((x) => x.status !== 'done' && assigneeIds(x).includes(me.id)).length, [tasks, me.id])
-  const pinned = projects.filter((p) => !p.archived_at).slice(0, 6)
+  const pins = usePins()
+  // Sidebar list: projects I run or starred (a manager sees every project, so all of them would be too long).
+  const pinned = projects.filter((p) => !p.archived_at && !p.deleted_at && p.status !== 'completed' && isMine(me, p, pins))
+  const today = todayISO()
+  const lateCount = useMemo(() => tasks.filter((x) => x.status !== 'done' && assigneeIds(x).includes(me.id) && !!x.due_date && x.due_date < today).length, [tasks, me.id, today])
+  const toApprove = useMemo(() => tasks.filter((x) => x.status === 'in_review' && (ownerIds(x).includes(me.id) || x.reviewer_id === me.id) && !assigneeIds(x).includes(me.id)).length, [tasks, me.id])
 
   const toggleLocale = () => {
     const next = locale === 'ar' ? 'en' : 'ar'
@@ -65,8 +77,9 @@ export function Layout() {
   const { pathname } = useLocation()
   // The five things people use every day.
   const links = [
-    ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise /> }] : []),
-    { to: '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: openCount },
+    ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, tone: 'info' as const, hint: t('daily.toApprove') }] : []),
+    { to: isMgr ? '/my' : '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
+      tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     ...(isMgr ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
   ]
@@ -105,7 +118,10 @@ export function Layout() {
             className={({ isActive }) => navItem(isActive, collapsed)}>
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
-            {!collapsed && l.count ? <span className="font-num text-xs text-muted">{l.count}</span> : null}
+            {!collapsed && l.count ? (
+              <span title={l.hint} className={cn('font-num text-xs', l.tone ? 'min-w-5 rounded-full px-1.5 text-center leading-5 text-white' : 'text-muted',
+                l.tone === 'late' && 'bg-accent', l.tone === 'info' && 'bg-info')}>{l.count}</span>
+            ) : null}
           </NavLink>
         ))}
         <button onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} title={collapsed ? t('common.more') : undefined}
@@ -122,7 +138,7 @@ export function Layout() {
         ))}
       </nav>
 
-      {pinned.length > 0 && (
+      {(pinned.length > 0 || isMgr) && (
         <div className="flex min-h-0 flex-col gap-0.5">
           {!collapsed && <div className="px-2.5 pb-1 text-xs text-muted">{t('nav.pinned')}</div>}
           <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">
@@ -137,6 +153,11 @@ export function Layout() {
                     </>}
               </NavLink>
             ))}
+            {!collapsed && isMgr && (
+              <NavLink to="/projects?scope=all" onClick={() => setOpen(false)} className="flex h-8 items-center px-2.5 text-[12px] text-info hover:underline">
+                {t('nav.allProjects')}
+              </NavLink>
+            )}
           </div>
         </div>
       )}
@@ -192,7 +213,7 @@ export function Layout() {
         </main>
       </div>
       <TaskPanelHost />
-      <NewTaskDialog open={newTask} onOpenChange={setNewTask} />
+      <NewTaskDialog open={newTask} onOpenChange={setNewTask} defaults={newDefaults} />
       <InstallGuide />
       <NotifyPrompt />
     </div>

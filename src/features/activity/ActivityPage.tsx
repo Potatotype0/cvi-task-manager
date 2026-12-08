@@ -1,4 +1,5 @@
-import { Activity as ActivityIcon } from 'lucide-react'
+import { Activity as ActivityIcon, X } from 'lucide-react'
+import { PeoplePicker, ProjectSearchPicker } from '@/features/tasks/pickers'
 import { useState } from 'react'
 import { Avatar, EmptyState, Skeleton } from '@/components/ui/bits'
 import { Select } from '@/components/ui/input'
@@ -12,7 +13,7 @@ import { formatDateTime, todayISO, addDays } from '@/lib/dates'
 /** Who gave what to whom, live: every change the viewer is allowed to see. */
 export function ActivityPage() {
   const { t, locale } = useT()
-  const { byId, active } = usePeople()
+  const { byId } = usePeople()
   const { data: projects = [] } = useProjects()
   const [userId, setUserId] = useState('')
   const [projectId, setProjectId] = useState('')
@@ -32,14 +33,12 @@ export function ActivityPage() {
     <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6">
       <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold"><ActivityIcon className="size-5" /> {t('activity.title')}</h1>
       <div className="mb-4 flex flex-wrap gap-2">
-        <Select value={userId} onChange={(e) => setUserId(e.target.value)} className="h-9 w-auto">
-          <option value="">{t('activity.anyone')}</option>
-          {active.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-        </Select>
-        <Select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="h-9 w-auto">
-          <option value="">{t('activity.anyProject')}</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
+        {/* Search-as-you-type pickers: the office and its 66 projects are too long for plain lists. */}
+        <span className="flex h-9 items-center rounded-md border border-line bg-surface px-1.5">
+          <PeoplePicker multiple={false} value={userId ? [userId] : []} onChange={(ids) => setUserId(ids[0] ?? '')} placeholder={t('activity.anyone')} />
+          {userId && <button onClick={() => setUserId('')} aria-label={t('common.remove')} className="px-1 text-muted hover:text-fg"><X className="size-3.5" /></button>}
+        </span>
+        <ProjectSearchPicker value={projectId} onChange={setProjectId} projects={projects} placeholder={t('activity.anyProject')} />
         <Select value={days} onChange={(e) => setDays(e.target.value)} className="h-9 w-auto">
           {['1', '7', '30', ''].map((d) => <option key={d} value={d}>{t(`activity.last_${d || 'all'}`)}</option>)}
         </Select>

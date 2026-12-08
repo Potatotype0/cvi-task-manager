@@ -67,10 +67,10 @@ export function useTrash() {
   return useQuery({
     queryKey: ['trash'],
     queryFn: async () => {
-      const tasks = ok(await supabase.from('tasks').select('id, number, title, deleted_at, project_id').not('deleted_at', 'is', null)
-        .order('deleted_at', { ascending: false })) as Pick<Task, 'id' | 'number' | 'title' | 'deleted_at' | 'project_id'>[]
-      const projects = ok(await supabase.from('projects').select('id, name, deleted_at').not('deleted_at', 'is', null)
-        .order('deleted_at', { ascending: false })) as Pick<Project, 'id' | 'name' | 'deleted_at'>[]
+      const tasks = ok(await supabase.from('tasks').select('id, number, title, deleted_at, deleted_by, project_id').not('deleted_at', 'is', null)
+        .order('deleted_at', { ascending: false })) as (Pick<Task, 'id' | 'number' | 'title' | 'deleted_at' | 'project_id'> & { deleted_by: string | null })[]
+      const projects = ok(await supabase.from('projects').select('id, name, deleted_at, deleted_by').not('deleted_at', 'is', null)
+        .order('deleted_at', { ascending: false })) as (Pick<Project, 'id' | 'name' | 'deleted_at'> & { deleted_by: string | null })[]
       return { tasks, projects }
     },
   })

@@ -47,7 +47,7 @@ export function DuePicker({ value, onChange, disabled, compact }: {
     return (
       <button type="button" disabled={disabled} onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-raised disabled:pointer-events-none">
-        {summary}{!disabled && <ChevronDown className="size-3.5 text-muted" />}
+        {summary}{!disabled && <><span className="text-xs text-info">{t('due.change')}</span><ChevronDown className="size-3.5 text-muted" /></>}
       </button>
     )
   }

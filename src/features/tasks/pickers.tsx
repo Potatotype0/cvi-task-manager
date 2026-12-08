@@ -89,9 +89,44 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
   )
 }
 
+/** One project or none, with search by name or code (for long project lists). */
+export function ProjectSearchPicker({ value, onChange, projects, placeholder }: {
+  value: string; onChange: (id: string) => void; projects: { id: string; name: string; code: string | null }[]; placeholder: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const { t } = useT()
+  const s = q.trim().toLowerCase()
+  const list = projects.filter((p) => !s || p.name.toLowerCase().includes(s) || (p.code ?? '').toLowerCase().includes(s))
+  const current = projects.find((p) => p.id === value)
+  return (
+    <Popover open={open} onOpenChange={setOpen} className="w-72 p-1"
+      trigger={<button className="flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm hover:bg-raised">
+        <span className={cn('bidi max-w-[200px] truncate', !current && 'text-muted')}>{current?.name ?? placeholder}</span>
+      </button>}>
+      <div className="mb-1 flex items-center gap-1.5 border-b border-border px-2 pb-1.5">
+        <Search className="size-3.5 text-muted" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="w-full bg-transparent py-1 text-sm outline-none" />
+      </div>
+      <div className="scrollbar-thin max-h-64 overflow-y-auto">
+        <button className={option} onClick={() => { onChange(''); setOpen(false) }}><span className="flex-1 text-muted">{placeholder}</span>{!value && <Check className="size-4" />}</button>
+        {list.map((p) => (
+          <button key={p.id} className={option} onClick={() => { onChange(p.id); setOpen(false) }}>
+            <span dir="ltr" className="w-14 shrink-0 font-num text-[11px] text-muted">{p.code ?? ''}</span>
+            <span className="bidi min-w-0 flex-1 truncate">{p.name}</span>
+            {p.id === value && <Check className="size-4" />}
+          </button>
+        ))}
+      </div>
+    </Popover>
+  )
+}
+
 /** Everyone in the list as tap-to-choose chips (several can be chosen). Good on phones. */
-export function PeopleChips({ value, onChange, people, disabled }: {
+export function PeopleChips({ value, onChange, people, disabled, meta }: {
   value: string[]; onChange: (ids: string[]) => void; people: Profile[]; disabled?: boolean
+  /** A small second line under each name, e.g. how busy the person is. */
+  meta?: (id: string) => ReactNode
 }) {
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -100,9 +135,14 @@ export function PeopleChips({ value, onChange, people, disabled }: {
         return (
           <button key={p.id} type="button" disabled={disabled} aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}
-            className={cn('press flex h-9 items-center gap-1.5 rounded-md px-3 text-sm disabled:opacity-60',
+            className={cn('press flex items-center gap-1.5 rounded-md px-3 text-sm disabled:opacity-60', meta ? 'min-h-11 py-1' : 'h-9',
               on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
-            <span className="bidi">{p.full_name}</span>
+            {meta ? (
+              <span className="flex flex-col items-start leading-tight">
+                <span className="bidi">{p.full_name}</span>
+                <span className={cn('text-[11px]', on ? 'opacity-80 [&_*]:!text-bg' : 'text-muted')}>{meta(p.id)}</span>
+              </span>
+            ) : <span className="bidi">{p.full_name}</span>}
             {on && <Check className="size-4" />}
           </button>
         )

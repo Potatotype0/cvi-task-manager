@@ -2,7 +2,7 @@ import { Copy, Eye, EyeOff, KeyRound, ListPlus, Search, UserPlus } from 'lucide-
 import { LabelsAdmin, TeamChips } from './LabelsAdmin'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Avatar, Tag } from '@/components/ui/bits'
+import { Avatar, InfoTip, Tag } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select, Textarea } from '@/components/ui/input'
@@ -169,7 +169,7 @@ function ImportDialog({ open, onOpenChange, onDone, departments }: {
           {t('common.create')} ({parsed.length})
         </Button>
       </>}>
-      <p className="mb-2 text-sm text-muted">{t('people.importHint')}</p>
+      <p className="mb-2 flex items-center gap-1 text-sm text-muted">{t('common.info')} <InfoTip text={t('people.importHint')} /></p>
       <Textarea value={text} onChange={(e) => setText(e.target.value)} dir="auto" rows={7} placeholder={t('people.importExample')} className="font-mono text-xs" />
       {parsed.length > 0 && (
         <ul className="mt-3 max-h-48 space-y-1 overflow-y-auto text-sm">
@@ -197,7 +197,7 @@ function ResultsDialog({ results, onClose }: { results: Result[] | null; onClose
         <Button onClick={() => { navigator.clipboard.writeText(text); toast.success(t('task.linkCopied')) }}><Copy /> {t('people.copyAll')}</Button>
         <Button variant="primary" onClick={onClose}>{t('common.close')}</Button>
       </>}>
-      <p className="mb-3 text-sm text-muted">{t('people.created', { n: ok.length })}. {t('people.passwordsHint')}</p>
+      <p className="mb-3 flex items-center gap-1 text-sm text-muted">{t('people.created', { n: ok.length })} <InfoTip text={t('people.passwordsHint')} /></p>
       <table className="w-full text-sm">
         <tbody>
           {ok.map((r) => (

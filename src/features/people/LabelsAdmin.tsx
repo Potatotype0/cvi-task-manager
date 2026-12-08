@@ -1,4 +1,5 @@
 /** Admin: team labels on people, task labels, team managers, and the Excel backup. */
+import { InfoTip } from '@/components/ui/bits'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Tag } from 'lucide-react'
 import { useState } from 'react'
@@ -129,8 +130,7 @@ function BackupCard() {
   }
   return (
     <div className="card p-4">
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Download className="size-4" /> {t('people.backup')}</h2>
-      <p className="mb-3 text-[13px] text-muted">{t('people.backupHint')}</p>
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Download className="size-4" /> {t('people.backup')} <InfoTip text={t('people.backupHint')} /></h2>
       <Button onClick={download} disabled={busy}><Download /> {t('people.backupDownload')}</Button>
     </div>
   )

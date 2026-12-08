@@ -1,7 +1,11 @@
-import { ArrowLeft, Columns3, LayoutList, Plus, Settings, Trash2 } from 'lucide-react'
+import { ArrowLeft, Columns3, LayoutList, Plus, Settings, Star, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { EmptyState, Skeleton } from '@/components/ui/bits'
+import { Avatar, EmptyState, Skeleton } from '@/components/ui/bits'
+import { MenuItem } from '@/components/ui/menu'
+import { usePeople } from '@/features/people/api'
+import { assigneeIds } from '@/lib/types'
+import { togglePin, usePins } from './pins'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input, Select } from '@/components/ui/input'
@@ -41,6 +45,16 @@ export function ProjectPage() {
   const roundClosed = !!rounds.find((r) => r.id === round)?.closed_at
 
   const visible = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
+  const pins = usePins()
+  const { byId } = usePeople()
+  const team = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const x of tasks) {
+      if (x.parent_id || x.status === 'done') continue
+      for (const pid of assigneeIds(x)) m.set(pid, (m.get(pid) ?? 0) + 1)
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1])
+  }, [tasks])
 
   if (isLoading) return <div className="p-6"><Skeleton className="h-10 w-72" /></div>
   if (!project) return <EmptyState title={t('errors.notAllowed')} />
@@ -71,13 +85,29 @@ export function ProjectPage() {
                 <span>{t('projects.progress', { done, total: visible.length })}</span>
               </span>
             </div>
+            {/* Who is working on this project, with how many open tasks each has here. */}
+            {team.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-xs text-muted">{t('projects.team')}</span>
+                {team.map(([pid, n]) => (
+                  <span key={pid} className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pe-2.5 ps-0.5 text-xs">
+                    <Avatar person={byId.get(pid)} size={22} />
+                    <span className="bidi">{byId.get(pid)?.full_name.split(/\s+/)[0] ?? '—'}</span>
+                    <span className="font-num text-muted">{n}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
+          <button onClick={() => togglePin(project.id)} aria-pressed={pins.includes(project.id)} title={pins.includes(project.id) ? t('nav.unpin') : t('nav.pin')}
+            className="grid size-8 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg">
+            <Star className={cn('size-4', pins.includes(project.id) && 'fill-fg text-fg')} />
+          </button>
           {manage && (
-            <>
-              <Button size="sm" variant="ghost" onClick={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Settings /></Button>
-              <LifecycleActions project={project} rounds={rounds} tasks={tasks} />
-            </>
+            <LifecycleActions project={project} rounds={rounds} tasks={tasks} menuItems={<>
+              <MenuItem onSelect={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</MenuItem>
+              <MenuItem onSelect={() => setEditing(true)}><Settings /> {t('projects.settings')}</MenuItem>
+            </>} />
           )}
           {project.status !== 'completed' && <Button variant="primary" onClick={() => setNewTask({ projectId: id, phaseId: phase || null })}><Plus /> {t('task.new')}</Button>}
         </div>

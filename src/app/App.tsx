@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -15,6 +15,12 @@ import { ActivityPage } from '@/features/activity/ActivityPage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
 import { Layout } from './Layout'
+
+/** Keeps ?task=… so shared task links still open the task. */
+function ToToday() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/daily', search }} replace />
+}
 
 export function App() {
   const { session, me, loading, signOut } = useAuth()
@@ -38,7 +44,9 @@ export function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<MyTasksPage />} />
+            {/* Managers start the day on Today; members on their own tasks. */}
+            <Route index element={isManagerRole(me) ? <ToToday /> : <MyTasksPage />} />
+            <Route path="my" element={<MyTasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />
             <Route path="archive" element={<ArchivePage />} />

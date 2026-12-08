@@ -22,6 +22,8 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
   const panel = useTaskPanel()
   const [text, setText] = useState('')
   const [full, setFull] = useState(false)
+  // The @ # ! hints show only while the box is in use.
+  const [focused, setFocused] = useState(false)
   const assignOthers = canAssignOthers(me)
   const usable = projects.filter((p) => !p.archived_at)
 
@@ -58,6 +60,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t('quick.label')}</span>
           <input ref={ref} value={text} dir="auto" onChange={(e) => setText(e.target.value)}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') (e.target as HTMLInputElement).blur() }}
             placeholder={t('quick.placeholder')}
             className="bidi w-full bg-transparent text-[15px] outline-none" />
@@ -70,7 +73,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-1.5">
+      {(hasTokens || focused) && <div className="flex flex-wrap items-center gap-2 px-1.5">
         {hasTokens ? (
           <>
             <span className="text-xs text-muted">{t('quick.understood')}</span>
@@ -90,7 +93,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
             ))}
           </>
         )}
-      </div>
+      </div>}
       <NewTaskDialog open={full} onOpenChange={setFull} />
     </section>
   )

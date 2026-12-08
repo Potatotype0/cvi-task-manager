@@ -3,10 +3,13 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { MessageCircle } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Skeleton } from '@/components/ui/bits'
+import { Avatar, InfoTip, Skeleton } from '@/components/ui/bits'
+import { undoable } from '@/components/UndoToast'
+import { useReview, useUpdateTask } from '@/features/tasks/api'
+import { openNewTask } from '@/features/tasks/newTaskBus'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useTaskPanel } from '@/features/tasks/TaskPanel'
@@ -28,7 +31,17 @@ export function DailyPage() {
   const { data: labels = [] } = useLabels()
   const teams = labels.filter((l) => l.kind === 'team')
   const myTeam = teams.find((l) => l.manager_id === me.id)?.id ?? null
-  const [team, setTeam] = useState<string | null>(canSeeEverything(me) ? null : myTeam)
+  // Mahmood (and admin) open on the whole office; a team manager opens on their own team.
+  const [team, setTeam] = useState<string | null>(me.role === 'manager' ? myTeam : canSeeEverything(me) ? null : myTeam)
+  // Team labels load after the page: move a team manager to their team once, unless they already chose.
+  const [chose, setChose] = useState(false)
+  useEffect(() => { if (!chose && me.role === 'manager' && myTeam && team === null) setTeam(myTeam) }, [myTeam]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Clicking one of the four numbers lights its items and jumps to its list.
+  const [focus, setFocus] = useState<Focus>(null)
+  const jump = (f: Exclude<Focus, null>) => {
+    setFocus((cur) => (cur === f ? null : f))
+    document.getElementById(`daily-${f}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const { data: s, isLoading } = useSummary(team)
   const panel = useTaskPanel()
   const today = todayISO()
@@ -88,7 +101,7 @@ export function DailyPage() {
           {teams.length > 1 && (
             <div className="flex rounded-[9px] bg-chip p-[3px]">
               {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
-                <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)}
+                <button key={o.id ?? 'all'} onClick={() => { setChose(true); setTeam(o.id) }}
                   className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
               ))}
             </div>
@@ -99,21 +112,36 @@ export function DailyPage() {
       </header>
 
       <section aria-label={t('daily.title')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Big n={s.late.length} label={t('daily.late')} sub={s.late.length ? t('daily.atPeople', { n: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
-        <Big n={dueToday.length} label={t('daily.today')} sub="" />
-        <Big n={s.to_review.length} label={t('daily.toApprove')} sub="" />
-        <Big n={asked.length} label={t('daily.free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />
+        <Big n={s.late.length} label={t('daily.late')} on={focus === 'late'} onClick={() => jump('late')} sub={s.late.length ? t('daily.atPeople', { n: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
+        <Big n={dueToday.length} label={t('daily.today')} on={focus === 'today'} onClick={() => jump('today')} sub="" />
+        <Big n={s.to_review.length} label={t('daily.toApprove')} on={focus === 'approve'} onClick={() => jump('approve')} sub="" tone={s.to_review.length ? 'blue' : undefined} />
+        <Big n={asked.length} label={t('daily.free')} on={focus === 'free'} onClick={() => jump('free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />
       </section>
 
-      <section aria-label={t('daily.workload')} className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
+      {/* The two lists a manager acts on first, right under the numbers. */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card id="daily-late" lit={focus === 'late'} title={t('daily.late')} count={s.late.length} empty={t('daily.noneLate')} alert={s.late.length > 0}>
+          {s.late.map((x) => (
+            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title}
+              note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
+          ))}
+        </Card>
+        <Card id="daily-approve" lit={focus === 'approve'} title={t('daily.toApprove')} count={s.to_review.length} empty={t('daily.noneToApprove')}>
+          {s.to_review.map((x) => (
+            <ApproveRow key={x.id} id={x.id} onOpen={() => panel.open(x.id)} who={doers(x)} what={x.title} note={t('daily.waitingFor', { name: name(x.reviewer_id) })} />
+          ))}
+        </Card>
+      </div>
+
+      <section id="daily-free" aria-label={t('daily.workload')} className="scroll-mt-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
-          <span className="text-xs text-muted">{t('daily.weekHint')}</span>
+          <InfoTip text={t('daily.weekHint')} />
         </div>
         {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
           <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
-            <div className="min-w-[980px]">
-              <div className="grid grid-cols-[200px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border bg-raised text-xs text-muted">
+            <div className="min-w-[1030px]">
+              <div className="grid grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border bg-raised text-xs text-muted">
                 <span className="px-3.5 py-2.5">{t('daily.person')}</span>
                 {weekDays.map((d) => (
                   <span key={d} className={cn('px-2 py-2.5', d === today && 'bg-info-soft font-semibold text-info')}>
@@ -128,20 +156,29 @@ export function DailyPage() {
                 const idle = p.asked || p.open === 0
                 const person = byId.get(p.profile_id)
                 return (
-                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[200px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border/70 last:border-0', idle && 'bg-info-soft/60')}>
+                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border/70 transition-opacity last:border-0', idle && 'bg-info-soft/60',
+                    focus === 'free' && !idle && 'opacity-35')}>
                     <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-1.5">
                       <Avatar person={person} size={28} />
-                      <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="flex min-w-0 flex-1 flex-col leading-tight">
                         <span className="truncate text-[13px] font-medium">{name(p.profile_id)}</span>
                         {p.asked ? <span className="text-[11px] text-info">{t('daily.asked')}</span>
                           : p.open === 0 ? <span className="text-[11px] text-info">{t('daily.noTasks')}</span> : null}
                       </span>
+                      {idle && p.profile_id !== me.id && (
+                        <button onClick={() => openNewTask({ assignees: [p.profile_id] })} title={t('daily.giveTask')}
+                          className="press flex h-7 shrink-0 items-center gap-1 rounded-md bg-fg px-2 text-[11px] font-medium text-bg hover:bg-fg/85">
+                          <Plus className="size-3.5" />{t('daily.giveTask')}
+                        </button>
+                      )}
                     </div>
                     {row.map((cell, i) => (
                       <div key={i} className={cn('flex min-w-0 flex-col gap-1 p-1.5', weekDays[i] === today && !idle && 'bg-info-soft/40')}>
                         {cell.slice(0, 3).map((x) => (
                           <button key={x.id} onClick={() => panel.open(x.id)} title={x.title}
-                            className={cn('bidi block truncate rounded-md px-2 py-[3px] text-start text-xs leading-snug', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line')}>
+                            className={cn('bidi block truncate rounded-md px-2 py-[3px] text-start text-xs leading-snug transition-opacity', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line',
+                              focus === 'late' && !x.late && 'opacity-30', focus === 'late' && x.late && 'ring-2 ring-accent',
+                              focus === 'today' && weekDays[i] !== today && 'opacity-30')}>
                             {x.title}
                           </button>
                         ))}
@@ -159,22 +196,11 @@ export function DailyPage() {
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title={t('daily.toApprove')} count={s.to_review.length} empty={t('daily.noneToApprove')}>
-          {s.to_review.map((x) => (
-            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} note={t('daily.waitingFor', { name: name(x.reviewer_id) })} />
-          ))}
+        <Card id="daily-today" lit={focus === 'today'} title={t('daily.today')} count={dueToday.length} empty={t('daily.noneToday')}>
+          {dueToday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
         </Card>
         <Card title={t('daily.projects')} empty={t('daily.noProjects')} link={<Link to="/projects" className="text-[13px] text-info hover:underline">{t('daily.allProjects')}</Link>}>
           {s.projects.map((p) => <ProjectLine key={p.id} p={p} />)}
-        </Card>
-        <Card title={t('daily.late')} count={s.late.length} empty={t('daily.noneLate')} alert={s.late.length > 0}>
-          {s.late.map((x) => (
-            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title}
-              note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
-          ))}
-        </Card>
-        <Card title={t('daily.today')} count={dueToday.length} empty={t('daily.noneToday')}>
-          {dueToday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
         </Card>
         {s.given_yesterday.length > 0 && (
           <Card title={t('daily.givenYesterday')} count={s.given_yesterday.length} empty="">
@@ -184,11 +210,6 @@ export function DailyPage() {
             ))}
           </Card>
         )}
-        {s.finished_yesterday.length > 0 && (
-          <Card title={t('daily.finishedYesterday')} count={s.finished_yesterday.length} empty="">
-            {s.finished_yesterday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
-          </Card>
-        )}
         {s.not_opened.length > 0 && (
           <Card title={t('daily.notOpened')} count={s.not_opened.length} empty="">
             {s.not_opened.map((x) => (
@@ -196,25 +217,83 @@ export function DailyPage() {
             ))}
           </Card>
         )}
+        {/* Done yesterday is good news, not work: it goes last. */}
+        {s.finished_yesterday.length > 0 && (
+          <Card title={t('daily.finishedYesterday')} count={s.finished_yesterday.length} empty="">
+            {s.finished_yesterday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
+          </Card>
+        )}
       </div>
     </div>
   )
 }
 
-function Big({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: 'red' | 'blue' }) {
+type Focus = 'late' | 'today' | 'approve' | 'free' | null
+
+function Big({ n, label, sub, tone, on, onClick }: { n: number; label: string; sub: string; tone?: 'red' | 'blue'; on?: boolean; onClick: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border px-[18px] py-4">
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className={cn('press flex flex-col items-start gap-1.5 rounded-xl border px-[18px] py-4 text-start transition-colors hover:bg-raised',
+        on ? 'border-fg shadow-[inset_0_0_0_1px_hsl(var(--fg))]' : 'border-border')}>
       <span className={cn('font-num text-[32px] font-semibold leading-none', tone === 'red' && 'text-accent-ink', tone === 'blue' && 'text-info')}>{n}</span>
       <span className="text-sm font-medium">{label}</span>
-      {sub && <span className="truncate text-xs text-muted">{sub}</span>}
-    </div>
+      {sub && <span className="max-w-full truncate text-xs text-muted">{sub}</span>}
+    </button>
   )
 }
 
-function Card({ title, count, empty, alert, link, children }: { title: string; count?: number; empty: string; alert?: boolean; link?: ReactNode; children: ReactNode }) {
+/** One handed-in task: approve or send back right here, without opening it. */
+function ApproveRow({ id, who, what, note, onOpen }: { id: string; who: string; what: string; note: string; onOpen: () => void }) {
+  const { t } = useT()
+  const review = useReview()
+  const update = useUpdateTask()
+  const [asking, setAsking] = useState(false)
+  const [comment, setComment] = useState('')
+  const busy = review.isPending
+  return (
+    <li className="flex flex-col gap-2 py-2.5">
+      <div className="flex items-center gap-2">
+        <button onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start hover:underline">
+          <span className="bidi max-w-full truncate text-sm font-medium">{what}</span>
+          <span className="text-xs text-muted">{who} · {note}</span>
+        </button>
+        {!asking && (
+          <>
+            <button disabled={busy} onClick={() => void undoable(t('task.approvedUndo'),
+              () => review.mutateAsync({ taskId: id, decision: 'approved' }).then(() => {}),
+              () => update.mutateAsync({ id, patch: { status: 'in_review' } }).then(() => {}))}
+              className="press flex h-8 shrink-0 items-center gap-1 rounded-md bg-fg px-2.5 text-xs font-medium text-bg hover:bg-fg/85 disabled:opacity-50">
+              <CheckCircle2 className="size-3.5" />{t('task.approve')}
+            </button>
+            <button disabled={busy} onClick={() => setAsking(true)}
+              className="press flex h-8 shrink-0 items-center gap-1 rounded-md border border-line px-2.5 text-xs hover:bg-raised disabled:opacity-50">
+              <Undo2 className="size-3.5 rtl:-scale-x-100" />{t('task.requestChanges')}
+            </button>
+          </>
+        )}
+      </div>
+      {asking && (
+        <div className="flex flex-col gap-2">
+          <textarea autoFocus value={comment} onChange={(e) => setComment(e.target.value)} dir="auto" placeholder={t('task.changesComment')}
+            className="bidi min-h-[60px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm" />
+          <div className="flex gap-2">
+            <button disabled={!comment.trim() || busy}
+              onClick={() => void undoable(t('task.sentBackUndo'),
+                () => review.mutateAsync({ taskId: id, decision: 'changes_requested', comment }).then(() => { setAsking(false); setComment('') }),
+                () => update.mutateAsync({ id, patch: { status: 'in_review' } }).then(() => {}))}
+              className="press h-8 rounded-md bg-fg px-3 text-xs font-medium text-bg disabled:opacity-50">{t('task.requestChanges')}</button>
+            <button onClick={() => setAsking(false)} className="h-8 px-3 text-xs text-muted hover:text-fg">{t('common.cancel')}</button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Card({ id, lit, title, count, empty, alert, link, children }: { id?: string; lit?: boolean; title: string; count?: number; empty: string; alert?: boolean; link?: ReactNode; children: ReactNode }) {
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean)
   return (
-    <section className="flex flex-col rounded-xl border border-border p-[18px]">
+    <section id={id} className={cn('flex scroll-mt-4 flex-col rounded-xl border p-[18px] transition-colors', lit ? 'border-fg shadow-[inset_0_0_0_1px_hsl(var(--fg))]' : 'border-border')}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h2 className={cn('text-base font-semibold', alert && 'text-accent-ink')}>{title} {count ? <span className="font-num font-medium text-muted">{count}</span> : null}</h2>
         {link}

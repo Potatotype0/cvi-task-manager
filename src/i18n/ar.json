@@ -21,7 +21,10 @@
     "activity": "النشاط",
     "requests": "الطلبات",
     "daily": "ملخص اليوم",
-    "weekly": "التقرير الأسبوعي"
+    "weekly": "التقرير الأسبوعي",
+    "allProjects": "كل المشاريع",
+    "pin": "تثبيت في القائمة",
+    "unpin": "إزالة من القائمة"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -55,7 +58,8 @@
     "you": "أنت",
     "open": "فتح",
     "undo": "تراجع",
-    "remove": "إزالة"
+    "remove": "إزالة",
+    "info": "شرح"
   },
   "status": {
     "todo": "للتنفيذ",
@@ -124,7 +128,9 @@
       "overdue": "تحتاج انتباهك أولاً",
       "week": "حتى الخميس",
       "doneToday": "أحسنت"
-    }
+    },
+    "reviewOnToday": "بانتظار موافقتك {{n}}",
+    "reviewOnTodayLink": "افتح ملخص اليوم"
   },
   "projects": {
     "title": "المشاريع",
@@ -192,7 +198,14 @@
     "yesterday": "أمس",
     "stalledShort": "متعثر",
     "stalledHint": "المشروع الذي لا يتحرك 14 يوماً يظهر بالأحمر.",
-    "noneInFilter": "لا مشاريع بهذه الحالة"
+    "noneInFilter": "لا مشاريع بهذه الحالة",
+    "search": "ابحث بالاسم أو الرمز",
+    "mine": "مشاريعي",
+    "all": "الكل",
+    "urgentFirst": "الأكثر إلحاحاً أولاً",
+    "team": "يعمل فيه",
+    "projectMenu": "خيارات المشروع",
+    "noneMine": "لا مشاريع تديرها أو ثبّتها. اضغط «الكل»."
   },
   "task": {
     "new": "مهمة جديدة",
@@ -202,7 +215,7 @@
     "descriptionPlaceholder": "أضف التفاصيل والروابط وأرقام المخططات…",
     "status": "الحالة",
     "priority": "الأولوية",
-    "assignees": "المكلَّفون",
+    "assignees": "المنفّذ",
     "reviewer": "المراجِع",
     "approval": "تحتاج موافقة",
     "approvalHint": "يوافق أحد المسؤولين قبل إغلاق المهمة.",
@@ -289,7 +302,7 @@
     "approvedUndo": "تمت الموافقة",
     "sentBackUndo": "أُعيدت للتعديل",
     "giver": "أسندها",
-    "owners": "المسؤولون",
+    "owners": "المراجِع",
     "ownersHint": "أي واحد منهم يوافق على العمل.",
     "fileTypes": "نوع الملف",
     "fileType_revit": "Revit",
@@ -302,7 +315,14 @@
     "fileType_video": "فيديو",
     "bigFileHint": "ملفات Revit و AutoCAD والفيديو كبيرة: ارفعها على pCloud والصق الرابط هنا.",
     "fileLinkHint": "أو ملف أكبر من 10 ميغابايت؟ ضعه على pCloud والصق الرابط.",
-    "moreOptions": "خيارات أكثر"
+    "moreOptions": "خيارات أكثر",
+    "workingOn": "يعمل عليها {{name}}",
+    "remind": "ذكّره على واتساب",
+    "reassign": "أعطها لغيره",
+    "closeDone": "أغلقها كمنجزة",
+    "loadOpen": "{{n}} مفتوحة",
+    "loadLate": "{{n}} متأخرة",
+    "loadFree": "متفرّغ"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -352,7 +372,9 @@
     "field_status": "الحالة",
     "field_due_date": "الموعد",
     "field_title": "العنوان",
-    "field_priority": "الأولوية"
+    "field_priority": "الأولوية",
+    "pickPerson": "كل الأشخاص",
+    "pickProject": "كل المشاريع"
   },
   "people": {
     "title": "الأشخاص",
@@ -461,7 +483,8 @@
     "restore": "استرجاع",
     "empty": "السلة فارغة",
     "tasks": "مهام",
-    "projects": "مشاريع"
+    "projects": "مشاريع",
+    "deletedBy": "حذفها {{name}}"
   },
   "summary": {
     "title": "الملخص",
@@ -546,7 +569,8 @@
     "none": "بلا موعد",
     "clear": "إزالة الموعد",
     "close": "تم",
-    "half": "ونصف"
+    "half": "ونصف",
+    "change": "تغيير"
   },
   "daily": {
     "title": "ملخص اليوم",
@@ -586,7 +610,9 @@
     "todayShort": "اليوم",
     "atPeople": "عند {{n}} أشخاص",
     "noneToApprove": "لا شيء بانتظار الموافقة",
-    "allProjects": "كل المشاريع"
+    "allProjects": "كل المشاريع",
+    "giveTask": "أعطه مهمة",
+    "jumpTo": "اذهب إلى القائمة"
   },
   "weekly": {
     "title": "التقرير الأسبوعي",

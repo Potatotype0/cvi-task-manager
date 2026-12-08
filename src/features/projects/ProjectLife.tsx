@@ -1,7 +1,8 @@
 /** Project life-cycle on the project page: rounds, close / reopen, pause / resume, "since you left", stall. */
-import { Archive, History, PauseCircle, PlayCircle, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { Archive, History, MoreHorizontal, PauseCircle, PlayCircle, RotateCcw } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { Dialog } from '@/components/ui/dialog'
 import { undoable } from '@/components/UndoToast'
 import { usePeople } from '@/features/people/api'
@@ -29,7 +30,11 @@ export function RoundTabs({ rounds, value, onChange }: { rounds: Round[]; value:
 }
 
 /** Buttons for the project's state: Close, Pause, Resume, Reopen. */
-export function LifecycleActions({ project, rounds, tasks }: { project: Project; rounds: Round[]; tasks: Task[] }) {
+/**
+ * Resume / reopen stay as buttons (they are the next step); pause and close live in the
+ * "⋯" menu with the other rare actions, so a live project is not paused by a stray click.
+ */
+export function LifecycleActions({ project, rounds, tasks, menuItems }: { project: Project; rounds: Round[]; tasks: Task[]; menuItems?: ReactNode }) {
   const { t } = useT()
   const close = useCloseProject()
   const undoClose = useUndoClose()
@@ -58,8 +63,12 @@ export function LifecycleActions({ project, rounds, tasks }: { project: Project;
     <>
       {closed && <Button size="sm" onClick={() => reopen.mutate(project.id)}><RotateCcw /> {t('projects.reopen', { n: (current?.number ?? 1) + 1 })}</Button>}
       {paused && <Button size="sm" variant="primary" onClick={() => resume.mutate(project.id)}><PlayCircle /> {t('projects.resume')}</Button>}
-      {!closed && !paused && <Button size="sm" variant="ghost" onClick={() => setDialog('pause')}><PauseCircle /> {t('projects.pause')}</Button>}
-      {!closed && <Button size="sm" variant="ghost" onClick={() => setDialog('close')}><Archive /> {t('projects.close')}</Button>}
+      <Menu trigger={<Button size="sm" variant="ghost" aria-label={t('projects.projectMenu')} title={t('projects.projectMenu')}><MoreHorizontal /></Button>}>
+        {menuItems}
+        {!closed && <MenuSeparator />}
+        {!closed && !paused && <MenuItem onSelect={() => setDialog('pause')}><PauseCircle /> {t('projects.pause')}</MenuItem>}
+        {!closed && <MenuItem danger onSelect={() => setDialog('close')}><Archive /> {t('projects.close')}</MenuItem>}
+      </Menu>
 
       <Dialog open={!!dialog} onOpenChange={(o) => !o && setDialog(null)} title={dialog === 'close' ? t('projects.close') : t('projects.pause')}
         footer={<>

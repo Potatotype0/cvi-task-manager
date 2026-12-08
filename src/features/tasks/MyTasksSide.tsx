@@ -61,13 +61,13 @@ export function WeekStrip({ tasks, selected, onSelect }: { tasks: Task[]; select
 }
 
 /** Work I handed out or must review that is stuck with someone. */
-export function WaitingOnOthers({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
+export function WaitingOnOthers({ tasks, onOpen, skipReview }: { tasks: Task[]; onOpen: (id: string) => void; skipReview?: boolean }) {
   const { t } = useT()
   const me = useMe()
   const { byId } = usePeople()
   const today = todayISO()
   const list = tasks.filter((x) => x.status !== 'done' && (
-    (x.status === 'in_review' && ownerIds(x).includes(me.id) && !assigneeIds(x).includes(me.id))
+    (!skipReview && x.status === 'in_review' && ownerIds(x).includes(me.id) && !assigneeIds(x).includes(me.id))
     || (x.created_by === me.id && !assigneeIds(x).includes(me.id) && x.status !== 'in_review' && !!x.due_date && x.due_date <= addDays(today, 1))
   )).slice(0, 5)
   if (!list.length) return null

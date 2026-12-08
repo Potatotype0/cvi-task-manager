@@ -2,6 +2,7 @@
 import { Camera, Check, Clock, FileUp, Link2, PenLine, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { InfoTip } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -43,13 +44,19 @@ export function DeadlineBanner({ task }: { task: Task }) {
   const pending = extensions.filter((e) => e.status === 'pending')
 
   if (!task.due_at && !task.assignee_id) return null
+  // The date itself lives in the side column; this box appears only when there is something to do or it is late.
+  const needsGotIt = isAssignee && !task.acknowledged_at
+  const notOpened = !isAssignee && !!task.assignee_id && !task.acknowledged_at
+  const canAsk = isAssignee && !!task.due_at && task.status !== 'done' && !asking && pending.length === 0
+  if (!late && !needsGotIt && !notOpened && !canAsk && !asking && pending.length === 0) return null
   return (
-    <div className={cn('flex flex-col gap-3 rounded-[10px] border p-4', late ? 'border-accent/25 bg-accent-soft text-accent-ink' : 'border-border bg-raised')}>
+    <div className={cn('flex flex-col gap-3 rounded-[10px] border', late ? 'border-accent/25 bg-accent-soft p-4 text-accent-ink' : 'border-border bg-raised px-4 py-2.5')}>
       <div className="flex flex-wrap items-center gap-3">
-        <Clock className="size-5 shrink-0" />
+        <Clock className={cn('shrink-0', late ? 'size-5' : 'size-4 text-muted')} />
         <div className="flex-1">
-          <div className="text-xs opacity-80">{t('task.deadline')}</div>
-          <div className="font-num text-lg font-semibold">{task.due_at ? formatDue(task.due_at, locale) : '—'}</div>
+          {late
+            ? <div className="font-num text-base font-semibold">{t('task.deadline')} · {formatDue(task.due_at!, locale)}</div>
+            : <div className="text-[13px] text-muted">{t('task.deadline')}</div>}
         </div>
         {isAssignee && !task.acknowledged_at && (
           <Button variant="primary" onClick={() => ack.mutate(task.id)} disabled={ack.isPending}><Check /> {t('task.gotIt')}</Button>
@@ -201,7 +208,7 @@ export function Deliverables({ task }: { task: Task }) {
           )}
           {needs.includes('file') && (
             <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); fileLink.trim() && add.mutate({ kind: 'file', link: fileLink.trim() }, { onSuccess: () => setFileLink('') }) }}>
-              <span className="text-xs text-muted">{bigFiles ? t('task.bigFileHint') : t('task.fileLinkHint')}</span>
+              <span className="flex items-center gap-1 text-xs text-muted">{t('task.addLink')} · pCloud <InfoTip text={bigFiles ? t('task.bigFileHint') : t('task.fileLinkHint')} /></span>
               <div className="flex gap-2">
                 <input value={fileLink} onChange={(e) => setFileLink(e.target.value)} type="url" dir="ltr" placeholder="https://u.pcloud.link/…"
                   className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm" />

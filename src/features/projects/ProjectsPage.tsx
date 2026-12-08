@@ -1,7 +1,9 @@
-import { Building2, FolderPlus } from 'lucide-react'
+import { ArrowDownWideNarrow, Building2, FolderPlus, Search, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Avatar, EmptyState, Skeleton } from '@/components/ui/bits'
+import { Avatar, EmptyState, InfoTip, Skeleton } from '@/components/ui/bits'
+import { isManagerRole } from '@/lib/permissions'
+import { isMine, togglePin, usePins } from './pins'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
@@ -50,8 +52,23 @@ export function ProjectsPage() {
     return m
   }, [tasks])
 
-  const all = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed')))
-  const list = all.filter((p) => filter === 'all' || p.status === filter)
+  const pins = usePins()
+  const mgr = isManagerRole(me)
+  // Managers see every project, so they start on "Mine" (projects they run or pinned).
+  const scope = mgr ? (params.get('scope') ?? 'mine') : 'all'
+  const [q, setQ] = useState('')
+  const urgent = params.get('sort') === 'urgent'
+  const qs = q.trim().toLowerCase()
+  const all = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed'))
+    && (scope === 'all' || isMine(me, p, pins))
+    && (!qs || p.name.toLowerCase().includes(qs) || (p.code ?? '').toLowerCase().includes(qs) || (p.client_name ?? '').toLowerCase().includes(qs)))
+  // Most urgent first: late tasks, then stalled, then the rest.
+  const rank = (p: Project) => {
+    const s = stats.get(p.id)
+    return s?.late ? -1000 - s.late : stalled.includes(p.id) && p.status === 'active' ? -500 : 0
+  }
+  const sorted = urgent ? [...all].sort((a, b) => rank(a) - rank(b)) : all
+  const list = sorted.filter((p) => filter === 'all' || p.status === filter)
   const count = (f: Filter) => (f === 'all' ? all.length : all.filter((p) => p.status === f).length)
   const filters: Filter[] = ['all', 'active', 'planning', 'on_hold', ...(showArchived ? ['completed' as const] : [])]
 
@@ -81,8 +98,23 @@ export function ProjectsPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-[18px] px-3 py-6 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-semibold">{t('projects.title')}</h1>
+        <h1 className="flex items-center gap-1.5 text-[22px] font-semibold">{t('projects.title')} <InfoTip text={t('projects.stalledHint')} /></h1>
         <div className="flex flex-wrap items-center gap-2">
+          <label className="flex h-9 w-56 items-center gap-2 rounded-md border border-line bg-surface px-3">
+            <Search className="size-4 shrink-0 text-muted" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('projects.search')} dir="auto"
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" onKeyDown={(e) => e.key === 'Escape' && setQ('')} />
+          </label>
+          {mgr && (
+            <div role="tablist" className="flex rounded-[9px] bg-chip p-[3px]">
+              {(['mine', 'all'] as const).map((v) => (
+                <button key={v} role="tab" aria-selected={scope === v} onClick={() => setParam('scope', v)}
+                  className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', scope === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                  {t(`projects.${v}`)}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="flex items-center gap-2 text-[13px] text-muted">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-[hsl(var(--fg))]" />
             {t('projects.showArchived')}
@@ -106,10 +138,17 @@ export function ProjectsPage() {
             {f === 'all' ? t('projects.allStatuses') : t(`projectStatus.${f}`)} <span className="font-num">{count(f)}</span>
           </button>
         ))}
+        <span className="flex-1" />
+        <button onClick={() => setParam('sort', urgent ? '' : 'urgent')} aria-pressed={urgent}
+          className={cn('flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', urgent ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-surface hover:bg-raised')}>
+          <ArrowDownWideNarrow className="size-4" />{t('projects.urgentFirst')}
+        </button>
       </div>
 
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>
+      ) : all.length === 0 && (scope === 'mine' || qs) ? (
+        <p className="rounded-xl border border-border px-4 py-6 text-sm text-muted">{qs ? t('projects.noneInFilter') : t('projects.noneMine')}</p>
       ) : all.length === 0 ? (
         <EmptyState icon={<Building2 />} title={t('projects.empty')} hint={t('projects.emptyHint')}
           action={canCreateProject(me) && <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus /> {t('projects.new')}</Button>} />
@@ -123,7 +162,15 @@ export function ProjectsPage() {
             {list.map(shape).map(({ p, s, pct, isStalled, lead }) => (
               <Link key={p.id} to={`/projects/${p.id}`}
                 className={cn('grid min-h-[46px] items-center gap-2.5 border-b border-border/60 px-4 text-[13px] last:border-0 hover:bg-raised', COLS)}>
-                <span dir="ltr" className="text-start font-num text-xs text-muted">{p.code ?? '—'}</span>
+                <span className="flex items-center gap-1.5">
+                  {mgr && (
+                    <button onClick={(e) => { e.preventDefault(); togglePin(p.id) }} aria-pressed={pins.includes(p.id)}
+                      title={pins.includes(p.id) ? t('nav.unpin') : t('nav.pin')} className="text-subtle hover:text-fg">
+                      <Star className={cn('size-3.5', pins.includes(p.id) && 'fill-fg text-fg')} />
+                    </button>
+                  )}
+                  <span dir="ltr" className="text-start font-num text-xs text-muted">{p.code ?? '—'}</span>
+                </span>
                 <span className="flex min-w-0 flex-col leading-tight">
                   <span className="bidi truncate font-medium">{p.name}</span>
                   {(p.client_name || p.location) && <span className="bidi truncate text-[11px] text-muted">{[p.client_name, p.location].filter(Boolean).join(' · ')}</span>}
@@ -145,7 +192,7 @@ export function ProjectsPage() {
       ) : (
         <div className="grid items-start gap-4 md:grid-cols-3">
           {BOARD.filter((k) => filter === 'all' || filter === k).map((k) => {
-            const cards = all.filter((p) => p.status === k).map(shape)
+            const cards = sorted.filter((p) => p.status === k).map(shape)
             return (
               <section key={k} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
                 <h2 className="px-1 pb-1.5 text-[13px] font-semibold">{t(`projectStatus.${k}`)} <span className="font-num font-medium text-muted">{cards.length}</span></h2>
@@ -170,7 +217,6 @@ export function ProjectsPage() {
           })}
         </div>
       )}
-      <p className="text-xs text-muted">{t('projects.stalledHint')}</p>
       <ProjectDialog open={creating} onOpenChange={setCreating} onSaved={(p) => navigate(`/projects/${p.id}`)} />
     </div>
   )

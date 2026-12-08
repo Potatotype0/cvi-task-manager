@@ -118,6 +118,30 @@ export function Code({ children, solid, className }: { children: ReactNode; soli
   )
 }
 
+/**
+ * A small ⓘ that holds an explanation line: hover on PC, tap on phone.
+ * Keeps screens free of always-on hint text.
+ */
+export function InfoTip({ text, className }: { text: ReactNode; className?: string }) {
+  const { t } = useT()
+  return (
+    <span className={cn('group relative inline-flex align-middle', className)}>
+      <button type="button" aria-label={t('common.info')}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLButtonElement).focus() }}
+        className="grid size-5 place-items-center rounded-full text-subtle outline-none hover:text-fg focus-visible:text-fg">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M12 10.5v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="7.3" r="1.2" fill="currentColor" />
+        </svg>
+      </button>
+      <span role="tooltip"
+        className="pointer-events-none invisible absolute start-1/2 top-full z-50 mt-1.5 w-max max-w-[260px] -translate-x-1/2 rounded-md bg-fg px-3 py-2 text-xs font-normal leading-5 text-bg opacity-0 shadow-pop transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 rtl:translate-x-1/2">
+        {text}
+      </span>
+    </span>
+  )
+}
+
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-xl bg-chip', className)} />
 }
