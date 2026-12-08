@@ -69,15 +69,15 @@ export function StatusPill({ status }: { status: TaskStatus }) {
 
 export const PRIORITY_STYLE: Record<Priority, string> = {
   urgent: 'bg-accent-soft text-accent-ink border-accent/20',
-  high: 'bg-fg text-bg border-fg',
-  medium: 'bg-sand text-medium border-sand',
+  high: 'bg-surface text-fg border-fg/70',
+  medium: 'bg-chip text-medium border-chip',
   low: 'bg-surface text-low border-line',
 }
 
 export function PriorityPill({ priority, className }: { priority: Priority; className?: string }) {
   const { t } = useT()
   return (
-    <span className={cn('inline-flex h-7 items-center rounded-full border px-3 text-xs font-semibold', PRIORITY_STYLE[priority], className)}>
+    <span className={cn('inline-flex h-6 items-center rounded-md border px-2 text-xs font-medium', PRIORITY_STYLE[priority], className)}>
       {t(`priority.${priority}`)}
     </span>
   )
@@ -106,7 +106,7 @@ export function PriorityIcon({ priority }: { priority: Priority }) {
 }
 
 export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex h-6 items-center rounded-full bg-chip px-2.5 text-[11px] text-muted', className)}>{children}</span>
+  return <span className={cn('inline-flex h-6 items-center rounded-md bg-chip px-2 text-[11px] text-muted', className)}>{children}</span>
 }
 
 /** Project code in Plex Mono, e.g. 004-RES-ZRC. */

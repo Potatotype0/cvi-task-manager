@@ -15,10 +15,10 @@ export function DueChip({ due, done, className }: { due: string | null; done?: b
   const today = todayISO()
   const tone = done ? 'bg-raised text-subtle'
     : due < today ? 'bg-accent-soft text-accent-ink'
-    : due === today ? 'bg-fg text-bg'
-    : 'bg-sand text-fg'
+    : due === today ? 'bg-info-soft text-info'
+    : 'bg-chip text-fg'
   return (
-    <span className={cn('inline-flex h-7 min-w-[76px] items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold', tone, className)}>
+    <span className={cn('inline-flex h-6 min-w-[64px] items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-medium', tone, className)}>
       {dueLabel(due, locale, today)}
     </span>
   )
@@ -61,13 +61,13 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
 
   return (
     <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      className="group relative flex min-h-[64px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2.5 hover:bg-raised/70 focus-visible:bg-raised">
+      className="group relative flex min-h-[56px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2 hover:bg-raised focus-visible:bg-raised">
       <button aria-label={t('task.markDone')} onClick={stop(done ? () => update.mutate({ id: task.id, patch: { status: 'todo' } }) : finish)}
         disabled={!mine && !done} className="press shrink-0 rounded-full">
-        <StatusIcon status={task.status} size={24} />
+        <StatusIcon status={task.status} size={20} />
       </button>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={cn('bidi truncate text-[15px] font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
+        <span className={cn('bidi truncate text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
         <span className="flex items-center gap-3">
           <TaskMeta task={task} project={project} />
           {changesRequested && <span className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">{t('activity.reviewed_changes_requested')}</span>}
@@ -97,23 +97,41 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
   )
 }
 
-/** Card on the board. */
+/** Card on the board: key and priority, title, then due day, counts and people. */
 export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () => void; dragging?: boolean }) {
+  const { t } = useT()
   const { byId } = usePeople()
+  const done = task.status === 'done'
+  const late = !done && !!task.due_date && task.due_date < todayISO()
+  const comments = countOf(task.comments)
+  const files = countOf(task.attachments)
+  const items = task.checklist_items ?? []
+  const checked = items.filter((c) => c.done).length
   return (
     <div onClick={onOpen}
-      className={cn('cursor-pointer select-none rounded-xl border border-border bg-surface p-3.5 shadow-card transition-shadow hover:border-line',
+      className={cn('flex cursor-pointer select-none flex-col gap-2 rounded-[10px] border bg-surface p-3 transition-colors hover:border-line',
+        late ? 'border-accent/30' : 'border-border',
         dragging && 'rotate-1 shadow-pop ring-1 ring-fg/20')}>
-      <div className="mb-1.5 flex items-center gap-2">
-        <PriorityIcon priority={task.priority} />
+      <div className="flex items-center gap-2 text-[11px] text-muted">
         <Code>{taskKey(task)}</Code>
-      </div>
-      <p className="bidi line-clamp-3 text-sm font-medium leading-6">{task.title}</p>
-      <div className="mt-3 flex items-center gap-2">
-        <DueChip due={task.due_date} done={task.status === 'done'} className="h-6 min-w-0 px-2.5" />
         <span className="flex-1" />
-        {countOf(task.comments) > 0 && <span className="inline-flex items-center gap-1 text-xs text-muted"><MessageSquare className="size-3.5" /><span className="font-num">{countOf(task.comments)}</span></span>}
-        <AvatarStack people={assigneeIds(task).map((id) => byId.get(id))} size={24} />
+        {task.priority === 'urgent' || task.priority === 'high'
+          ? <span className={cn('rounded px-1.5 py-px font-medium', task.priority === 'urgent' ? 'bg-accent-soft text-accent-ink' : 'border border-fg/70 text-fg')}>{t(`priority.${task.priority}`)}</span>
+          : <PriorityIcon priority={task.priority} />}
+      </div>
+      <p className={cn('bidi line-clamp-3 text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</p>
+      {items.length > 0 && (
+        <span className="flex items-center gap-2">
+          <span className="h-1 flex-1 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${(checked / items.length) * 100}%` }} /></span>
+          <span dir="ltr" className="font-num text-[11px] text-muted">{checked}/{items.length}</span>
+        </span>
+      )}
+      <div className="flex items-center gap-2.5 text-xs text-muted">
+        <DueChip due={task.due_date} done={done} className="min-w-0" />
+        <span className="flex-1" />
+        {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num">{comments}</span></span>}
+        {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num">{files}</span></span>}
+        <AvatarStack people={assigneeIds(task).map((id) => byId.get(id))} size={22} />
       </div>
     </div>
   )

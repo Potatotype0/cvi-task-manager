@@ -3,7 +3,7 @@ import { Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, Message
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Avatar, Code, projectTint, StatusIcon } from '@/components/ui/bits'
+import { Avatar, Code, StatusIcon } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose } from '@/components/ui/dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
@@ -48,8 +48,8 @@ export function TaskPanelHost() {
 /** One label/value line in the properties column. */
 function Prop({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border/80">
-      <span className="shrink-0 text-xs text-muted">{label}</span>
+    <div className="flex min-h-[44px] items-center justify-between gap-3 border-b border-border/70">
+      <span className="shrink-0 text-[13px] text-muted">{label}</span>
       <div className="flex min-w-0 justify-end">{children}</div>
     </div>
   )
@@ -97,24 +97,25 @@ function TaskPanel({ id }: { id: string }) {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
   }
-  const iconBtn = 'press flex size-9 items-center justify-center rounded-md border border-line bg-surface hover:bg-raised [&_svg]:size-[17px]'
+  const iconBtn = 'flex size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg [&_svg]:size-4'
 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <header className="flex h-16 shrink-0 items-center gap-2.5 border-b border-border px-5">
-        <Code solid className="text-xs">{taskKey(task)}</Code>
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5">
         {project ? (
-          <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-2 text-[13px] text-muted hover:text-fg">
-            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: projectTint(project.id) }} />
+          <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted hover:text-fg">
+            {project.code && <span dir="ltr" className="font-num text-xs">{project.code}</span>}
             <span className="bidi truncate">{project.name}</span>
-            {phase && <><span className="text-line">/</span><span className="truncate">{locale === 'ar' ? phase.name_ar : phase.name_en}</span></>}
+            {phase && <><span className="text-subtle">/</span><span className="truncate">{locale === 'ar' ? phase.name_ar : phase.name_en}</span></>}
           </Link>
         ) : <span className="text-[13px] text-muted">{t('task.noProject')}</span>}
+        <span className="text-subtle">›</span>
+        <Code solid>{taskKey(task)}</Code>
         <span className="flex-1" />
         {update.isPending
           ? <span className="flex items-center gap-1.5 text-xs text-muted"><Loader2 className="size-3 animate-spin" />{t('task.saving')}</span>
-          : <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex"><span className="size-1.5 rounded-full bg-fg" />{t('common.saved')}</span>}
+          : <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex"><Check className="size-3.5" />{t('common.saved')}</span>}
         <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
         <a href={whatsappLink(byId.get(task.assignee_id ?? '')?.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
           target="_blank" rel="noreferrer" title={t('whatsapp.send')} className={iconBtn}><MessageCircle /></a>
@@ -127,28 +128,29 @@ function TaskPanel({ id }: { id: string }) {
             </MenuItem>
           </Menu>
         )}
-        <SheetClose asChild><button aria-label={t('common.close')} className="press flex size-9 items-center justify-center rounded-md bg-raised hover:bg-sand"><X className="size-[17px]" /></button></SheetClose>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <SheetClose asChild><button aria-label={t('common.close')} className={iconBtn}><X /></button></SheetClose>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Main column */}
         <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
+          <div className="flex flex-col gap-6 px-7 pb-10 pt-6">
             {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
             {manage ? (
               <textarea value={title} rows={1} dir="auto"
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-                className="bidi w-full resize-none bg-transparent text-[26px] font-semibold leading-snug outline-none [field-sizing:content]" />
-            ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
+                className="bidi -mx-2 w-[calc(100%+16px)] resize-none rounded-md bg-transparent px-2 py-1 text-[22px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised [field-sizing:content]" />
+            ) : <h2 className="bidi text-[22px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
 
             <DeadlineBanner task={task} />
 
             <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />
 
             <section>
-              <h3 className="mb-1.5 text-sm font-semibold">{t('task.description')}</h3>
+              <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
               <RichText value={task.description} editable={manage} placeholder={t('task.descriptionPlaceholder')}
                 onSave={(json) => patch({ description: json })} />
             </section>
@@ -158,10 +160,10 @@ function TaskPanel({ id }: { id: string }) {
             <Files taskId={task.id} canManage={manage} />
 
             <Tabs.Root defaultValue="comments">
-              <Tabs.List className="mb-4 flex gap-1.5">
+              <Tabs.List className="mb-4 flex gap-5 border-b border-border">
                 {(['comments', 'activity'] as const).map((k) => (
                   <Tabs.Trigger key={k} value={k}
-                    className="press h-9 rounded-full bg-raised px-4 text-[13px] text-fg data-[state=active]:bg-fg data-[state=active]:text-bg">
+                    className="h-10 px-0.5 text-sm text-muted data-[state=active]:font-semibold data-[state=active]:text-fg data-[state=active]:shadow-[inset_0_-2px_0_hsl(var(--fg))]">
                     {t(`task.${k}`)}
                   </Tabs.Trigger>
                 ))}
@@ -173,7 +175,7 @@ function TaskPanel({ id }: { id: string }) {
         </div>
 
         {/* Properties column */}
-        <aside className="shrink-0 border-t border-border bg-raised/60 px-5 py-3 md:w-[300px] md:overflow-y-auto md:border-t-0 md:border-s md:py-5">
+        <aside className="shrink-0 border-t border-border bg-side px-5 py-3 md:w-[290px] md:overflow-y-auto md:border-t-0 md:border-s md:py-4">
           <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
             const before = task.status
             if (s !== 'done') return patch({ status: s })
@@ -195,7 +197,7 @@ function TaskPanel({ id }: { id: string }) {
 
           {/* Rarely changed: one tap away */}
           <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
-            className="flex w-full items-center gap-1.5 py-3 text-sm text-muted hover:text-fg">
+            className="flex w-full items-center gap-1.5 py-3 text-[13px] text-muted hover:text-fg">
             <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} />{t('task.moreOptions')}
           </button>
           {more && (
@@ -230,7 +232,7 @@ function ParentLink({ id, onOpen }: { id: string; onOpen: (id: string) => void }
   const { data: parent } = useTask(id)
   if (!parent) return null
   return (
-    <button onClick={() => onOpen(parent.id)} className="flex items-center gap-1.5 self-start rounded-full bg-raised px-3 py-1 text-xs text-muted hover:text-fg">
+    <button onClick={() => onOpen(parent.id)} className="flex items-center gap-1.5 self-start rounded-md bg-chip px-2.5 py-1 text-xs text-muted hover:text-fg">
       <CornerUpLeft className="size-3.5 rtl:-scale-x-100" /> {t('task.parent')}: <span className="bidi font-medium">{parent.title}</span>
     </button>
   )
@@ -249,7 +251,7 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   const missing = items.filter((c) => c.required && (!c.done || (c.needs_proof && !c.proof_path))).length
 
   const returned = last?.decision === 'changes_requested' && last.comment && task.status !== 'in_review' && task.status !== 'done' && (
-    <div className="flex gap-3 rounded-xl bg-accent-soft px-4 py-3 text-[13px] leading-6 text-accent-ink">
+    <div className="flex gap-3 rounded-[10px] border border-accent/25 bg-accent-soft px-4 py-3 text-[13px] leading-6 text-accent-ink">
       <Undo2 className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
       <span><b className="font-semibold">{t('task.changesFrom', { name: reviewerName ?? '—' })}</b> <span className="bidi">{last.comment}</span></span>
     </div>
@@ -257,9 +259,9 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
 
   if (task.status === 'in_review' && canReview) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl bg-sand p-4">
-        <div className="flex items-center gap-3">
-          <StatusIcon status="in_review" size={26} />
+      <div className="flex flex-col gap-3 rounded-[10px] border border-info/25 bg-info-soft p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusIcon status="in_review" size={22} />
           <b className="flex-1 text-sm font-semibold">{t('task.readyForReview')}</b>
           {!asking && (
             <>
@@ -292,15 +294,15 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   }
   if (task.status === 'in_review') {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-sand px-4 py-3 text-sm">
-        <StatusIcon status="in_review" size={24} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}
+      <div className="flex items-center gap-3 rounded-[10px] border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
+        <StatusIcon status="in_review" size={20} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}
       </div>
     )
   }
   if (task.status === 'done') {
     return (
-      <div className="flex items-center gap-3 rounded-xl bg-raised px-4 py-3 text-sm">
-        <StatusIcon status="done" size={24} /> <span className="flex-1">{t('task.isDone')}</span>
+      <div className="flex items-center gap-3 rounded-[10px] border border-border bg-raised px-4 py-3 text-sm">
+        <StatusIcon status="done" size={20} /> <span className="flex-1">{t('task.isDone')}</span>
         {isWorker && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: task.id, patch: { status: 'in_progress' } })}>{t('task.reopen')}</Button>}
       </div>
     )
@@ -311,8 +313,8 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   return (
     <div className="flex flex-col gap-2.5">
       {returned}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-sand p-4">
-        <StatusIcon status={task.status} size={26} />
+      <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
+        <StatusIcon status={task.status} size={22} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing })}`}</b>
           <span className="text-xs leading-5 text-muted">
@@ -360,7 +362,7 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-3 text-sm font-semibold">
+      <h3 className="flex items-center gap-3 text-[13px] font-semibold text-muted">
         {t('task.subtasks')}
         {subs.length > 0 && (
           <>
@@ -369,9 +371,9 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
           </>
         )}
       </h3>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col border-t border-border/70">
         {subs.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2 hover:bg-raised">
+          <li key={s.id} className="flex items-center gap-3 border-b border-border/70 px-1 py-2 hover:bg-raised">
             <button className="press" onClick={() => update.mutate({ id: s.id, patch: { status: s.status === 'done' ? 'todo' : 'done' } })}>
               <StatusIcon status={s.status} size={20} />
             </button>
@@ -381,7 +383,7 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
         ))}
       </ul>
       {canAdd && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-line px-3">
+        <div className="flex items-center gap-2.5 rounded-md px-1 hover:bg-raised">
           <Plus className="size-4 text-muted" />
           <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}
             placeholder={t('task.addSubtask')} className="bidi h-10 flex-1 bg-transparent text-sm outline-none" />

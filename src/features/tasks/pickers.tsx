@@ -100,7 +100,7 @@ export function PeopleChips({ value, onChange, people, disabled }: {
         return (
           <button key={p.id} type="button" disabled={disabled} aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}
-            className={cn('press flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] disabled:opacity-60',
+            className={cn('press flex h-9 items-center gap-1.5 rounded-md px-3 text-sm disabled:opacity-60',
               on ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
             <span className="bidi">{p.full_name}</span>
             {on && <Check className="size-4" />}

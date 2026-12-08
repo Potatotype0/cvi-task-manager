@@ -84,7 +84,7 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
   return (
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd}
       onDragCancel={() => { setActive(null); setLanes(build()) }}>
-      <div className="flex h-full gap-3 overflow-x-auto px-3 pb-4 sm:px-6">
+      <div className="flex h-full gap-3 overflow-x-auto px-3 pb-4 sm:px-8">
         {columns.map((col) => (
           <Lane key={col.id} col={col} title={pick(col)} tasks={lanes[col.id] ?? []} onOpen={panel.open} onAdd={() => onAdd(col)} />
         ))}
@@ -97,16 +97,16 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
 function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: string; tasks: Task[]; onOpen: (id: string) => void; onAdd: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id })
   return (
-    <div className="flex w-[300px] shrink-0 flex-col rounded-xl bg-raised">
-      <div className="flex items-center gap-2 px-3.5 py-3">
+    <div className="flex w-[290px] shrink-0 flex-col rounded-xl bg-raised">
+      <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         {STATUS_ICON[col.status]}
-        <span className="bidi text-sm font-medium">{title}</span>
-        <span className="text-xs text-muted">{tasks.length}</span>
+        <span className="bidi text-[13px] font-semibold">{title}</span>
+        <span className="font-num text-xs text-muted">{tasks.length}</span>
         <span className="flex-1" />
-        <button onClick={onAdd} className="rounded p-1 text-muted hover:bg-raised hover:text-fg"><Plus className="size-4" /></button>
+        <button onClick={onAdd} aria-label={title} className="rounded-md p-1 text-muted hover:bg-chip hover:text-fg"><Plus className="size-4" /></button>
       </div>
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className={`scrollbar-thin flex min-h-[80px] flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? 'rounded-b-[20px] bg-sand' : ''}`}>
+        <div ref={setNodeRef} className={`scrollbar-thin flex min-h-[80px] flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? 'rounded-b-xl bg-chip' : ''}`}>
           {tasks.map((t) => <SortableCard key={t.id} task={t} onOpen={() => onOpen(t.id)} />)}
         </div>
       </SortableContext>

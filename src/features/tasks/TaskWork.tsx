@@ -16,7 +16,7 @@ import {
   useRemoveDeliverable, useRequestExtension, type DeliverableKind,
 } from './workApi'
 
-const box = 'rounded-xl bg-surface p-4 shadow-[0_0_0_1px_rgb(var(--line))]'
+const box = 'rounded-[10px] bg-surface p-4 shadow-[0_0_0_1px_hsl(var(--line))]'
 
 /** Baghdad date + optional time → due_at. Empty date gives null. */
 /** Deadline: one-tap choices, work days (no Fridays) and time. */
@@ -44,7 +44,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
 
   if (!task.due_at && !task.assignee_id) return null
   return (
-    <div className={cn('flex flex-col gap-3 rounded-xl p-4', late ? 'bg-accent-soft text-accent-ink' : 'bg-sand')}>
+    <div className={cn('flex flex-col gap-3 rounded-[10px] border p-4', late ? 'border-accent/25 bg-accent-soft text-accent-ink' : 'border-border bg-raised')}>
       <div className="flex flex-wrap items-center gap-3">
         <Clock className="size-5 shrink-0" />
         <div className="flex-1">
@@ -100,7 +100,7 @@ export function NeedsPicker({ value, onChange, fileTypes = [], onFileTypes, disa
   fileTypes?: FileType[]; onFileTypes?: (v: FileType[]) => void; disabled?: boolean
 }) {
   const { t } = useT()
-  const chipCls = (on: boolean) => cn('press h-8 rounded-full px-3 text-[13px] disabled:opacity-60', on ? 'bg-fg text-bg' : 'bg-raised text-fg')
+  const chipCls = (on: boolean) => cn('press h-8 rounded-md px-3 text-[13px] disabled:opacity-60', on ? 'bg-fg text-bg' : 'bg-raised text-fg')
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-1.5">
@@ -165,12 +165,12 @@ export function Deliverables({ task }: { task: Task }) {
       <p className="mb-3 flex flex-wrap gap-1.5 text-xs text-muted">
         {t('task.needs')}:
         {needs.map((k) => (
-          <span key={k} className={cn('rounded-full px-2 py-0.5', has(k) ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
+          <span key={k} className={cn('rounded-md px-2 py-0.5', has(k) ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
             {has(k) && <Check className="me-1 inline size-3" />}{t(`task.need_${k}`)}
           </span>
         ))}
         {types.map((ft) => (
-          <span key={ft} className={cn('rounded-full px-2 py-0.5', hasType(ft) ? 'bg-fg text-bg' : 'bg-surface text-fg shadow-[0_0_0_1px_rgb(var(--line))]')}>
+          <span key={ft} className={cn('rounded-md px-2 py-0.5', hasType(ft) ? 'bg-fg text-bg' : 'bg-surface text-fg shadow-[0_0_0_1px_hsl(var(--line))]')}>
             {hasType(ft) && <Check className="me-1 inline size-3" />}{t(`task.fileType_${ft}`)}
           </span>
         ))}
