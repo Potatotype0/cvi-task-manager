@@ -10,15 +10,15 @@ const member = { id: 'u1', role: 'member' as const, active: true }
 const task = { created_by: 'o', given_by: 'o', reviewer_id: 'o' }
 
 describe('screen permissions mirror the database', () => {
-  it('admin and top manager see everything', () => {
+  it('admin, top manager and lower managers see everything (0016)', () => {
     expect(canSeeEverything(admin)).toBe(true)
     expect(canSeeEverything(top)).toBe(true)
-    expect(canSeeEverything(site)).toBe(false)
+    expect(canSeeEverything(site)).toBe(true)
     expect(canSeeEverything(member)).toBe(false)
   })
-  it('lower manager cannot assign to the top manager or admin', () => {
-    expect(canAssignTo(site, { id: 't', role: 'top_manager' })).toBe(false)
-    expect(canAssignTo(site, { id: 'a', role: 'admin' })).toBe(false)
+  it('lower manager can give tasks to anyone, the top manager and admin included (0016)', () => {
+    expect(canAssignTo(site, { id: 't', role: 'top_manager' })).toBe(true)
+    expect(canAssignTo(site, { id: 'a', role: 'admin' })).toBe(true)
     expect(canAssignTo(site, { id: 'o', role: 'manager' })).toBe(true)
     expect(canAssignTo(site, { id: 'u1', role: 'member' })).toBe(true)
     expect(canAssignTo(top, { id: 'a', role: 'admin' })).toBe(true)
@@ -32,11 +32,11 @@ describe('screen permissions mirror the database', () => {
     expect(canTagPeople(site)).toBe(true)
     expect(canTagPeople(top)).toBe(true)
   })
-  it('the giver and the top level manage a task, not the other lower manager', () => {
+  it('the giver and every manager level manage a task, not a member', () => {
     expect(canManageTask(office, task)).toBe(true)
     expect(canManageTask(top, task)).toBe(true)
     expect(canManageTask(admin, task)).toBe(true)
-    expect(canManageTask(site, task)).toBe(false)
+    expect(canManageTask(site, task)).toBe(true)
     expect(canManageTask(member, task)).toBe(false)
   })
   it('lets the reviewer review without managing', () => {

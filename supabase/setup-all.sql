@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0015_admin_create_account.sql.
+--  0001_core.sql … 0016_managers_see_all.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -3362,6 +3362,29 @@ grant execute on function
   public.update_my_settings(text, text, text), public.admin_set_password(uuid, text),
   public.admin_create_account(text, text, public.user_role, uuid, text, text)
 to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0016_managers_see_all.sql =====
+-- 0016: lower managers (Adel, Reda) get the same reach as the top manager (owner's call, 2026-12-08).
+--
+--   * see every task and every project
+--   * edit any task's details, approve or send back any task
+--   * give tasks to anyone (the top manager and admin included)
+--   * run any project (phases, columns, close, pause)
+--
+-- All of these rules read public.is_top(), so widening it to include 'manager' is the whole change.
+-- Not changed: the People page and passwords stay admin-only (is_admin), the weekly report and the
+-- morning / Thursday notifications keep their own role lists, and "I have no work" still goes to
+-- the team manager and the top manager.
+
+create or replace function public.is_top() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_role()::text in ('admin','top_manager','manager'), false)
+$$;
+
+grant execute on function public.is_top() to authenticated;
 
 notify pgrst, 'reload schema';
 

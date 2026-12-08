@@ -53,12 +53,11 @@ describe('office summary', () => {
     expect(notOpened).toContain(ids.late)
     expect(notOpened).not.toContain(ids.today)
   })
-  it('lower manager summary excludes untagged tasks', async () => {
+  it('lower manager summary covers the whole office, like the top manager (0016)', async () => {
     const s = await summary('site')
-    expect(s.late).toEqual([])
-    expect(s.due_soon).toEqual([])
-    await as(db, u.office, `select public.tag_person($1, $2)`, [ids.tomorrow, u.site])
-    expect((await summary('site')).due_soon.map((x: any) => x.id)).toEqual([ids.tomorrow])
+    const top = await summary('top')
+    expect(s.late.map((x: any) => x.id)).toEqual(top.late.map((x: any) => x.id))
+    expect(s.due_soon.map((x: any) => x.id)).toEqual(top.due_soon.map((x: any) => x.id))
   })
   it('label filter keeps tasks of that team', async () => {
     const [site] = await as<{ id: string }>(db, null, `select id from public.labels where kind = 'team' and name_en = 'Site'`)
@@ -83,9 +82,10 @@ describe('office summary', () => {
 })
 
 describe('activity', () => {
-  it('activity hidden for untagged task', async () => {
+  it('activity of any task is visible to every manager, hidden from other members', async () => {
     const rows = await as(db, u.site, `select id from public.activity_log where task_id = $1`, [ids.late])
-    expect(rows).toHaveLength(0)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(await as(db, u.m2, `select id from public.activity_log where task_id = $1`, [ids.late])).toHaveLength(0)
     expect((await as(db, u.top, `select id from public.activity_log where task_id = $1`, [ids.late])).length).toBeGreaterThan(0)
   })
 })

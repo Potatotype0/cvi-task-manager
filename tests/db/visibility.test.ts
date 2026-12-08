@@ -44,8 +44,8 @@ describe('who sees a task', () => {
     await as(db, u.office, `select public.tag_person($1, $2)`, [task, u.m2])
     expect(await see('m2', task)).toBe(true)
   })
-  it('lower manager does not see an untagged task', async () => {
-    expect(await see('site', task)).toBe(false)
+  it('lower manager sees every task, tagged or not (0016)', async () => {
+    expect(await see('site', task)).toBe(true)
   })
   it('untag removes visibility immediately', async () => {
     await as(db, u.office, `select public.untag_person($1, $2)`, [task, u.m2])
@@ -58,12 +58,13 @@ describe('who sees a task', () => {
 })
 
 describe('who can give and tag', () => {
-  it('lower manager cannot assign to top manager', async () => {
-    await expect(as(db, u.office, `select public.assign_task($1, $2)`, [task, u.top]))
-      .rejects.toThrow(/cannot assign to this person/)
-    await expect(as(db, u.office,
-      `insert into public.tasks (title, created_by, assignee_id, due_at) values ('x', $1, $2, now())`, [u.office, u.admin]))
-      .rejects.toThrow(/cannot assign to this person/)
+  it('lower manager can give tasks to the top manager and admin (0016)', async () => {
+    const [t] = await as<{ id: string }>(db, u.office,
+      `insert into public.tasks (title, created_by, assignee_id, due_at) values ('x', $1, $2, now()) returning id`, [u.office, u.top])
+    await as(db, u.office, `select public.assign_task($1, $2)`, [t.id, u.admin])
+    const [row] = await as<{ assignee_id: string }>(db, null, `select assignee_id from public.tasks where id = $1`, [t.id])
+    expect(row.assignee_id).toBe(u.admin)
+    await as(db, null, `delete from public.tasks where id = $1`, [t.id])
   })
   it('lower manager can assign to a member of the other team', async () => {
     const [t] = await as<{ id: string }>(db, u.office,
@@ -79,11 +80,16 @@ describe('who can give and tag', () => {
     const [row] = await as(db, null, `select assignee_id, given_by from public.tasks where id = $1`, [t.id])
     expect(row).toEqual({ assignee_id: u.m2, given_by: u.top })
   })
-  it('the other lower manager cannot change a task they did not give', async () => {
+  it('the other lower manager can edit a task they did not give (0016)', async () => {
     await as(db, u.office, `select public.tag_person($1, $2)`, [task, u.site])
-    await expect(as(db, u.site, `update public.tasks set title = 'changed' where id = $1`, [task]))
-      .rejects.toThrow(/Only the task owner or a manager/)
+    const [before] = await as<{ title: string }>(db, null, `select title from public.tasks where id = $1`, [task])
+    await as(db, u.site, `update public.tasks set title = 'changed' where id = $1`, [task])
+    await as(db, u.site, `update public.tasks set title = $2 where id = $1`, [task, before.title])
     await as(db, u.office, `select public.untag_person($1, $2)`, [task, u.site])
+  })
+  it('a member still cannot edit a task they were given', async () => {
+    await expect(as(db, u.m1, `update public.tasks set title = 'changed' where id = $1`, [task]))
+      .rejects.toThrow()
   })
   it('member cannot create a task for someone else', async () => {
     await expect(as(db, u.m1,
@@ -94,16 +100,18 @@ describe('who can give and tag', () => {
     const [t] = await as<{ id: string }>(db, u.m1,
       `insert into public.tasks (title, created_by, assignee_id) values ('Print A1 sheets', $1, $1) returning id`, [u.m1])
     expect(await see('m1', t.id)).toBe(true)
-    expect(await see('office', t.id)).toBe(false)
+    expect(await see('office', t.id)).toBe(true) // every manager level sees it (0016)
+    expect(await see('m2', t.id)).toBe(false)
     expect(await see('top', t.id)).toBe(true)
   })
   it('member cannot tag people', async () => {
     await expect(as(db, u.m1, `select public.tag_person($1, $2)`, [task, u.m2]))
       .rejects.toThrow(/only managers can tag/)
   })
-  it('lower manager can only tag on tasks they can see', async () => {
-    await expect(as(db, u.site, `select public.tag_person($1, $2)`, [task, u.m2]))
-      .rejects.toThrow(/Task not found/)
+  it('lower manager can tag on any task (0016)', async () => {
+    await as(db, u.site, `select public.tag_person($1, $2)`, [task, u.m2])
+    expect(await see('m2', task)).toBe(true)
+    await as(db, u.site, `select public.untag_person($1, $2)`, [task, u.m2])
   })
 })
 
@@ -122,7 +130,7 @@ describe('projects and history', () => {
   it('tagging writes history', async () => {
     const rows = await as(db, u.admin,
       `select action from public.activity_log where task_id = $1 and action in ('tagged','untagged') order by id`, [task])
-    expect(rows.map((r: any) => r.action)).toEqual(['tagged', 'untagged', 'tagged', 'untagged', 'tagged', 'untagged'])
+    expect(rows.map((r: any) => r.action)).toEqual(['tagged', 'untagged', 'tagged', 'untagged', 'tagged', 'untagged', 'tagged', 'untagged'])
   })
   it('people can be given team labels', async () => {
     const rows = await as(db, u.m1,

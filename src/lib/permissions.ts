@@ -6,8 +6,8 @@ import type { Profile, Project, Task } from './types'
 
 type Me = Pick<Profile, 'id' | 'role' | 'active'>
 
-/** Admin and top manager see every task and project. */
-export const canSeeEverything = (me: Me) => me.active && (me.role === 'admin' || me.role === 'top_manager')
+/** Admin, top manager and lower managers see every task and project (0016). */
+export const canSeeEverything = (me: Me) => me.active && (me.role === 'admin' || me.role === 'top_manager' || me.role === 'manager')
 
 /** Any manager level, admin included. */
 export const isManagerRole = (me: Me) => me.active && (canSeeEverything(me) || me.role === 'manager')
@@ -30,11 +30,10 @@ export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | '
   return me.active && (owner || canManageTask(me, task))
 }
 
-/** Lower managers give tasks to anyone but the top manager and admin; members only to themselves. */
+/** Every manager level gives tasks to anyone; members only to themselves. */
 export function canAssignTo(me: Me, target: Pick<Profile, 'id' | 'role'>) {
   if (!me.active) return false
   if (canSeeEverything(me)) return true
-  if (me.role === 'manager') return target.role !== 'admin' && target.role !== 'top_manager'
   return target.id === me.id
 }
 

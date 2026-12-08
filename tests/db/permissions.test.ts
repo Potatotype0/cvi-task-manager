@@ -56,9 +56,9 @@ describe('projects', () => {
     await expect(as(db, u.m1, `insert into public.projects (name, created_by) values ('x', $1)`, [u.m1]))
       .rejects.toThrow(/row-level security/)
   })
-  it('hides the project from members with no task in it', async () => {
+  it('hides the project from members with no task in it; every manager sees it (0016)', async () => {
     expect(await as(db, u.m1, `select id from public.projects`)).toHaveLength(0)
-    expect(await as(db, u.mgrM, `select id from public.projects`)).toHaveLength(0)
+    expect(await as(db, u.mgrM, `select id from public.projects`)).toHaveLength(1)
   })
 })
 
@@ -74,22 +74,22 @@ describe('task visibility', () => {
       `insert into public.checklist_items (task_id, text, needs_proof) values ($1, 'Export 4K image', true) returning id`, [task])
     item = c.id
   })
-  it('shows the task to its assignee, manager and admin only', async () => {
+  it('shows the task to its assignee, every manager and admin, not other members', async () => {
     expect(await see('m1', task)).toBe(true)
     expect(await see('mgrA', task)).toBe(true)
     expect(await see('admin', task)).toBe(true)
     expect(await see('m2', task)).toBe(false)
-    expect(await see('mgrM', task)).toBe(false)
+    expect(await see('mgrM', task)).toBe(true)
     expect(await see('m3', task)).toBe(false)
   })
   it('shows the project to the assignee through their task', async () => {
     expect(await as(db, u.m1, `select id from public.projects`)).toHaveLength(1)
     expect(await as(db, u.m2, `select id from public.projects`)).toHaveLength(0)
   })
-  it('shows a project to its lead, but not their untagged tasks', async () => {
+  it('shows a project and its tasks to its lead', async () => {
     await as(db, u.mgrA, `update public.projects set lead_id = $1 where id = $2`, [u.mgrM, project])
     expect(await as(db, u.mgrM, `select id from public.projects`)).toHaveLength(1)
-    expect(await see('mgrM', task)).toBe(false)
+    expect(await see('mgrM', task)).toBe(true)
     await as(db, u.admin, `update public.projects set lead_id = null where id = $1`, [project])
   })
   it('does not share the task with someone @mentioned in a comment (only tags do)', async () => {
@@ -186,7 +186,7 @@ describe('personal tasks', () => {
       .rejects.toThrow(/members can only create tasks for themselves/)
     await as(db, u.m2, `update public.tasks set status = 'done' where id = $1`, [t.id])
     expect(await see('m1', t.id)).toBe(false)
-    expect(await see('mgrA', t.id)).toBe(false) // not tagged
+    expect(await see('mgrA', t.id)).toBe(true) // every manager sees it (0016)
     expect(await see('admin', t.id)).toBe(true)
   })
   it('stops members from adding tasks to projects they cannot see', async () => {
