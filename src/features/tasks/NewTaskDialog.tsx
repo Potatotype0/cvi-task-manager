@@ -122,7 +122,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               return <span className={cn('font-num', l.late && 'text-accent-ink')}>{l.late ? t('task.loadLate', { n: l.late }) : t('task.loadOpen', { n: l.open })}</span>
             } : undefined} />
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('task.deadline')}>
             <DueInput compact value={due} onChange={setDue} />
             {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}

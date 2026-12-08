@@ -566,7 +566,21 @@
     "clear": "Remove deadline",
     "close": "Done",
     "half": ":30",
-    "change": "Change"
+    "change": "Change",
+    "pick": "Pick day and time",
+    "time": "Time",
+    "pickDayFirst": "Pick a day first"
+  },
+  "overtime": {
+    "title": "Overtime",
+    "add": "I worked overtime",
+    "day": "When",
+    "howLong": "How long",
+    "other": "Other",
+    "note": "Note (optional)",
+    "saved": "Overtime saved",
+    "yesterday": "Yesterday",
+    "hours": "{{n}} h"
   },
   "daily": {
     "title": "Daily summary",

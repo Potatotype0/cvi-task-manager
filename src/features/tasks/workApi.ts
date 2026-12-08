@@ -153,6 +153,42 @@ export function useRequestExtension(taskId: string) {
   })
 }
 
+export interface Overtime {
+  id: string; task_id: string; user_id: string; day: string; hours: number; note: string | null; created_at: string
+}
+
+/** Overtime logged on a task, newest day first. */
+export function useOvertime(taskId: string | null) {
+  return useQuery({
+    queryKey: ['overtime', taskId], enabled: !!taskId,
+    queryFn: async () => (ok(await supabase.from('task_overtime').select('*').eq('task_id', taskId!).order('day', { ascending: false })) as Overtime[])
+      .map((o) => ({ ...o, hours: Number(o.hours) })),
+  })
+}
+
+/** "I worked overtime": one row per person, task and day; saving again changes it. */
+export function useLogOvertime(taskId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ day, hours, note }: { day: string; hours: number; note: string }) => {
+      ok(await supabase.from('task_overtime').upsert(
+        { task_id: taskId, day, hours, note: note.trim() || null }, { onConflict: 'task_id,user_id,day' }))
+    },
+    onSuccess: () => toast.success(i18n.t('overtime.saved')),
+    onError: fail,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['overtime', taskId] }),
+  })
+}
+
+export function useRemoveOvertime(taskId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => { ok(await supabase.from('task_overtime').delete().eq('id', id)) },
+    onError: fail,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['overtime', taskId] }),
+  })
+}
+
 export function useDecideExtension(taskId: string) {
   const refresh = useRefresh()
   return useMutation({

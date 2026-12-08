@@ -19,6 +19,7 @@ import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
+import { Overtime } from './Overtime'
 import { undoable } from '@/components/UndoToast'
 import { useRounds } from '@/features/projects/lifecycleApi'
 import { Files } from './Files'
@@ -160,6 +161,7 @@ function TaskPanel({ id }: { id: string }) {
 
             {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
             <Deliverables task={task} />
+            <Overtime task={task} />
             <Files taskId={task.id} canManage={manage} />
 
             <Tabs.Root defaultValue="comments">

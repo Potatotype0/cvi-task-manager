@@ -12,6 +12,7 @@ const MAP: Record<string, string[]> = {
   checklist_items: ['checklist', 'tasks'],
   task_deliverables: ['deliverables', 'task'],
   extension_requests: ['extensions', 'task', 'tasks'],
+  task_overtime: ['overtime'],
   task_labels: ['task-labels', 'summary'],
   profiles: ['profiles', 'summary'],
 }
