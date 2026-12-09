@@ -71,7 +71,7 @@ describe('talking to the server', () => {
     invoke.mockResolvedValue({ data: { id: 5, folders: [], files: [] }, error: null })
     const { browse } = await load()
     await browse(5)
-    expect(invoke).toHaveBeenCalledWith('pcloud', { body: { action: 'list', folderid: 5, fromRoot: false } })
+    expect(invoke).toHaveBeenCalledWith('swift-api', { body: { action: 'list', folderid: 5, fromRoot: false } })
     expect(store.size).toBe(0)
   })
   it('passes on the server word for an error', async () => {

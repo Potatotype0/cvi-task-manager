@@ -17,6 +17,8 @@ const APP_KEY = (import.meta.env.VITE_PCLOUD_APP_KEY as string | undefined) ?? '
 export const pcloudConfigured = Boolean(APP_KEY)
 
 const DRIVE_KEY = 'cvi-pcloud-drive'
+/** The Edge Function's name in Supabase (the dashboard named it swift-api; the code is supabase/functions/pcloud). */
+const FUNCTION_NAME = (import.meta.env.VITE_PCLOUD_FUNCTION as string | undefined) || 'swift-api'
 
 export interface PcloudFolder { id: number; name: string }
 export interface PcloudFile { id: number; name: string; ext: string; size: number; modified: string | null }
@@ -81,7 +83,7 @@ export const isDrawing = (k: FileKind) => k === 'revit' || k === 'cad' || k === 
 
 /** The function's own error word ('not-connected', 'token-expired', 'outside', …) when it sent one. */
 async function call<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('pcloud', { body })
+  const { data, error } = await supabase.functions.invoke(FUNCTION_NAME, { body })
   if (error) {
     let word = 'failed'
     try { word = (await (error as { context?: Response }).context?.json())?.error ?? word } catch { /* not JSON */ }
