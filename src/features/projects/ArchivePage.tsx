@@ -31,7 +31,7 @@ export function ArchivePage() {
                   <span className="bidi block truncate font-medium">{p.name}</span>
                   <span className="text-xs text-muted">{[p.code, p.client_name].filter(Boolean).join(' · ')}</span>
                 </span>
-                {p.end_date && <span className="font-num text-xs text-muted">{t('projects.closedOn', { date: new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { dateStyle: 'medium' }).format(new Date(`${p.end_date}T12:00:00`)) })}</span>}
+                {p.end_date && <span className="font-num text-xs text-muted">{t('projects.closedOn', { date: new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { dateStyle: 'medium' }).format(new Date(`${p.end_date}T12:00:00`)) })}</span>}
               </Link>
             </li>
           ))}

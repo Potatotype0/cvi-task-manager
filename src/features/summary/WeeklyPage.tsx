@@ -16,7 +16,7 @@ export function WeeklyPage() {
   const [back, setBack] = useState(0) // weeks back from this one
   const at = back ? new Date(`${addDays(todayISO(), -7 * back)}T12:00:00+03:00`).toISOString() : null
   const { data: w, isLoading } = useWeekly(at)
-  const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
   const day = (iso: string) => fmt.format(new Date(`${iso}T00:00:00Z`))
   const Prev = locale === 'ar' ? ChevronRight : ChevronLeft
   const Next = locale === 'ar' ? ChevronLeft : ChevronRight

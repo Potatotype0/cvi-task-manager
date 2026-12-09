@@ -74,9 +74,9 @@ export function DailyPage() {
     (x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : []).map(name).join('، ') || '—'
   const dueToday = s.due_soon.filter((x) => x.due_at && baghdadDay(x.due_at) === today)
   const asked = s.free.map((f) => name(f.profile_id))
-  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date())
+  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date())
   const people = [...s.workload].sort((a, b) => Number(b.asked) - Number(a.asked) || b.late - a.late || b.open - a.open)
-  const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
+  const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
   const dayNum = (iso: string) => String(Number(iso.slice(8, 10)))
 
   const share = () => {
@@ -112,7 +112,7 @@ export function DailyPage() {
       </header>
 
       <section aria-label={t('daily.title')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Big n={s.late.length} label={t('daily.late')} on={focus === 'late'} onClick={() => jump('late')} sub={s.late.length ? t('daily.atPeople', { n: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
+        <Big n={s.late.length} label={t('daily.late')} on={focus === 'late'} onClick={() => jump('late')} sub={s.late.length ? t('daily.atPeople', { count: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
         <Big n={dueToday.length} label={t('daily.today')} on={focus === 'today'} onClick={() => jump('today')} sub="" />
         <Big n={s.to_review.length} label={t('daily.toApprove')} on={focus === 'approve'} onClick={() => jump('approve')} sub="" tone={s.to_review.length ? 'blue' : undefined} />
         <Big n={asked.length} label={t('daily.free')} on={focus === 'free'} onClick={() => jump('free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />

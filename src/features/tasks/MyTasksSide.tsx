@@ -27,7 +27,7 @@ export function WeekStrip({ tasks, selected, onSelect }: { tasks: Task[]; select
     }
     return m
   }, [tasks, me.id, today])
-  const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })
+  const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })
 
   return (
     <section className={card}>
