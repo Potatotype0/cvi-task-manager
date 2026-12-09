@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose } from '@/components/ui/dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
-import { CommentThread } from '@/features/comments/CommentThread'
+import { TaskChat } from '@/features/comments/TaskChat'
 import { usePeople } from '@/features/people/api'
 import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
@@ -185,11 +185,11 @@ function TaskPanel({ id }: { id: string }) {
                 {(['comments', 'activity'] as const).map((k) => (
                   <Tabs.Trigger key={k} value={k}
                     className="h-10 px-0.5 text-sm text-muted data-[state=active]:font-semibold data-[state=active]:text-fg data-[state=active]:shadow-[inset_0_-2px_0_hsl(var(--fg))]">
-                    {t(`task.${k}`)}
+                    {t(k === 'comments' ? 'chat.title' : `task.${k}`)}
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
-              <Tabs.Content value="comments"><CommentThread taskId={task.id} /></Tabs.Content>
+              <Tabs.Content value="comments"><TaskChat task={task} /></Tabs.Content>
               <Tabs.Content value="activity"><ActivityList taskId={task.id} /></Tabs.Content>
             </Tabs.Root>
           </div>

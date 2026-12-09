@@ -135,7 +135,14 @@ export interface Comment {
   id: string; task_id: string; parent_id: string | null; author_id: string; body: string
   created_at: string; edited_at: string | null; deleted_at: string | null
   comment_reactions?: { user_id: string; emoji: string }[]
+  /** #file tags in the message (0026). */
+  file_refs?: FileRef[]
+  /** Pictures sent with the message. */
+  attachments?: { id: string; name: string; path: string; mime: string | null; size_bytes: number | null }[]
 }
+
+/** A task file named in a chat message with #. */
+export interface FileRef { kind: 'attachment' | 'pcloud'; id: string | number; name: string; path?: string }
 
 export interface Attachment {
   id: string; task_id: string; comment_id: string | null; path: string; name: string

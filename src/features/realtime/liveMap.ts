@@ -9,6 +9,8 @@ const MAP: Record<string, string[]> = {
   projects: ['projects', 'summary', 'stalled', 'tasks'],
   project_rounds: ['rounds', 'projects', 'tasks'],
   comments: ['comments', 'activity'],
+  attachments: ['attachments', 'comments'],
+  comment_reactions: ['comments'],
   checklist_items: ['checklist', 'tasks'],
   task_deliverables: ['deliverables', 'task'],
   extension_requests: ['extensions', 'task', 'tasks'],
