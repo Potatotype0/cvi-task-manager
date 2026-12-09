@@ -111,6 +111,7 @@ export interface NewTask {
   start_date?: string | null
   reviewer_id?: string | null
   approval_required?: boolean
+  folder_path?: string | null
   description?: unknown
   estimate_hours?: number | null
   tags?: string[]

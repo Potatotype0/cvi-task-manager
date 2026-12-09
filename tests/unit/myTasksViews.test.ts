@@ -40,3 +40,14 @@ describe('My Tasks tabs (three)', () => {
     expect(v.counts.review).toBe(2)
   })
 })
+
+describe('sub-tasks in My Tasks', () => {
+  it('a sub-task given to me is in Mine; one given to someone else is not', () => {
+    const v = buildViews([
+      task('parent', { assignee_id: 'x', created_by: 'boss' }),
+      task('mine', { parent_id: 'parent', assignee_id: 'me' }),
+      task('theirs', { parent_id: 'parent', assignee_id: 'x' }),
+    ], 'me')
+    expect(v.views.mine.map((x) => x.id)).toEqual(['mine'])
+  })
+})

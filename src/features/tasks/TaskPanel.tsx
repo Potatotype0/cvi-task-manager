@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, UserRoundPen, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, UserRoundPen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -15,11 +15,12 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignTo, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignOthers, canAssignTo, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { Overtime } from './Overtime'
+import { TaskWhere } from './TaskWhere'
 import { undoable } from '@/components/UndoToast'
 import { useRounds } from '@/features/projects/lifecycleApi'
 import { Files } from './Files'
@@ -39,9 +40,13 @@ export function useTaskPanel() {
 export function TaskPanelHost() {
   const { openId, close } = useTaskPanel()
   const { t } = useT()
+  // Keep showing the last task while the page eases out.
+  const [last, setLast] = useState<string | null>(null)
+  useEffect(() => { if (openId) setLast(openId) }, [openId])
+  const shown = openId ?? last
   return (
     <Sheet open={!!openId} onOpenChange={(o) => !o && close()} title={t('task.title')}>
-      {openId && <TaskPanel id={openId} />}
+      {shown && <TaskPanel id={shown} />}
     </Sheet>
   )
 }
@@ -103,7 +108,13 @@ function TaskPanel({ id }: { id: string }) {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-5">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4 sm:px-6">
+        <SheetClose asChild>
+          <button className="press -ms-1 me-1 inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm font-medium hover:bg-raised [&_svg]:size-4">
+            {locale === 'ar' ? <ArrowRight /> : <ArrowLeft />}{t('common.back')}
+          </button>
+        </SheetClose>
+        <span className="h-5 w-px bg-border" />
         {project ? (
           <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted hover:text-fg">
             {project.code && <span dir="ltr" className="font-num text-xs">{project.code}</span>}
@@ -129,22 +140,23 @@ function TaskPanel({ id }: { id: string }) {
             </MenuItem>
           </Menu>
         )}
-        <span className="mx-1 h-5 w-px bg-border" />
-        <SheetClose asChild><button aria-label={t('common.close')} className={iconBtn}><X /></button></SheetClose>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Main column */}
         <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <div className="flex flex-col gap-6 px-7 pb-10 pt-6">
+          <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-5 pb-12 pt-8 sm:px-8">
             {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
             {manage ? (
               <textarea value={title} rows={1} dir="auto"
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-                className="bidi -mx-2 w-[calc(100%+16px)] resize-none rounded-md bg-transparent px-2 py-1 text-[22px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised [field-sizing:content]" />
-            ) : <h2 className="bidi text-[22px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
+                className="bidi -mx-2 w-[calc(100%+16px)] resize-none rounded-md bg-transparent px-2 py-1 text-[26px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised [field-sizing:content]" />
+            ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
+
+            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v) => patch({ folder_path: v })}
+              projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
 
             <DeadlineBanner task={task} />
 
@@ -159,7 +171,7 @@ function TaskPanel({ id }: { id: string }) {
                 onSave={(json) => patch({ description: json })} />
             </section>
 
-            {!task.parent_id && <Subtasks task={task} canAdd={manage} onOpen={open} />}
+            {!task.parent_id && <Subtasks task={task} canAdd={canWork} onOpen={open} />}
             <Deliverables task={task} />
             <Overtime task={task} />
             <Files taskId={task.id} canManage={manage} />
@@ -180,7 +192,7 @@ function TaskPanel({ id }: { id: string }) {
         </div>
 
         {/* Properties column */}
-        <aside className="shrink-0 border-t border-border bg-side px-5 py-3 md:w-[290px] md:overflow-y-auto md:border-t-0 md:border-s md:py-4">
+        <aside className="shrink-0 border-t border-border bg-side px-5 py-3 md:w-[340px] md:overflow-y-auto md:border-t-0 md:border-s md:py-4">
           <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
             const before = task.status
             if (s !== 'done') return patch({ status: s })
@@ -382,19 +394,28 @@ function ProjectField({ task, disabled, onChange }: { task: Task; disabled: bool
   )
 }
 
+/**
+ * The task's sub-tasks. Everyone working on the task (doers, people in charge, managers) sees them and can
+ * add one. Each row has an assignee, so a manager can hand a part to one person and a doer can split their
+ * own work. Sub-tasks given to me also show in My tasks.
+ */
 function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpen: (id: string) => void }) {
   const { t } = useT()
+  const me = useMe()
   const { data: subs = [] } = useSubtasks(task.id)
   const create = useCreateTask()
   const update = useUpdateTask()
-  const { byId } = usePeople()
+  const setTeam = useSetTeam()
   const [title, setTitle] = useState('')
   if (!canAdd && subs.length === 0) return null
   const done = subs.filter((s) => s.status === 'done').length
+  const parentDoers = assigneeIds(task)
 
+  // A person adding to their own task keeps it; a manager adding to a one-person task gives it to that person.
   const add = () => {
     if (!title.trim()) return
-    create.mutate({ title: title.trim(), parent_id: task.id, project_id: task.project_id, phase_id: task.phase_id, approval_required: false })
+    const who = canAssignOthers(me) ? (parentDoers.length === 1 ? parentDoers : []) : [me.id]
+    create.mutate({ title: title.trim(), parent_id: task.id, project_id: task.project_id, phase_id: task.phase_id, approval_required: false, assignees: who })
     setTitle('')
   }
 
@@ -411,12 +432,14 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
       </h3>
       <ul className="flex flex-col border-t border-border/70">
         {subs.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 border-b border-border/70 px-1 py-2 hover:bg-raised">
+          <li key={s.id} className="flex items-center gap-3 border-b border-border/70 px-1 py-1.5 hover:bg-raised">
             <button className="press" onClick={() => update.mutate({ id: s.id, patch: { status: s.status === 'done' ? 'todo' : 'done' } })}>
               <StatusIcon status={s.status} size={20} />
             </button>
             <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-subtle line-through')}>{s.title}</button>
-            {assigneeIds(s).slice(0, 1).map((u: string) => <Avatar key={u} person={byId.get(u)} size={22} />)}
+            <PeoplePicker value={assigneeIds(s)} disabled={!canManageTask(me, s)}
+              onChange={(ids) => setTeam.mutate({ taskId: s.id, doers: ids, owners: [] })}
+              filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} placeholder={t('task.subtaskGive')} />
           </li>
         ))}
       </ul>

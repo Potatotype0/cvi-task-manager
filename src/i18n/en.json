@@ -318,7 +318,9 @@
     "closeDone": "Close as done",
     "loadOpen": "{{n}} open",
     "loadLate": "{{n}} late",
-    "loadFree": "Free"
+    "loadFree": "Free",
+    "subtaskGive": "Give to…",
+    "partOf": "Part of: {{name}}"
   },
   "activity": {
     "created": "created the task",
@@ -648,5 +650,17 @@
     "projectLate_other": "{{count}} late",
     "paused": "Paused",
     "thisWeekCol": "This week"
+  },
+  "folder": {
+    "label": "Files location in pCloud",
+    "placeholder": "P:\\Meow City\\03 Design",
+    "none": "The giver has not said where the files are yet",
+    "copy": "Copy path",
+    "copied": "Folder path copied",
+    "open": "Open",
+    "useProject": "Use the project folder",
+    "projectLabel": "Project folder in pCloud",
+    "projectHint": "Type it once here and every new task in this project starts with it.",
+    "taskHint": "Paste the path or share link so the person knows where their files are. Copy it from pCloud with a right-click."
   }
 }

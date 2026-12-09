@@ -322,7 +322,9 @@
     "closeDone": "أغلقها كمنجزة",
     "loadOpen": "{{n}} مفتوحة",
     "loadLate": "{{n}} متأخرة",
-    "loadFree": "متفرّغ"
+    "loadFree": "متفرّغ",
+    "subtaskGive": "أعطها لـ…",
+    "partOf": "جزء من: {{name}}"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -672,5 +674,17 @@
     "projectLate_other": "{{count}} مهمة متأخرة",
     "paused": "متوقف مؤقتاً",
     "thisWeekCol": "هذا الأسبوع"
+  },
+  "folder": {
+    "label": "مكان الملفات في pCloud",
+    "placeholder": "P:\\Meow City\\03 Design",
+    "none": "لم يحدّد المكلِّف مكان الملفات بعد",
+    "copy": "نسخ المسار",
+    "copied": "تم نسخ مسار المجلد",
+    "open": "فتح",
+    "useProject": "استخدم مجلد المشروع",
+    "projectLabel": "مجلد المشروع في pCloud",
+    "projectHint": "اكتبه مرة واحدة هنا وتبدأ به كل مهمة جديدة في هذا المشروع.",
+    "taskHint": "الصق المسار أو رابط المشاركة ليعرف المنفّذ أين يجد ملفاته. انسخه من pCloud بزر الفأرة الأيمن."
   }
 }

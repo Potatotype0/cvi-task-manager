@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Check, MessageSquare, Paperclip, Send, SquareArrowOutUpRight } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, CornerDownRight, MessageSquare, Paperclip, Send, SquareArrowOutUpRight } from 'lucide-react'
 import { useRef } from 'react'
 import { AvatarStack, Code, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
@@ -7,7 +7,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, dueLabel, nextWorkday, todayISO } from '@/lib/dates'
 import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
-import { useUpdateTask } from './api'
+import { useTask, useUpdateTask } from './api'
 
 export function DueChip({ due, done, className }: { due: string | null; done?: boolean; className?: string }) {
   const { locale } = useT()
@@ -49,6 +49,7 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
   const me = useMe()
   const { byId } = usePeople()
   const update = useUpdateTask()
+  const { data: parent } = useTask(task.parent_id)
   const dateRef = useRef<HTMLInputElement>(null)
   const done = task.status === 'done'
   const mine = assigneeIds(task).includes(me.id)
@@ -70,6 +71,7 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
         <span className={cn('bidi truncate text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
         <span className="flex items-center gap-3">
           <TaskMeta task={task} project={project} />
+          {parent && <span className="bidi inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted"><CornerDownRight className="size-3.5 shrink-0 rtl:-scale-x-100" />{t('task.partOf', { name: parent.title })}</span>}
           {changesRequested && <span className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">{t('activity.reviewed_changes_requested')}</span>}
         </span>
       </span>

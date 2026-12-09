@@ -33,6 +33,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const { data: projects = [] } = useProjects()
   const [title, setTitle] = useState('')
   const [projectId, setProjectId] = useState<string | null>(null)
+  // The pCloud folder starts as the project's folder until the giver types their own.
+  const [folder, setFolder] = useState('')
+  const [folderTyped, setFolderTyped] = useState(false)
   const [assignees, setAssignees] = useState<string[]>([])
   const [owners, setOwners] = useState<string[]>([])
   const [priority, setPriority] = useState<Priority>('medium')
@@ -67,6 +70,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     if (!open) return
     setTitle('')
     setProjectId(defaults.projectId ?? null)
+    setFolder(projects.find((p) => p.id === defaults.projectId)?.folder_path ?? '')
+    setFolderTyped(false)
     // Managers always choose who does it (it used to default to themselves); members do their own.
     setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
     setOwners(me.role === 'manager' ? [me.id] : [])
@@ -90,6 +95,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     if (!title.trim() || missingDue || missingAssignee) return
     create.mutate({
       title: title.trim(), project_id: projectId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
+      folder_path: folder.trim() || null,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
       assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
@@ -122,18 +128,25 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               return <span className={cn('font-num', l.late && 'text-accent-ink')}>{l.late ? t('task.loadLate', { n: l.late }) : t('task.loadOpen', { n: l.open })}</span>
             } : undefined} />
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t('task.deadline')}>
-            <DueInput compact value={due} onChange={setDue} />
-            {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
-          </Field>
-          <Field label={t('task.project')}>
-            <Select value={projectId ?? ''} onChange={(e) => setProjectId(e.target.value || null)}>
-              <option value="">{t('task.noProject')}</option>
-              {usable.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
-            </Select>
-          </Field>
-        </div>
+        <Field label={t('task.project')}>
+          <Select value={projectId ?? ''} onChange={(e) => {
+            const id = e.target.value || null
+            setProjectId(id)
+            if (!folderTyped) setFolder(projects.find((p) => p.id === id)?.folder_path ?? '')
+          }}>
+            <option value="">{t('task.noProject')}</option>
+            {usable.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
+          </Select>
+        </Field>
+        <Field label={t('folder.label')}>
+          <Input dir="ltr" spellCheck={false} value={folder} placeholder={t('folder.placeholder')} className="font-mono text-[13px]"
+            onChange={(e) => { setFolder(e.target.value); setFolderTyped(true) }} />
+          <span className="mt-1 block text-xs text-muted">{t('folder.taskHint')}</span>
+        </Field>
+        <Field label={t('task.deadline')}>
+          <DueInput compact value={due} onChange={setDue} />
+          {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
+        </Field>
         {managers.length > 0 && (
           <Field label={<span className="inline-flex items-center gap-1">{t('task.owners')}{owners.length > 1 && <InfoTip text={t('task.ownersHint')} />}</span>}>
             <PeopleChips people={managers} value={owners} onChange={setOwners} />
