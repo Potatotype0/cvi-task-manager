@@ -9,6 +9,9 @@ type Me = Pick<Profile, 'id' | 'role' | 'active'>
 /** Admin, top manager and lower managers see every task and project (0016). */
 export const canSeeEverything = (me: Me) => me.active && (me.role === 'admin' || me.role === 'top_manager' || me.role === 'manager')
 
+/** Who can be المراجِع (owner) on a task: the lower managers and the top manager (Mahmood). */
+export const canBeReviewer = (p: Pick<Profile, 'role'>) => p.role === 'manager' || p.role === 'top_manager'
+
 /** Any manager level, admin included. */
 export const isManagerRole = (me: Me) => me.active && (canSeeEverything(me) || me.role === 'manager')
 

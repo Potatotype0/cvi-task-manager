@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAssignTo, canCreateProject, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
+import { canAssignTo, canBeReviewer, canCreateProject, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
 
 const admin = { id: 'a', role: 'admin' as const, active: true }
 const top = { id: 't', role: 'top_manager' as const, active: true }
@@ -59,5 +59,14 @@ describe('screen permissions mirror the database', () => {
     expect(managesProject(member, { lead_id: null })).toBe(false)
     expect(canCreateProject(member)).toBe(false)
     expect(canCreateProject(site)).toBe(true)
+  })
+})
+
+describe('canBeReviewer', () => {
+  it('lets lower managers and the top manager review, nobody else', () => {
+    expect(canBeReviewer({ role: 'manager' })).toBe(true)
+    expect(canBeReviewer({ role: 'top_manager' })).toBe(true)
+    expect(canBeReviewer({ role: 'admin' })).toBe(false)
+    expect(canBeReviewer({ role: 'member' })).toBe(false)
   })
 })

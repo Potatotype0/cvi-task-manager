@@ -15,7 +15,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignOthers, canAssignTo, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignOthers, canAssignTo, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
@@ -98,7 +98,9 @@ function TaskPanel({ id }: { id: string }) {
   const phase = phases.find((p) => p.id === task.phase_id)
 
   const changeTeam = (doers: string[], newOwners: string[]) => setTeam.mutate({ taskId: task.id, doers, owners: newOwners })
-  const hasManagers = active.some((p) => p.role === 'manager')
+  const hasManagers = active.some(canBeReviewer)
+  // Owners who can still review (a demoted person drops out of the picker).
+  const reviewers = owners.filter((id) => { const p = byId.get(id); return !!p && canBeReviewer(p) })
   const copyLink = () => {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
@@ -162,7 +164,7 @@ function TaskPanel({ id }: { id: string }) {
 
             {/* The next step follows who is looking: the doer sees theirs, a manager sees the manager's. */}
             {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
-              ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, owners.filter((id) => byId.get(id)?.role === 'manager'))} />
+              ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, reviewers)} />
               : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
 
             <section>
@@ -201,12 +203,12 @@ function TaskPanel({ id }: { id: string }) {
           }} /></Prop>
           {hasManagers && (
             <Prop label={t('task.owners')}>
-              <PeoplePicker value={owners.filter((id) => byId.get(id)?.role === 'manager')} disabled={!manage}
-                onChange={(ids) => changeTeam(assignees, ids)} filter={(p) => p.role === 'manager'} />
+              <PeoplePicker value={reviewers} disabled={!manage}
+                onChange={(ids) => changeTeam(assignees, ids)} filter={canBeReviewer} />
             </Prop>
           )}
           <Prop label={t('task.assignees')}>
-            <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, owners.filter((id) => byId.get(id)?.role === 'manager'))} disabled={!manage}
+            <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, reviewers)} disabled={!manage}
               filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} />
           </Prop>
           <Prop label={t('task.deadline')}><DueInput compact value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>

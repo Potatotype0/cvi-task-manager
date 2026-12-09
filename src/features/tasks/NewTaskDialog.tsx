@@ -13,7 +13,7 @@ import { useT } from '@/i18n'
 import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
 import { usePeople } from '@/features/people/api'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignOthers, canAssignTo, managesProject } from '@/lib/permissions'
+import { canAssignOthers, canAssignTo, canBeReviewer, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
 import { useCreateTask } from './api'
 import { PeopleChips } from './pickers'
@@ -47,8 +47,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [fileTypes, setFileTypes] = useState<FileType[]>([])
   const [more, setMore] = useState(false)
   const assignOthers = canAssignOthers(me)
-  // المسؤولون: the lower managers (Adel, Reda). المكلَّفون: whoever I may give work to.
-  const managers = active.filter((p) => p.role === 'manager')
+  // المراجِع: the lower managers (Adel, Reda) and the top manager. المكلَّفون: whoever I may give work to.
+  const managers = active.filter(canBeReviewer)
   const { data: allTasks = [] } = useTasks()
   // How busy each person is, so the giver can pick someone free (free people first).
   const load = useMemo(() => {
@@ -77,7 +77,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setFolderTyped(false)
     // Managers always choose who does it (it used to default to themselves); members do their own.
     setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
-    setOwners(me.role === 'manager' ? [me.id] : [])
+    setOwners(canBeReviewer(me) ? [me.id] : [])
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
     setApproval(assignOthers) // a personal to-do doesn't need approval
