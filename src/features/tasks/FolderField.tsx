@@ -5,14 +5,14 @@
  * Picking saves the readable path (P:\...) and the pCloud folder id (for "Open in pCloud").
  */
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Folder, FolderSearch, Loader2, LogOut, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, File, FileImage, FileText, FileVideo, Folder, FolderSearch, Loader2, LogOut, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { connect, disconnect, getDrive, getSession, listFolders, normDrive, pcloudConfigured, redirectUri, setDrive, toWinPath } from '@/lib/pcloud'
+import { connect, disconnect, fileSize, getDrive, getSession, listFolders, normDrive, pcloudConfigured, redirectUri, setDrive, toWinPath, type PcloudFile } from '@/lib/pcloud'
 
 export interface FolderValue { path: string; id: number | null }
 
@@ -69,7 +69,9 @@ export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; on
   }
   const path = data?.path ?? '/'
   const choose = () => { onPick({ path: toWinPath(path, normDrive(drive) || 'P:'), id: here.id || null }); onOpenChange(false) }
-  const shown = (data?.folders ?? []).filter((f) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const match = (name: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
+  const shown = (data?.folders ?? []).filter((f) => match(f.name))
+  const shownFiles = (data?.files ?? []).filter((f) => match(f.name))
   const Next = ChevronRight
 
   return (
@@ -116,7 +118,7 @@ export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; on
           <div className="scrollbar-thin h-[320px] overflow-y-auto rounded-lg border border-border">
             {isFetching && !data ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
               : error && (error as Error).message !== 'not-connected' ? <p className="p-4 text-sm text-accent-ink">{t('folder.loadFailed')}</p>
-              : shown.length === 0 ? <p className="p-4 text-sm text-muted">{t(q ? 'folder.noMatch' : 'folder.empty')}</p>
+              : shown.length + shownFiles.length === 0 ? <p className="p-4 text-sm text-muted">{t(q ? 'folder.noMatch' : 'folder.empty')}</p>
               : shown.map((f) => (
                 <button key={f.id} type="button" onClick={() => { setTrail([...trail, { id: f.id, name: f.name }]); setQ('') }}
                   className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2.5 text-start text-sm last:border-0 hover:bg-raised">
@@ -124,7 +126,7 @@ export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; on
                   <span className="bidi flex-1 truncate">{f.name}</span>
                   <ChevronLeft className="size-4 text-subtle ltr:hidden" /><ChevronRight className="size-4 text-subtle rtl:hidden" />
                 </button>
-              ))}
+              )).concat(shownFiles.map((f) => <FileRow key={`f${f.id}-${f.name}`} file={f} />))}
           </div>
           {/* The chosen path, as it will be saved */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -140,5 +142,33 @@ export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; on
         </div>
       )}
     </Dialog>
+  )
+}
+
+/** Drawing files stand out; the rest just show their type. */
+const KIND: Record<string, 'cad' | 'doc' | 'image' | 'video'> = {
+  rvt: 'cad', rfa: 'cad', rte: 'cad', dwg: 'cad', dxf: 'cad', skp: 'cad', ifc: 'cad', nwd: 'cad', '3dm': 'cad', max: 'cad',
+  pdf: 'doc', doc: 'doc', docx: 'doc', xls: 'doc', xlsx: 'doc', ppt: 'doc', pptx: 'doc', txt: 'doc',
+  jpg: 'image', jpeg: 'image', png: 'image', tif: 'image', tiff: 'image', webp: 'image', psd: 'image',
+  mp4: 'video', mov: 'video', avi: 'video', mkv: 'video',
+}
+const ICON = { cad: File, doc: FileText, image: FileImage, video: FileVideo }
+
+/** A file inside the folder: to see what is there, not to pick. */
+function FileRow({ file }: { file: PcloudFile }) {
+  const kind = KIND[file.ext]
+  const Icon = kind ? ICON[kind] : File
+  const date = file.modified ? new Date(file.modified).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+  return (
+    <div className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2 text-sm last:border-0">
+      <Icon className={cn('size-4 shrink-0', kind === 'cad' ? 'text-fg' : 'text-subtle')} />
+      <span dir="ltr" className="bidi flex-1 truncate text-start text-muted">{file.name}</span>
+      {file.ext && (
+        <span className={cn('shrink-0 rounded px-1.5 py-px font-mono text-[10.5px] uppercase',
+          kind === 'cad' ? 'bg-fg text-bg' : 'bg-raised text-muted')}>{file.ext}</span>
+      )}
+      <span dir="ltr" className="hidden w-16 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(file.size)}</span>
+      <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{date}</span>
+    </div>
   )
 }

@@ -14,7 +14,8 @@ const DRIVE_KEY = 'cvi-pcloud-drive'
 
 export interface PcloudSession { token: string; host: string }
 export interface PcloudFolder { id: number; name: string; path: string }
-export interface PcloudListing { id: number; path: string; folders: PcloudFolder[] }
+export interface PcloudFile { id: number; name: string; ext: string; size: number; modified: string | null }
+export interface PcloudListing { id: number; path: string; folders: PcloudFolder[]; files: PcloudFile[] }
 
 export const redirectUri = () => `${location.origin}/pcloud-callback.html`
 
@@ -65,11 +66,23 @@ export function connect(): Promise<PcloudSession> {
   })
 }
 
-/** The sub-folders of one folder (0 = the root). Files are left out. */
+/** "Plan.RVT" → "rvt"; no dot → "". */
+export const fileExt = (name: string) => { const i = name.lastIndexOf('.'); return i > 0 ? name.slice(i + 1).toLowerCase() : '' }
+
+/** 1536 → "1.5 KB". */
+export function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let v = bytes / 1024, u = 0
+  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++ }
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[u]}`
+}
+
+/** One folder (0 = the root): its sub-folders, then its files (Revit, AutoCAD, PDF… to look at, not to pick). */
 export async function listFolders(folderId: number): Promise<PcloudListing> {
   const s = getSession()
   if (!s) throw new Error('not-connected')
-  const res = await fetch(`https://${s.host}/listfolder?access_token=${encodeURIComponent(s.token)}&folderid=${folderId}&nofiles=1`)
+  const res = await fetch(`https://${s.host}/listfolder?access_token=${encodeURIComponent(s.token)}&folderid=${folderId}`)
   const j = await res.json()
   if (j.result !== 0) {
     // 1000 / 2000 / 2094: the token is gone or was revoked: sign in again.
@@ -77,9 +90,13 @@ export async function listFolders(folderId: number): Promise<PcloudListing> {
     throw new Error(`pcloud-${j.result}`)
   }
   const m = j.metadata
-  const folders = ((m.contents ?? []) as { isfolder: boolean; folderid: number; name: string; path?: string }[])
-    .filter((c) => c.isfolder)
-    .map((c) => ({ id: c.folderid, name: c.name, path: c.path ?? `${m.path === '/' ? '' : m.path}/${c.name}` }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  return { id: m.folderid ?? folderId, path: m.path ?? '/', folders }
+  const contents = (m.contents ?? []) as { isfolder: boolean; folderid?: number; fileid?: number; name: string; path?: string; size?: number; modified?: string }[]
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true })
+  const folders = contents.filter((c) => c.isfolder)
+    .map((c) => ({ id: c.folderid!, name: c.name, path: c.path ?? `${m.path === '/' ? '' : m.path}/${c.name}` }))
+    .sort(byName)
+  const files = contents.filter((c) => !c.isfolder)
+    .map((c) => ({ id: c.fileid ?? 0, name: c.name, ext: fileExt(c.name), size: c.size ?? 0, modified: c.modified ? new Date(c.modified).toISOString() : null }))
+    .sort(byName)
+  return { id: m.folderid ?? folderId, path: m.path ?? '/', folders, files }
 }
