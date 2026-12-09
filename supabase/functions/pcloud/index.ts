@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
   if (!me?.active) return reply({ error: 'signed-out' }, 401)
 
   const { data: cfg } = await server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle()
-  if (!cfg) return reply({ error: 'not-connected' }, 409)
+  if (!cfg) return reply({ error: 'not-connected', detail: 'no company connection saved' }, 409)
   const top = Number(cfg.top_folder_id) || 0
 
   const api = async (method: string, params: Record<string, string | number>) => {
@@ -211,7 +211,8 @@ Deno.serve(async (req) => {
     return reply({ error: 'bad-request' }, 400)
   } catch (e) {
     const code = (e as { code?: number }).code
-    if (code !== undefined && TOKEN_GONE.includes(code)) return reply({ error: 'token-expired' }, 409)
+    console.error('pcloud', body.action, (e as Error).message, cfg.host)
+    if (code !== undefined && TOKEN_GONE.includes(code)) return reply({ error: 'token-expired', detail: `pcloud ${code} @ ${cfg.host}` }, 409)
     if (code === 2005 || code === 2009) return reply({ error: 'missing' }, 404)
     return reply({ error: (e as Error).message }, 502)
   }

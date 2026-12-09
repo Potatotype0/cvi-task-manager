@@ -106,8 +106,12 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(FUNCTION_NAME, { body })
   if (error) {
     let word = 'failed'
-    try { word = (await (error as { context?: Response }).context?.json())?.error ?? word } catch { /* not JSON */ }
-    throw new Error(word)
+    let detail = ''
+    const res = (error as { context?: Response }).context
+    try { const j = await res?.json(); word = j?.error ?? word; detail = j?.detail ?? '' } catch { /* not JSON */ }
+    // The reason, shown small under the message, so a failure can be told apart (old function, wrong key, …).
+    if (!detail && res?.status) detail = `HTTP ${res.status}`
+    throw Object.assign(new Error(word), { detail })
   }
   return data as T
 }

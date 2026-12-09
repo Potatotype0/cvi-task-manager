@@ -116,6 +116,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   const error = live.data || cache.data ? null : live.error
   const errWord = (live.error as Error | null)?.message
   const expired = errWord === 'token-expired' || errWord === 'not-connected'
+  const errDetail = (live.error as (Error & { detail?: string }) | null)?.detail || errWord || ''
 
   // The open folder as a pCloud path (search and filters look here and in every folder below).
   const hereCloud = trail.length
@@ -200,6 +201,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
             <div className="flex flex-col items-center gap-3 py-6 text-center">
               <FolderSearch className="size-8 text-muted" />
               <p className="max-w-sm text-sm text-muted">{t(expired ? 'folder.expiredAdmin' : 'folder.connectNote')}</p>
+              {expired && errDetail && <p dir="ltr" className="font-mono text-[11px] text-muted">{errDetail}</p>}
               <Button variant="primary" onClick={signIn} disabled={busy}>{busy && <Loader2 className="animate-spin" />}{t('folder.connect')}</Button>
               {signInError && <p className="text-xs text-accent-ink">{t(`folder.err.${['popup-blocked', 'closed', 'denied', 'save-failed'].includes(signInError) ? signInError : 'other'}`)}</p>}
             </div>
