@@ -736,5 +736,33 @@
     "days_30": "Last month",
     "days_365": "Last year",
     "clearSearch": "Clear search"
+  },
+  "markup": {
+    "title": "Draw on picture",
+    "close": "Close",
+    "undo": "Undo",
+    "redo": "Redo",
+    "clear": "Clear all marks",
+    "save": "Save",
+    "loadFailed": "Couldn't open the picture",
+    "typeHere": "Type here…",
+    "tool_pen": "Pen",
+    "tool_arrow": "Arrow",
+    "tool_rect": "Box",
+    "tool_ellipse": "Circle",
+    "tool_text": "Text",
+    "tool_eraser": "Eraser (removes a whole mark)",
+    "color_E5484D": "Red",
+    "color_F5B400": "Yellow",
+    "color_2F6FED": "Blue",
+    "color_0A0A0A": "Black",
+    "color_FFFFFF": "White",
+    "thin": "Thin line",
+    "thick": "Thick line",
+    "drawOn": "Draw on it",
+    "remove": "Remove",
+    "addPicture": "Add a marked picture",
+    "fromDevice": "From device or camera",
+    "savedToFiles": "Marked picture saved to the task's files"
   }
 }

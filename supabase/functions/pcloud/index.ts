@@ -3,6 +3,7 @@
 //
 //   POST { action: 'list', folderid?, fromRoot? }  -> a folder's sub-folders and files
 //   POST { action: 'link', fileid }                -> a short-lived download link
+//   POST { action: 'image', fileid }               -> the picture itself (to draw on it in the app)
 //
 // Needs a signed-in, active CVI Tasks person (deploy WITH JWT verification). Everything stays inside
 // the admin's top folder; only the admin may browse from the real root (to choose that top folder).
@@ -90,6 +91,9 @@ const cors = {
 }
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+/** Pictures the browser can open and draw on. */
+const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const server = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -190,6 +194,19 @@ Deno.serve(async (req) => {
       if (!withinTop(await pathOf(Number(st.metadata.parentfolderid ?? 0)), topPath)) return reply({ error: 'outside' }, 403)
       const l = await api('getfilelink', { fileid, forcedownload: 1 })
       return reply({ url: `https://${l.hosts[0]}${l.path}`, name: st.metadata.name })
+    }
+    if (body.action === 'image') {
+      // A picture, passed through so the app can draw on it (pCloud's own links would block that).
+      const fileid = Number(body.fileid)
+      if (!Number.isFinite(fileid) || fileid <= 0) return reply({ error: 'bad-request' }, 400)
+      const st = await api('stat', { fileid })
+      if (!withinTop(await pathOf(Number(st.metadata.parentfolderid ?? 0)), topPath)) return reply({ error: 'outside' }, 403)
+      if (!IMAGE_EXTS.includes(fileExt(st.metadata.name))) return reply({ error: 'not-image' }, 415)
+      if (Number(st.metadata.size) > 25 * 1024 * 1024) return reply({ error: 'too-big' }, 413)
+      const l = await api('getfilelink', { fileid })
+      const file = await fetch(`https://${l.hosts[0]}${l.path}`)
+      if (!file.ok || !file.body) return reply({ error: 'failed' }, 502)
+      return new Response(file.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream' } })
     }
     return reply({ error: 'bad-request' }, 400)
   } catch (e) {

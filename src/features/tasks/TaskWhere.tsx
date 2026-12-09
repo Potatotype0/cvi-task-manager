@@ -9,9 +9,11 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FolderField, PcloudFileList } from './FolderField'
 import { useAddPcloudFiles, useRemovePcloudFile, useTaskPcloudFiles } from './pcloudFilesApi'
+import { useUploadAttachments } from './api'
+import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
 import { projectTint } from '@/components/ui/bits'
 import { useT } from '@/i18n'
-import { webUrl } from '@/lib/pcloud'
+import { pcloudImage, webUrl } from '@/lib/pcloud'
 import type { Phase, Project, Task } from '@/lib/types'
 
 export const isLink = (s: string) => /^https?:\/\//i.test(s.trim())
@@ -35,6 +37,9 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
   const { data: files = [] } = useTaskPcloudFiles(task.id)
   const addFiles = useAddPcloudFiles(task.id)
   const removeFile = useRemovePcloudFile(task.id)
+  // Drawing on a pCloud picture saves the marked copy to the task's files (pCloud is read-only for now).
+  const upload = useUploadAttachments(task.id)
+  const [marking, setMarking] = useState<MarkupSource | null>(null)
 
   return (
     <section className="flex flex-col gap-3 rounded-[10px] bg-raised/70 p-3.5 shadow-[0_0_0_1px_hsl(var(--line))]">
@@ -98,10 +103,13 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-muted"><Paperclip className="size-4" /></span>
           <div className="min-w-0 flex-1">
             <div className="mb-1 text-[11px] text-muted">{t('folder.taskFiles')} · <span className="font-num">{files.length}</span></div>
-            <PcloudFileList files={files} onRemove={manage ? (f) => f.id && removeFile.mutate(f.id) : undefined} />
+            <PcloudFileList files={files} onRemove={manage ? (f) => f.id && removeFile.mutate(f.id) : undefined}
+              onMarkup={(f) => setMarking({ image: () => pcloudImage(f.file_id), name: f.name })} />
           </div>
         </div>
       )}
+      <MarkupEditor source={marking} onClose={() => setMarking(null)}
+        onSave={(file) => upload.mutateAsync([file]).then(() => { toast.success(t('markup.savedToFiles')) })} />
     </section>
   )
 }

@@ -17,7 +17,8 @@ import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
-import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask } from './api'
+import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
+import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { Overtime } from './Overtime'
 import { TaskWhere } from './TaskWhere'
@@ -266,13 +267,24 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   const { data: items = [] } = useChecklist(task.id)
   const [asking, setAsking] = useState(false)
   const [comment, setComment] = useState('')
+  // Marked-up pictures that go back with the note (uploaded when it is sent).
+  const [pictures, setPictures] = useState<File[]>([])
+  const upload = useUploadAttachments(task.id)
+  const sendBack = async () => {
+    const images = pictures.length ? await upload.mutateAsync(pictures) : []
+    await review.mutateAsync({ taskId: task.id, decision: 'changes_requested', comment, images })
+    setAsking(false); setComment(''); setPictures([])
+  }
   const last = reviews[reviews.length - 1]
   const missing = items.filter((c) => c.required && (!c.done || (c.needs_proof && !c.proof_path))).length
 
   const returned = last?.decision === 'changes_requested' && last.comment && task.status !== 'in_review' && task.status !== 'done' && (
     <div className="flex gap-3 rounded-[10px] border border-accent/25 bg-accent-soft px-4 py-3 text-[13px] leading-6 text-accent-ink">
       <Undo2 className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
-      <span><b className="font-semibold">{t('task.changesFrom', { name: reviewerName ?? '—' })}</b> <span className="bidi">{last.comment}</span></span>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span><b className="font-semibold">{t('task.changesFrom', { name: reviewerName ?? '—' })}</b> <span className="bidi">{last.comment}</span></span>
+        <ReturnedPictures taskId={task.id} reviewId={last.id} />
+      </div>
     </div>
   )
 
@@ -297,10 +309,10 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
           <div className="flex flex-col gap-2">
             <textarea autoFocus value={comment} onChange={(e) => setComment(e.target.value)} dir="auto" placeholder={t('task.changesComment')}
               className="bidi min-h-[72px] w-full rounded-md border border-line bg-surface px-3 py-2 text-sm" />
+            <ReviewPictures taskId={task.id} files={pictures} onChange={setPictures} />
             <div className="flex gap-2">
-              <Button variant="primary" disabled={!comment.trim() || review.isPending}
-                onClick={() => void undoable(t('task.sentBackUndo'),
-                  () => review.mutateAsync({ taskId: task.id, decision: 'changes_requested', comment }).then(() => { setAsking(false); setComment('') }),
+              <Button variant="primary" disabled={!comment.trim() || review.isPending || upload.isPending}
+                onClick={() => void undoable(t('task.sentBackUndo'), sendBack,
                   () => update.mutateAsync({ id: task.id, patch: { status: 'in_review' } }).then(() => {}))}>
                 {t('task.requestChanges')}
               </Button>

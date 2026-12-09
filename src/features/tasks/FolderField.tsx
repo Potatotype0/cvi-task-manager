@@ -19,10 +19,11 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
-  browse, cachedFolder, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, joinWin, NO_FILTERS, normDrive,
+  browse, cachedFolder, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, NO_FILTERS, normDrive,
   pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, toWinPath,
   type FileKind, type PcloudFile, type PcloudItem, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
+import { MarkButton } from '@/features/markup/pieces'
 import type { PickedFile } from './pcloudFilesApi'
 
 export interface FolderValue { path: string; id: number | null }
@@ -386,8 +387,11 @@ function FileRow({ file, checked, onToggle, sub }: { file: PcloudFile; checked: 
 }
 
 /** Files chosen for a task: what the worker needs. Copy the P: path, or download. */
-export function PcloudFileList({ files, onRemove, className }: {
-  files: (PickedFile & { id?: string })[]; onRemove?: (f: PickedFile & { id?: string }) => void; className?: string
+export function PcloudFileList({ files, onRemove, onMarkup, className }: {
+  files: (PickedFile & { id?: string })[]; onRemove?: (f: PickedFile & { id?: string }) => void
+  /** Pictures get a "draw on it" button. */
+  onMarkup?: (f: PickedFile) => void
+  className?: string
 }) {
   const { t } = useT()
   const [loading, setLoading] = useState<number | null>(null)
@@ -414,6 +418,7 @@ export function PcloudFileList({ files, onRemove, className }: {
             </div>
             <FileBadge ext={f.ext} />
             <span dir="ltr" className="hidden w-14 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(f.size)}</span>
+            {onMarkup && isPicture(f.ext) && <MarkButton onClick={() => onMarkup(f)} className="shrink-0" />}
             <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')}
               onClick={() => navigator.clipboard.writeText(f.path).then(() => toast.success(t('folder.pathCopied')))}
               className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg"><Copy className="size-3.5" /></button>

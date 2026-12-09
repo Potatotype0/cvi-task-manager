@@ -760,5 +760,33 @@
     "days_30": "آخر شهر",
     "days_365": "آخر سنة",
     "clearSearch": "مسح البحث"
+  },
+  "markup": {
+    "title": "الرسم على الصورة",
+    "close": "إغلاق",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "clear": "مسح كل الرسم",
+    "save": "حفظ",
+    "loadFailed": "تعذّر فتح الصورة",
+    "typeHere": "اكتب هنا…",
+    "tool_pen": "قلم",
+    "tool_arrow": "سهم",
+    "tool_rect": "مربع",
+    "tool_ellipse": "دائرة",
+    "tool_text": "نص",
+    "tool_eraser": "ممحاة (تمسح الرسمة كلها)",
+    "color_E5484D": "أحمر",
+    "color_F5B400": "أصفر",
+    "color_2F6FED": "أزرق",
+    "color_0A0A0A": "أسود",
+    "color_FFFFFF": "أبيض",
+    "thin": "خط رفيع",
+    "thick": "خط عريض",
+    "drawOn": "ارسم عليها",
+    "remove": "إزالة",
+    "addPicture": "أضف صورة مع رسم",
+    "fromDevice": "من الجهاز أو الكاميرا",
+    "savedToFiles": "حُفظت الصورة المرسوم عليها في ملفات المهمة"
   }
 }

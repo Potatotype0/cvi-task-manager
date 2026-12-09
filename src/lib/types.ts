@@ -137,6 +137,8 @@ export interface Comment {
 export interface Attachment {
   id: string; task_id: string; comment_id: string | null; path: string; name: string
   mime: string | null; size_bytes: number | null; uploaded_by: string | null; created_at: string
+  /** Set when the picture was sent back with a review ("send back for edits"). */
+  review_id?: string | null
 }
 
 export interface Review { id: string; task_id: string; reviewer_id: string | null; decision: 'approved' | 'changes_requested'; comment: string | null; created_at: string }

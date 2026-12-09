@@ -169,13 +169,15 @@ export function useSetTeam() {
 export function useReview() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { taskId: string; decision: 'approved' | 'changes_requested'; comment?: string }) =>
-      ok(await supabase.rpc('review_task', { p_task: v.taskId, p_decision: v.decision, p_comment: v.comment ?? null })),
+    /** images: ids of pictures the reviewer just uploaded to the task (marked up), sent back with the note. */
+    mutationFn: async (v: { taskId: string; decision: 'approved' | 'changes_requested'; comment?: string; images?: string[] }) =>
+      ok(await supabase.rpc('review_task', { p_task: v.taskId, p_decision: v.decision, p_comment: v.comment ?? null, ...(v.images?.length ? { p_images: v.images } : {}) })),
     onError: fail,
     onSettled: (_d, _e, v) => {
       refreshTasks(qc)
       qc.invalidateQueries({ queryKey: ['reviews', v.taskId] })
       qc.invalidateQueries({ queryKey: ['comments', v.taskId] })
+      qc.invalidateQueries({ queryKey: ['attachments', v.taskId] })
     },
   })
 }
@@ -267,15 +269,19 @@ export async function uploadFile(taskId: string, file: File) {
 export function useUploadAttachments(taskId: string) {
   const qc = useQueryClient()
   return useMutation({
+    /** Returns the new files' ids, in order. */
     mutationFn: async (files: File[]) => {
       const { data: u } = await supabase.auth.getUser()
+      const ids: string[] = []
       for (const original of files) {
         const file = await prepareUpload(original)
         const path = await uploadFile(taskId, file)
-        ok(await supabase.from('attachments').insert({
+        const row = ok(await supabase.from('attachments').insert({
           task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,
-        }))
+        }).select('id').single()) as { id: string } | null
+        if (row?.id) ids.push(row.id)
       }
+      return ids
     },
     onError: fail,
     onSettled: () => qc.invalidateQueries({ queryKey: ['attachments', taskId] }),

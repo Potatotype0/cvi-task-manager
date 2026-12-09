@@ -173,6 +173,17 @@ export async function searchItems(q: string, x: SearchFilters, by: SortBy, flip:
   return (data as PcloudItem[]).map(asItem)
 }
 
+/** Pictures the drawing tool can open (the server function passes these through). */
+export const PICTURE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']
+export const isPicture = (ext: string) => PICTURE_EXTS.includes(ext.toLowerCase())
+
+/** The picture itself, to draw on it. */
+export async function pcloudImage(fileid: number): Promise<Blob> {
+  const data = await call<Blob>({ action: 'image', fileid })
+  if (!(data instanceof Blob)) throw new Error('failed')
+  return data
+}
+
 /** A short-lived download link for one file. */
 export const downloadLink = (fileid: number) => call<{ url: string; name: string }>({ action: 'link', fileid })
 
