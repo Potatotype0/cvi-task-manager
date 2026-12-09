@@ -45,3 +45,4 @@ describe('the Edge Function carries the same core', () => {
     expect(copy).toBe(core)
   })
 })
+

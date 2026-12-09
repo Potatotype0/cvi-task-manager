@@ -189,6 +189,18 @@ export function useRemoveOvertime(taskId: string) {
   })
 }
 
+/** The manager answers "more time" with their own date (0022). */
+export function useSetExtensionDate(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ id, due }: { id: string; due: string }) => {
+      ok(await supabase.rpc('set_extension_date', { p_request: id, p_due: due }))
+    },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
 export function useDecideExtension(taskId: string) {
   const refresh = useRefresh()
   return useMutation({

@@ -79,6 +79,17 @@ export const fileKind = (ext: string): FileKind => KIND_OF.get(ext.toLowerCase()
 /** Drawings and models: the files a task is usually about. They get a dark badge. */
 export const isDrawing = (k: FileKind) => k === 'revit' || k === 'cad' || k === '3d'
 
+export type SortBy = 'name' | 'size' | 'date'
+/** name: A→Z, size: biggest first, date: newest first; flip turns it round. */
+export function sortFiles<T extends { name: string; size: number; modified: string | null }>(files: T[], by: SortBy, flip = false) {
+  const cmp = (a: T, b: T) =>
+    by === 'size' ? b.size - a.size
+    : by === 'date' ? (b.modified ?? '').localeCompare(a.modified ?? '')
+    : a.name.localeCompare(b.name, undefined, { numeric: true })
+  const out = [...files].sort(cmp)
+  return flip ? out.reverse() : out
+}
+
 // ── Talking to the server ───────────────────────────────────────────────────────────────────────────
 
 /** The function's own error word ('not-connected', 'token-expired', 'outside', …) when it sent one. */

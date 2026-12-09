@@ -85,3 +85,18 @@ describe('talking to the server', () => {
     expect(await pcloudStatus()).toMatchObject({ connected: true, top_folder_id: 55, top_path: 'P:\\Projects' })
   })
 })
+
+describe('sorting files in the picker', () => {
+  const files = [
+    { name: 'b 10.dwg', size: 5, modified: '2026-12-01T00:00:00Z' },
+    { name: 'b 2.rvt', size: 90, modified: '2026-12-09T00:00:00Z' },
+    { name: 'a.pdf', size: 30, modified: null },
+  ]
+  it('by name, size and date, and flipped', async () => {
+    const { sortFiles } = await load()
+    expect(sortFiles(files, 'name').map((f) => f.name)).toEqual(['a.pdf', 'b 2.rvt', 'b 10.dwg'])
+    expect(sortFiles(files, 'size').map((f) => f.size)).toEqual([90, 30, 5])
+    expect(sortFiles(files, 'date').map((f) => f.name)).toEqual(['b 2.rvt', 'b 10.dwg', 'a.pdf'])
+    expect(sortFiles(files, 'size', true).map((f) => f.size)).toEqual([5, 30, 90])
+  })
+})

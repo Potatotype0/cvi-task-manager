@@ -11,7 +11,6 @@ import { TrashPage } from '@/features/projects/TrashPage'
 import { isManagerRole } from '@/lib/permissions'
 import { DailyPage } from '@/features/summary/DailyPage'
 import { WeeklyPage } from '@/features/summary/WeeklyPage'
-import { ActivityPage } from '@/features/activity/ActivityPage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
 import { Layout } from './Layout'
@@ -53,7 +52,6 @@ export function App() {
             {isManagerRole(me) && <Route path="summary" element={<Navigate to="/daily" replace />} />}
             {isManagerRole(me) && <Route path="daily" element={<DailyPage />} />}
             {isManagerRole(me) && <Route path="weekly" element={<WeeklyPage />} />}
-            {isManagerRole(me) && <Route path="activity" element={<ActivityPage />} />}
             {isManagerRole(me) && <Route path="trash" element={<TrashPage />} />}
             {me.role === 'admin' && <Route path="people" element={<PeoplePage />} />}
             <Route path="*" element={<Navigate to="/" replace />} />

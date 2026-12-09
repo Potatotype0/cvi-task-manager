@@ -4,7 +4,7 @@
  * doing what, then the lists. Large text, names before details.
  */
 import { CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, InfoTip, Skeleton } from '@/components/ui/bits'
 import { undoable } from '@/components/UndoToast'
@@ -19,7 +19,6 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, formatDue, todayISO, weekStartOf } from '@/lib/dates'
 import { assigneeIds } from '@/lib/types'
-import { canSeeEverything } from '@/lib/permissions'
 import { useSummary, type OfficeSummary, type SummaryTask } from './api'
 
 const baghdadDay = (iso: string) => new Date(new Date(iso).getTime() + 3 * 3600_000).toISOString().slice(0, 10)
@@ -30,12 +29,8 @@ export function DailyPage() {
   const { byId } = usePeople()
   const { data: labels = [] } = useLabels()
   const teams = labels.filter((l) => l.kind === 'team')
-  const myTeam = teams.find((l) => l.manager_id === me.id)?.id ?? null
-  // Mahmood (and admin) open on the whole office; a team manager opens on their own team.
-  const [team, setTeam] = useState<string | null>(me.role === 'manager' ? myTeam : canSeeEverything(me) ? null : myTeam)
-  // Team labels load after the page: move a team manager to their team once, unless they already chose.
-  const [chose, setChose] = useState(false)
-  useEffect(() => { if (!chose && me.role === 'manager' && myTeam && team === null) setTeam(myTeam) }, [myTeam]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Everyone opens on the whole office (owner's call 2026-12-09); Office / Site narrow it.
+  const [team, setTeam] = useState<string | null>(null)
   // Clicking one of the four numbers lights its items and jumps to its list.
   const [focus, setFocus] = useState<Focus>(null)
   const jump = (f: Exclude<Focus, null>) => {
@@ -101,7 +96,7 @@ export function DailyPage() {
           {teams.length > 1 && (
             <div className="flex rounded-[9px] bg-chip p-[3px]">
               {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
-                <button key={o.id ?? 'all'} onClick={() => { setChose(true); setTeam(o.id) }}
+                <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)}
                   className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
               ))}
             </div>

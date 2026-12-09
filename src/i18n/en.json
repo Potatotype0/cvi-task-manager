@@ -320,7 +320,10 @@
     "loadLate": "{{n}} late",
     "loadFree": "Free",
     "subtaskGive": "Give to…",
-    "partOf": "Part of: {{name}}"
+    "partOf": "Part of: {{name}}",
+    "otherDate": "Set a different date",
+    "otherDateLabel": "Your date:",
+    "otherDateSave": "Use this date"
   },
   "activity": {
     "created": "created the task",
@@ -372,7 +375,8 @@
     "field_title": "title",
     "field_priority": "priority",
     "pickPerson": "Everyone",
-    "pickProject": "All projects"
+    "pickProject": "All projects",
+    "extension_changed": "{{name}} set a different date"
   },
   "people": {
     "title": "People",
@@ -702,6 +706,10 @@
     "remove": "Remove",
     "pathCopied": "File path copied",
     "noFiles": "No files chosen",
-    "tickHint": "Tick files from any folder, then press Done."
+    "tickHint": "Tick files from any folder, then press Done.",
+    "sortBy": "Sort:",
+    "sort_name": "Name",
+    "sort_size": "Size",
+    "sort_date": "Date"
   }
 }

@@ -324,7 +324,10 @@
     "loadLate": "{{n}} متأخرة",
     "loadFree": "متفرّغ",
     "subtaskGive": "أعطها لـ…",
-    "partOf": "جزء من: {{name}}"
+    "partOf": "جزء من: {{name}}",
+    "otherDate": "حدّد موعداً آخر",
+    "otherDateLabel": "الموعد الذي تحدده أنت:",
+    "otherDateSave": "اعتمد هذا الموعد"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -376,7 +379,8 @@
     "field_title": "العنوان",
     "field_priority": "الأولوية",
     "pickPerson": "كل الأشخاص",
-    "pickProject": "كل المشاريع"
+    "pickProject": "كل المشاريع",
+    "extension_changed": "{{name}} حدّد موعداً آخر"
   },
   "people": {
     "title": "الأشخاص",
@@ -726,6 +730,10 @@
     "remove": "إزالة",
     "pathCopied": "تم نسخ مسار الملف",
     "noFiles": "لا توجد ملفات مختارة",
-    "tickHint": "علّم الملفات من أي مجلد، ثم اضغط تم."
+    "tickHint": "علّم الملفات من أي مجلد، ثم اضغط تم.",
+    "sortBy": "ترتيب:",
+    "sort_name": "الاسم",
+    "sort_size": "الحجم",
+    "sort_date": "التاريخ"
   }
 }

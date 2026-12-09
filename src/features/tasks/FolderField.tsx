@@ -7,7 +7,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
+  ArrowDown, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
   Folder, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -20,7 +20,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
   browse, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, joinWin, normDrive,
-  pcloudConfigured, pcloudStatus, redirectUri, setDrive, setTop, type FileKind, type PcloudFile,
+  pcloudConfigured, pcloudStatus, redirectUri, setDrive, setTop, sortFiles, type FileKind, type PcloudFile, type SortBy,
 } from '@/lib/pcloud'
 import type { PickedFile } from './pcloudFilesApi'
 
@@ -59,6 +59,7 @@ export function FolderField({ value, onChange, onPick, onFiles, onBlur, placehol
 
 interface Crumb { id: number; name: string }
 
+
 export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }: {
   open: boolean; onOpenChange: (o: boolean) => void; onPick: (r: PickResult) => void; allowFiles?: boolean
 }) {
@@ -73,6 +74,8 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   const [busy, setBusy] = useState(false)
   const [signInError, setSignInError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Map<number, PickedFile>>(new Map())
+  // Files sorted by name (A→Z), size (big first) or date (newest first); a second tap flips it.
+  const [sort, setSort] = useState<{ by: SortBy; flip: boolean }>({ by: 'name', flip: false })
 
   useEffect(() => { if (open) { setTrail([]); setQ(''); setSignInError(null); setPicked(new Map()); setFromRoot(false) } }, [open])
 
@@ -123,7 +126,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
 
   const match = (name: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
   const shown = (data?.folders ?? []).filter((f) => match(f.name))
-  const shownFiles = (data?.files ?? []).filter((f) => match(f.name))
+  const shownFiles = sortFiles((data?.files ?? []).filter((f) => match(f.name)), sort.by, sort.flip)
   const Next = ChevronRight
   const ready = connected && !expired
 
@@ -179,7 +182,17 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
             <Search className="size-4 text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
           </div>
-          {allowFiles && <p className="-mt-1 text-xs text-muted">{t('folder.tickHint')}</p>}
+          <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            {allowFiles && <span className="me-auto">{t('folder.tickHint')}</span>}
+            <span>{t('folder.sortBy')}</span>
+            {(['name', 'size', 'date'] as const).map((by) => (
+              <button key={by} type="button" onClick={() => setSort((s) => ({ by, flip: s.by === by ? !s.flip : false }))}
+                className={cn('press inline-flex h-7 items-center gap-1 rounded-md px-2', sort.by === by ? 'bg-fg text-bg' : 'bg-raised hover:text-fg')}>
+                {t(`folder.sort_${by}`)}
+                {sort.by === by && (sort.flip ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+              </button>
+            ))}
+          </div>
           <div className="scrollbar-thin h-[340px] overflow-y-auto rounded-lg border border-border">
             {isFetching && !data ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
               : error ? <p className="p-4 text-sm text-accent-ink">{t(errWord === 'outside' ? 'folder.outside' : 'folder.loadFailed')}</p>

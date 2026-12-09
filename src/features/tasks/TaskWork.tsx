@@ -14,7 +14,7 @@ import { acceptFor, fileMatches } from '@/lib/fileTypes'
 import { DuePicker } from './DuePicker'
 import {
   DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useDecideExtension, useDeliverables, useExtensions,
-  useRemoveDeliverable, useRequestExtension, type DeliverableKind,
+  useRemoveDeliverable, useRequestExtension, useSetExtensionDate, type DeliverableKind,
 } from './workApi'
 
 const box = 'rounded-[10px] bg-surface p-4 shadow-[0_0_0_1px_hsl(var(--line))]'
@@ -33,6 +33,10 @@ export function DeadlineBanner({ task }: { task: Task }) {
   const ack = useAcknowledge()
   const { data: extensions = [] } = useExtensions(task.id)
   const decide = useDecideExtension(task.id)
+  const setDate = useSetExtensionDate(task.id)
+  // The request the manager is answering with their own date, and that date.
+  const [otherFor, setOtherFor] = useState<string | null>(null)
+  const [otherDue, setOtherDue] = useState<string | null>(null)
   const ask = useRequestExtension(task.id)
   const [asking, setAsking] = useState(false)
   const [newDue, setNewDue] = useState<string | null>(null)
@@ -92,8 +96,20 @@ export function DeadlineBanner({ task }: { task: Task }) {
           {isGiver && (
             <>
               <Button variant="ink" onClick={() => decide.mutate({ id: e.id, approve: true })}>{t('task.approveExtension')}</Button>
+              <Button variant="ghost" onClick={() => { setOtherFor(e.id); setOtherDue(task.due_at) }}>{t('task.otherDate')}</Button>
               <Button variant="ghost" onClick={() => decide.mutate({ id: e.id, approve: false })}>{t('task.declineExtension')}</Button>
             </>
+          )}
+          {isGiver && otherFor === e.id && (
+            <div className="flex w-full flex-wrap items-center gap-2 border-t border-border pt-2">
+              <span className="text-xs text-muted">{t('task.otherDateLabel')}</span>
+              <div className="min-w-[220px] flex-1"><DuePicker value={otherDue} onChange={setOtherDue} /></div>
+              <Button variant="ink" disabled={!otherDue || setDate.isPending}
+                onClick={() => otherDue && setDate.mutate({ id: e.id, due: otherDue }, { onSuccess: () => setOtherFor(null) })}>
+                {t('task.otherDateSave')}
+              </Button>
+              <Button variant="ghost" onClick={() => setOtherFor(null)}>{t('common.cancel')}</Button>
+            </div>
           )}
         </div>
       ))}
