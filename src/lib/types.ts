@@ -83,6 +83,9 @@ export interface Task {
   /** Where this task's files are in pCloud (path or share link). */
   folder_path?: string | null
   folder_id?: number | null
+  /** The doer's note from the latest hand-in (0025). */
+  handin_note?: string | null
+  handed_in_at?: string | null
   start_date: string | null
   due_date: string | null
   due_at: string | null

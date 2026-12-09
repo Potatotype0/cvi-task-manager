@@ -19,6 +19,7 @@ import { canAssignOthers, canAssignTo, canBeReviewer, canManageTask, canReview }
 import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
+import { HandInDialog, HandInSummary } from './HandIn'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { Overtime } from './Overtime'
 import { TaskWhere } from './TaskWhere'
@@ -269,6 +270,7 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   const [comment, setComment] = useState('')
   // Marked-up pictures that go back with the note (uploaded when it is sent).
   const [pictures, setPictures] = useState<File[]>([])
+  const [handingIn, setHandingIn] = useState(false)
   const upload = useUploadAttachments(task.id)
   const sendBack = async () => {
     const images = pictures.length ? await upload.mutateAsync(pictures) : []
@@ -305,6 +307,7 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
             </>
           )}
         </div>
+        <HandInSummary task={task} />
         {asking && (
           <div className="flex flex-col gap-2">
             <textarea autoFocus value={comment} onChange={(e) => setComment(e.target.value)} dir="auto" placeholder={t('task.changesComment')}
@@ -325,16 +328,20 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   }
   if (task.status === 'in_review') {
     return (
-      <div className="flex items-center gap-3 rounded-[10px] border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
-        <StatusIcon status="in_review" size={20} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}
+      <div className="flex flex-col gap-3 rounded-[10px] border border-info/25 bg-info-soft px-4 py-3">
+        <span className="flex items-center gap-3 text-sm text-info"><StatusIcon status="in_review" size={20} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}</span>
+        <HandInSummary task={task} />
       </div>
     )
   }
   if (task.status === 'done') {
     return (
-      <div className="flex items-center gap-3 rounded-[10px] border border-border bg-raised px-4 py-3 text-sm">
-        <StatusIcon status="done" size={20} /> <span className="flex-1">{t('task.isDone')}</span>
-        {isWorker && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: task.id, patch: { status: 'in_progress' } })}>{t('task.reopen')}</Button>}
+      <div className="flex flex-col gap-3 rounded-[10px] border border-border bg-raised px-4 py-3 text-sm">
+        <span className="flex items-center gap-3">
+          <StatusIcon status="done" size={20} /> <span className="flex-1">{t('task.isDone')}</span>
+          {isWorker && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: task.id, patch: { status: 'in_progress' } })}>{t('task.reopen')}</Button>}
+        </span>
+        <HandInSummary task={task} />
       </div>
     )
   }
@@ -352,11 +359,11 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
             {blocked ? t('task.finishItemsFirst') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
           </span>
         </span>
-        <Button variant="primary" disabled={blocked || update.isPending}
-          onClick={() => update.mutate({ id: task.id, patch: { status: task.approval_required ? 'in_review' : 'done' } })}>
+        <Button variant="primary" disabled={blocked} onClick={() => setHandingIn(true)}>
           {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
         </Button>
       </div>
+      <HandInDialog task={task} open={handingIn} onOpenChange={setHandingIn} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 /** Parts of the task window: deadline + "Got it", extensions, hand-ins, file types. */
-import { Camera, Check, Clock, FileUp, Link2, PenLine, Trash2 } from 'lucide-react'
+import { Camera, Check, Clock, FileUp, Folder, Link2, PenLine, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/bits'
@@ -177,8 +177,11 @@ export function Deliverables({ task }: { task: Task }) {
   const isAssignee = assigneeIds(task).includes(me.id)
   if (!needs.length && !items.length) return null
   const has = (k: DeliverableKind) => items.some((d) => d.kind === k)
-  // A pCloud link handed in as the file counts for any type.
-  const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && (d.attachments ? fileMatches(d.attachments.name, ft) : !!d.link))
+  // A pCloud link or folder handed in as the file counts for any type; a pCloud file counts for its own type.
+  const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && (
+    d.attachments ? fileMatches(d.attachments.name, ft)
+    : d.pcloud_id != null ? (d.pcloud_is_folder || fileMatches(d.name ?? d.path ?? '', ft))
+    : !!d.link))
   const bigFiles = types.some((ft) => BIG_FILE_TYPES.includes(ft))
   const onFiles = (files?: FileList | null) => { for (const f of Array.from(files ?? [])) add.mutate({ kind: 'file', file: f }) }
 
@@ -201,9 +204,10 @@ export function Deliverables({ task }: { task: Task }) {
       <ul className="mb-3 flex flex-col gap-1.5">
         {items.map((d) => (
           <li key={d.id} className="flex items-center gap-2 rounded-md bg-raised px-3 py-2 text-sm">
-            {d.kind === 'link' ? <Link2 className="size-4" /> : d.kind === 'file' ? <FileUp className="size-4" /> : <PenLine className="size-4" />}
+            {d.pcloud_is_folder ? <Folder className="size-4" /> : d.kind === 'link' ? <Link2 className="size-4" /> : d.kind === 'file' ? <FileUp className="size-4" /> : <PenLine className="size-4" />}
             <span className="bidi min-w-0 flex-1 truncate">
-              {d.kind === 'link' ? <a href={d.link ?? '#'} target="_blank" rel="noreferrer" className="underline">{d.link}</a>
+              {d.pcloud_id != null ? <span dir="ltr" className="font-mono text-[12px]" title={d.path ?? ''}>{d.path}</span>
+                : d.kind === 'link' ? <a href={d.link ?? '#'} target="_blank" rel="noreferrer" className="underline">{d.link}</a>
                 : d.kind === 'file' ? (d.attachments?.name ?? <a href={d.link ?? '#'} target="_blank" rel="noreferrer" className="underline">{d.link}</a>) : d.answer}
             </span>
             {d.created_by === me.id && task.status !== 'done' && (

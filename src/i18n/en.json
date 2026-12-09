@@ -764,5 +764,19 @@
     "addPicture": "Add a marked picture",
     "fromDevice": "From device or camera",
     "savedToFiles": "Marked picture saved to the task's files"
+  },
+  "handin": {
+    "title": "Send for review",
+    "titleDone": "Finish the task",
+    "where": "Where is the finished work in pCloud?",
+    "choose": "Choose from pCloud",
+    "whereHint": "Pick the folder or files with your work, so the reviewer can open them straight away. Optional.",
+    "whereHintNeeded": "This task needs a file: pick the folder or files with your work.",
+    "needFile": "Pick where the work is in pCloud, or upload a file under Hand-in first.",
+    "note": "Note for the reviewer",
+    "notePlaceholder": "What did you do? Anything the reviewer should look at? (optional)",
+    "handedIn": "Handed in",
+    "sentToast": "Sent for review",
+    "doneToast": "Task finished"
   }
 }

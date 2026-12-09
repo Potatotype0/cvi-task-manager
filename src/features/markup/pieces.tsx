@@ -12,6 +12,7 @@ import { isPicture, pcloudImage } from '@/lib/pcloud'
 import type { Attachment } from '@/lib/types'
 import { useAttachments, useSignedUrls } from '@/features/tasks/api'
 import { useTaskPcloudFiles } from '@/features/tasks/pcloudFilesApi'
+import { useDeliverables } from '@/features/tasks/workApi'
 import { MarkupEditor, type MarkupSource } from './MarkupEditor'
 
 export const isImageFile = (a: Pick<Attachment, 'mime' | 'name'>) =>
@@ -43,7 +44,13 @@ export function ReviewPictures({ taskId, files, onChange }: { taskId: string; fi
   const { data: attachments = [] } = useAttachments(taskId)
   const { data: cloud = [] } = useTaskPcloudFiles(taskId)
   const pictures = attachments.filter(isImageFile)
-  const cloudPictures = cloud.filter((f) => isPicture(f.ext))
+  const { data: handed = [] } = useDeliverables(taskId)
+  // pCloud pictures given with the task, plus any the doer handed in.
+  const cloudPictures = [
+    ...cloud.filter((f) => isPicture(f.ext)),
+    ...handed.filter((d) => d.pcloud_id != null && !d.pcloud_is_folder && isPicture(d.ext ?? ''))
+      .map((d) => ({ file_id: Number(d.pcloud_id), name: d.name ?? '', path: d.path ?? '', ext: d.ext ?? '' })),
+  ].filter((f, i, all) => all.findIndex((o) => o.file_id === f.file_id) === i)
   const urls = useSignedUrls(pictures.map((p) => p.path))
   const previews = usePreviews(files)
 

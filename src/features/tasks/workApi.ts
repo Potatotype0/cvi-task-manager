@@ -21,7 +21,12 @@ export interface Deliverable {
   id: string; task_id: string; kind: DeliverableKind; link: string | null; answer: string | null
   attachment_id: string | null; created_by: string | null; created_at: string
   attachments?: { name: string; path: string } | null
+  /** Handed in through pCloud (0025): a folder or a file, with its P: path. */
+  pcloud_id?: number | null; pcloud_is_folder?: boolean; path?: string | null; name?: string | null; ext?: string | null; size?: number | null
 }
+
+/** One pCloud place in a hand-in. */
+export interface HandInItem { id: number; folder: boolean; path: string; name: string; ext?: string; size?: number }
 
 export interface ExtensionRequest {
   id: string; task_id: string; requested_by: string | null; new_due_at: string; reason: string
@@ -131,6 +136,19 @@ export function useRemoveDeliverable(taskId: string) {
     mutationFn: async (id: string) => { ok(await supabase.from('task_deliverables').delete().eq('id', id)) },
     onError: fail,
     onSettled: () => refresh(taskId),
+  })
+}
+
+/** Hand in: where the work is in pCloud plus a note, then off to review (or done). */
+export function useHandIn(taskId: string) {
+  const refresh = useRefresh()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ note, items }: { note: string; items: HandInItem[] }) =>
+      ok(await supabase.rpc('hand_in', { p_task: taskId, p_note: note.trim() || null, p_items: items })) as string,
+    onSuccess: (status) => toast.success(i18n.t(status === 'done' ? 'handin.doneToast' : 'handin.sentToast')),
+    onError: fail,
+    onSettled: () => { refresh(taskId); qc.invalidateQueries({ queryKey: ['comments', taskId] }) },
   })
 }
 
