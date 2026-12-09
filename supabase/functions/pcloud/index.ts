@@ -119,8 +119,9 @@ Deno.serve(async (req) => {
   const { data: me } = await server.from('profiles').select('role, active').eq('id', who.user.id).maybeSingle()
   if (!me?.active) return reply({ error: 'signed-out' }, 401)
 
-  const { data: cfg } = await server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle()
-  if (!cfg) return reply({ error: 'not-connected', detail: 'no company connection saved' }, 409)
+  const { data: cfg, error: cfgErr } = await server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle()
+  if (cfgErr) console.error('pcloud config', cfgErr)
+  if (!cfg) return reply({ error: 'not-connected', detail: cfgErr ? `config: ${cfgErr.code ?? ''} ${cfgErr.message}` : 'no company connection saved' }, 409)
   const top = Number(cfg.top_folder_id) || 0
 
   const api = async (method: string, params: Record<string, string | number>) => {
