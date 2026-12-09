@@ -19,8 +19,9 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
-  browse, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, joinWin, normDrive,
-  pcloudConfigured, pcloudStatus, redirectUri, setDrive, setTop, sortFiles, type FileKind, type PcloudFile, type SortBy,
+  browse, cachedFolder, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, joinWin, NO_FILTERS, normDrive,
+  pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, toWinPath,
+  type FileKind, type PcloudFile, type PcloudItem, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
 import type { PickedFile } from './pcloudFilesApi'
 
@@ -59,6 +60,18 @@ export function FolderField({ value, onChange, onPick, onFiles, onBlur, placehol
 
 interface Crumb { id: number; name: string }
 
+/** Is a pCloud path inside the top folder? ('/' = everything.) */
+const withinTop = (path: string, top: string) => top === '/' || path === top || path.startsWith(`${top}/`)
+
+/** A small drop-down for one filter (type, size or date). */
+function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: (readonly [string, string])[] }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}
+      className={cn('h-7 rounded-md border border-line bg-surface px-2 text-xs', value !== 'all' && value !== '0' ? 'border-fg text-fg' : 'text-muted')}>
+      {options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+    </select>
+  )
+}
 
 export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }: {
   open: boolean; onOpenChange: (o: boolean) => void; onPick: (r: PickResult) => void; allowFiles?: boolean
@@ -79,19 +92,52 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
 
   useEffect(() => { if (open) { setTrail([]); setQ(''); setSignInError(null); setPicked(new Map()); setFromRoot(false) } }, [open])
 
+  const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS)
+  // The search waits a moment after typing stops.
+  const [dq, setDq] = useState('')
+  useEffect(() => { const id = setTimeout(() => setDq(q), 250); return () => clearTimeout(id) }, [q])
+
   const connected = !!status.data?.connected
   const here = trail.length ? trail[trail.length - 1].id : undefined
-  const { data, isFetching, error } = useQuery({
+  const topCloud = fromRoot ? '/' : (status.data?.top_cloud_path || '/')
+  const hereId = here ?? (fromRoot ? 0 : status.data?.top_folder_id ?? 0)
+  // The folder from the copy in the database: shows at once while pCloud is asked for the latest.
+  const cache = useQuery({
+    queryKey: ['pcloud-cache', hereId], enabled: open && connected, staleTime: 0, retry: false,
+    queryFn: () => cachedFolder(hereId),
+  })
+  const live = useQuery({
     queryKey: ['pcloud', fromRoot ? 'root' : 'top', here ?? 'start'], enabled: open && connected, staleTime: 60_000, retry: false,
     queryFn: () => browse(here, fromRoot),
   })
-  const errWord = (error as Error | null)?.message
+  const data = live.data ?? cache.data ?? undefined
+  const isFetching = live.isFetching
+  const error = live.data || cache.data ? null : live.error
+  const errWord = (live.error as Error | null)?.message
   const expired = errWord === 'token-expired' || errWord === 'not-connected'
+
+  // The open folder as a pCloud path (search and filters look here and in every folder below).
+  const hereCloud = trail.length
+    ? `${topCloud === '/' ? '' : topCloud}/${trail.map((c) => c.name).join('/').replace(/\\/g, '/')}`
+    : topCloud
+  // Search the copy once two letters are typed, or a type / size / date filter is set.
+  const filtered = filters.kind !== 'all' || filters.size !== 'all' || filters.days !== 0
+  const searching = dq.trim().length >= 2 || filtered
+  const results = useQuery({
+    queryKey: ['pcloud-search', dq.trim(), filters, sort, hereCloud], enabled: open && connected && searching, staleTime: 30_000, retry: false,
+    queryFn: () => searchItems(dq, filters, sort.by, sort.flip, hereCloud),
+  })
+  const found = (results.data ?? []).filter((r) => withinTop(r.path, topCloud))
 
   const base = fromRoot ? (normDrive(drive) || 'P:') : (status.data?.top_path || normDrive(drive) || 'P:')
   const names = trail.map((c) => c.name)
   const herePath = joinWin(base, names)
   const filePath = (name: string) => joinWin(base, [...names, name])
+  /** Open a folder found by search: one crumb holding its path below the top. */
+  const openFound = (r: PcloudItem) => {
+    const rel = r.path.slice(topCloud === '/' ? 1 : topCloud.length + 1).split('/').filter(Boolean)
+    setTrail([{ id: r.item_id, name: rel.join('\\') }]); setQ(''); setDq('')
+  }
 
   const signIn = async () => {
     setBusy(true); setSignInError(null)
@@ -101,7 +147,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   }
   const makeTop = async () => {
     try {
-      await setTop(here ?? 0, here ? herePath : null)
+      await setTop(here ?? hereId, here || hereId ? herePath : null, hereCloud)
       toast.success(t('folder.topSet'))
       await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] })
       setFromRoot(false); setTrail([])
@@ -112,10 +158,10 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
     catch { toast.error(t('folder.err.other')) }
   }
 
-  const toggle = (f: PcloudFile) => setPicked((m) => {
+  const toggle = (f: PcloudFile, path = filePath(f.name)) => setPicked((m) => {
     const n = new Map(m)
     if (n.has(f.id)) n.delete(f.id)
-    else n.set(f.id, { file_id: f.id, name: f.name, path: filePath(f.name), ext: f.ext, size: f.size })
+    else n.set(f.id, { file_id: f.id, name: f.name, path, ext: f.ext, size: f.size })
     return n
   })
   const files = [...picked.values()]
@@ -124,9 +170,8 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
     onOpenChange(false)
   }
 
-  const match = (name: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
-  const shown = (data?.folders ?? []).filter((f) => match(f.name))
-  const shownFiles = sortFiles((data?.files ?? []).filter((f) => match(f.name)), sort.by, sort.flip)
+  const shown = data?.folders ?? []
+  const shownFiles = sortFiles(data?.files ?? [], sort.by, sort.flip)
   const Next = ChevronRight
   const ready = connected && !expired
 
@@ -177,10 +222,24 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
                 </button>
               </span>
             ))}
+            {isFetching && data && <Loader2 className="ms-1 size-3.5 animate-spin text-subtle" aria-label={t('folder.updating')} />}
           </nav>
           <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3">
             <Search className="size-4 text-muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('folder.searchAll')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
+            {q && <button type="button" aria-label={t('folder.clear')} onClick={() => { setQ(''); setDq('') }} className="text-muted hover:text-fg"><X className="size-4" /></button>}
+          </div>
+          {/* Type, size and date: narrow the open folder or the search */}
+          <div className="-mt-1 flex flex-wrap items-center gap-1.5">
+            <FilterSelect value={filters.kind} onChange={(kind) => setFilters((x) => ({ ...x, kind: kind as SearchFilters['kind'] }))}
+              options={(['all', 'revit', 'cad', '3d', 'design', 'pdf', 'slides', 'sheet', 'doc', 'image', 'video', 'archive'] as const).map((k) => [k, t(`folder.kind_${k}`)])} />
+            <FilterSelect value={filters.size} onChange={(size) => setFilters((x) => ({ ...x, size: size as SizeBand }))}
+              options={(['all', 'small', 'mid', 'big'] as const).map((k) => [k, t(`folder.size_${k}`)])} />
+            <FilterSelect value={String(filters.days)} onChange={(d) => setFilters((x) => ({ ...x, days: Number(d) as SearchFilters['days'] }))}
+              options={(['0', '7', '30', '365'] as const).map((k) => [k, t(`folder.days_${k}`)])} />
+            {(filtered || q) && (
+              <button type="button" onClick={() => { setFilters(NO_FILTERS); setQ(''); setDq('') }} className="text-xs text-muted hover:text-fg">{t('folder.clearSearch')}</button>
+            )}
           </div>
           <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
             {allowFiles && <span className="me-auto">{t('folder.tickHint')}</span>}
@@ -194,7 +253,31 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
             ))}
           </div>
           <div className="scrollbar-thin h-[340px] overflow-y-auto rounded-lg border border-border">
-            {isFetching && !data ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
+            {searching ? (
+              results.isLoading ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
+              : results.error ? <p className="p-4 text-sm text-accent-ink">{t('folder.loadFailed')}</p>
+              : <>
+                <p className="sticky top-0 z-[1] border-b border-border/70 bg-surface/95 px-3 py-1.5 text-xs text-muted">
+                  {t('folder.results', { count: found.length })}{!status.data?.indexed_at && <> · {t('folder.indexing')}</>}
+                </p>
+                {found.length === 0 ? <p className="p-4 text-sm text-muted">{t('folder.noMatch')}</p> : found.map((r) => r.kind === 'folder' ? (
+                  <button key={`d${r.item_id}`} type="button" onClick={() => openFound(r)}
+                    className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2 text-start text-sm last:border-0 hover:bg-raised">
+                    <Folder className="size-4 shrink-0 text-muted" />
+                    <span className="min-w-0 flex-1">
+                      <span className="bidi block truncate">{r.name}</span>
+                      <span dir="ltr" className="block truncate text-start font-mono text-[11px] text-subtle">{toWinPath(r.path, normDrive(drive) || 'P:')}</span>
+                    </span>
+                    <ChevronLeft className="size-4 text-subtle ltr:hidden" /><ChevronRight className="size-4 text-subtle rtl:hidden" />
+                  </button>
+                ) : (
+                  <FileRow key={`f${r.item_id}`} file={{ id: r.item_id, name: r.name, ext: r.ext, size: r.size, modified: r.modified }}
+                    sub={toWinPath(r.path.slice(0, r.path.lastIndexOf('/')) || '/', normDrive(drive) || 'P:')}
+                    checked={picked.has(r.item_id)}
+                    onToggle={allowFiles ? () => toggle({ id: r.item_id, name: r.name, ext: r.ext, size: r.size, modified: r.modified }, toWinPath(r.path, normDrive(drive) || 'P:')) : undefined} />
+                ))}
+              </>
+            ) : isFetching && !data ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
               : error ? <p className="p-4 text-sm text-accent-ink">{t(errWord === 'outside' ? 'folder.outside' : 'folder.loadFailed')}</p>
               : shown.length + shownFiles.length === 0 ? <p className="p-4 text-sm text-muted">{t(q ? 'folder.noMatch' : 'folder.empty')}</p>
               : <>
@@ -276,7 +359,7 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
 
 /** A file inside the folder; with onToggle it can be ticked. */
-function FileRow({ file, checked, onToggle }: { file: PcloudFile; checked: boolean; onToggle?: () => void }) {
+function FileRow({ file, checked, onToggle, sub }: { file: PcloudFile; checked: boolean; onToggle?: () => void; sub?: string }) {
   const kind = fileKind(file.ext)
   const Icon = ICON[kind]
   const Row = onToggle ? 'button' : 'div'
@@ -289,7 +372,12 @@ function FileRow({ file, checked, onToggle }: { file: PcloudFile; checked: boole
           checked ? 'border-fg bg-fg text-bg' : 'border-line bg-surface')}>{checked && <Check className="size-3" strokeWidth={3} />}</span>
       )}
       <Icon className={cn('size-4 shrink-0', isDrawing(kind) ? 'text-fg' : 'text-subtle')} />
-      <span dir="ltr" className={cn('bidi flex-1 truncate text-start', checked ? 'text-fg' : 'text-muted')}>{file.name}</span>
+      {sub ? (
+        <span className="min-w-0 flex-1">
+          <span dir="ltr" className={cn('bidi block truncate text-start', checked ? 'text-fg' : 'text-muted')}>{file.name}</span>
+          <span dir="ltr" className="block truncate text-start font-mono text-[11px] text-subtle">{sub}</span>
+        </span>
+      ) : <span dir="ltr" className={cn('bidi flex-1 truncate text-start', checked ? 'text-fg' : 'text-muted')}>{file.name}</span>}
       <FileBadge ext={file.ext} />
       <span dir="ltr" className="hidden w-16 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(file.size)}</span>
       <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{shortDate(file.modified)}</span>

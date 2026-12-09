@@ -41,8 +41,8 @@ describe('company pCloud connection', () => {
     await expect(as(db, u.admin, `select public.admin_set_pcloud('tok-1234567890', 'evil.example.com')`)).rejects.toThrow(/check/)
   })
   it('the admin sets the top folder; everyone sees where it is', async () => {
-    await expect(as(db, u.m1, `select public.admin_set_pcloud_top(55, 'P:\\Projects')`)).rejects.toThrow(/Admin only/)
-    await as(db, u.admin, `select public.admin_set_pcloud_top(55, 'P:\\Projects')`)
+    await expect(as(db, u.m1, `select public.admin_set_pcloud_top(55, 'P:\\Projects', '/Projects')`)).rejects.toThrow(/Admin only/)
+    await as(db, u.admin, `select public.admin_set_pcloud_top(55, 'P:\\Projects', '/Projects')`)
     const [s] = await as<{ top_folder_id: string; top_path: string }>(db, u.m2, `select * from public.pcloud_status()`)
     expect(Number(s.top_folder_id)).toBe(55)
     expect(s.top_path).toBe('P:\\Projects')

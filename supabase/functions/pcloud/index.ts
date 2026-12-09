@@ -53,6 +53,32 @@ export async function insideTop(folderId: number, top: number, parentOf: (id: nu
   return false
 }
 
+/** '/' + 'Meow City' → '/Meow City';  '/Meow City' + 'Plan.rvt' → '/Meow City/Plan.rvt'. */
+export const childPath = (parent: string, name: string) => `${parent === '/' ? '' : parent}/${name}`
+
+/** Is a path the top folder or inside it? ('/' = the whole pCloud.) */
+export const withinTop = (path: string, top: string) => top === '/' || path === top || path.startsWith(`${top}/`)
+
+export interface ItemRow {
+  kind: 'folder' | 'file'; item_id: number; parent_id: number; name: string
+  ext: string; size: number; modified: string | null; path: string
+}
+
+/** Everything under a folder listing (one level, or the whole tree when listed with recursive=1). */
+export function flattenTree(m: PcloudItem & { contents?: PcloudItem[] }, path: string, out: ItemRow[] = []): ItemRow[] {
+  const parent = m.folderid ?? 0
+  for (const c of (m.contents ?? []) as (PcloudItem & { contents?: PcloudItem[] })[]) {
+    const p = childPath(path, c.name)
+    out.push({
+      kind: c.isfolder ? 'folder' : 'file', item_id: (c.isfolder ? c.folderid : c.fileid) ?? 0, parent_id: parent,
+      name: c.name, ext: c.isfolder ? '' : fileExt(c.name), size: c.size ?? 0,
+      modified: c.modified ? new Date(c.modified).toISOString() : null, path: p,
+    })
+    if (c.isfolder && c.contents) flattenTree(c, p, out)
+  }
+  return out
+}
+
 /** Errors that mean the company key no longer works: the admin must connect again. */
 export const TOKEN_GONE = [1000, 2000, 2094, 2095]
 // ── end of core ──
@@ -67,9 +93,16 @@ const reply = (body: unknown, status = 200) =>
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const server = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
-// Folder → parent, remembered while this copy of the function is warm (folders rarely move).
-const parents = new Map<number, number | null>()
+/** Save rows into the copy (pcloud_items), 500 at a time. */
+async function save(rows: ItemRow[], seen: string) {
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await server.from('pcloud_items')
+      .upsert(rows.slice(i, i + 500).map((r) => ({ ...r, seen_at: seen })), { onConflict: 'kind,item_id' })
+    if (error) throw new Error(error.message)
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return reply('ok')
@@ -82,7 +115,7 @@ Deno.serve(async (req) => {
   const { data: me } = await server.from('profiles').select('role, active').eq('id', who.user.id).maybeSingle()
   if (!me?.active) return reply({ error: 'signed-out' }, 401)
 
-  const { data: cfg } = await server.from('pcloud_config').select('token, host, top_folder_id').eq('id', 1).maybeSingle()
+  const { data: cfg } = await server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle()
   if (!cfg) return reply({ error: 'not-connected' }, 409)
   const top = Number(cfg.top_folder_id) || 0
 
@@ -92,33 +125,69 @@ Deno.serve(async (req) => {
     if (j.result !== 0) throw Object.assign(new Error(`pcloud-${j.result}`), { code: j.result })
     return j
   }
-  const parentOf = async (id: number) => {
-    if (parents.has(id)) return parents.get(id)!
-    const j = await api('listfolder', { folderid: id, nofiles: 1 })
-    const p = j.metadata.parentfolderid ?? null
-    parents.set(id, p)
-    return p
+
+  /** A folder's pCloud path: from the copy when known, else by asking pCloud for its parents' names. */
+  const pathOf = async (id: number): Promise<string> => {
+    if (id === 0) return '/'
+    const { data } = await server.from('pcloud_items').select('path').eq('kind', 'folder').eq('item_id', id).maybeSingle()
+    if (data?.path) return data.path
+    const names: string[] = []
+    let cur: number | null = id
+    for (let i = 0; i < 64 && cur !== null && cur !== 0; i++) {
+      const j = await api('listfolder', { folderid: cur, nofiles: 1 })
+      names.unshift(j.metadata.name)
+      cur = j.metadata.parentfolderid ?? null
+    }
+    return `/${names.join('/')}`
   }
 
   let body: { action?: string; folderid?: number; fileid?: number; fromRoot?: boolean }
   try { body = await req.json() } catch { return reply({ error: 'bad-request' }, 400) }
 
   try {
+    // Where the top folder is, as a path (worked out once, then kept in the config).
+    let topPath: string = top === 0 ? '/' : cfg.top_cloud_path
+    if (!topPath) {
+      topPath = await pathOf(top)
+      await server.from('pcloud_config').update({ top_cloud_path: topPath }).eq('id', 1)
+    }
+
+    // Re-read the whole top folder in the background, at most once a day (claimed so it runs once).
+    const dayAgo = new Date(Date.now() - 24 * 3600e3).toISOString()
+    if (!cfg.indexed_at || cfg.indexed_at < dayAgo) {
+      const start = new Date().toISOString()
+      const { data: claimed } = await server.from('pcloud_config').update({ indexed_at: start }).eq('id', 1)
+        .or(`indexed_at.is.null,indexed_at.lt.${dayAgo}`).select('id')
+      if (claimed?.length) {
+        const job = (async () => {
+          const j = await api('listfolder', { folderid: top, recursive: 1 })
+          await save(flattenTree(j.metadata, topPath), start)
+          await server.from('pcloud_items').delete().lt('seen_at', start).like('path', topPath === '/' ? '/%' : `${topPath}/%`)
+        })().catch((e) => console.error('pcloud index', e))
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job)
+      }
+    }
+
     if (body.action === 'list') {
       const fromRoot = !!body.fromRoot && me.role === 'admin'
       const start = fromRoot ? 0 : top
       const id = Number.isFinite(body.folderid) ? Number(body.folderid) : start
-      if (!fromRoot && !(await insideTop(id, top, parentOf))) return reply({ error: 'outside' }, 403)
+      const path = id === top ? topPath : await pathOf(id)
+      if (!fromRoot && !withinTop(path, topPath)) return reply({ error: 'outside' }, 403)
       const j = await api('listfolder', { folderid: id })
-      const listing = toListing(j.metadata)
-      for (const f of listing.folders) parents.set(f.id, id)
-      return reply({ ...listing, atStart: id === start })
+      // Refresh this folder in the copy: its children now, minus whatever is gone.
+      const seen = new Date().toISOString()
+      const rows = flattenTree({ ...j.metadata, contents: (j.metadata.contents ?? []).map((c: PcloudItem) => ({ ...c, contents: undefined })) }, path)
+      if (id !== 0) rows.push({ kind: 'folder', item_id: id, parent_id: j.metadata.parentfolderid ?? 0, name: j.metadata.name, ext: '', size: 0, modified: null, path })
+      await save(rows, seen)
+      await server.from('pcloud_items').delete().eq('parent_id', id).lt('seen_at', seen)
+      return reply({ ...toListing(j.metadata), path, atStart: id === start })
     }
     if (body.action === 'link') {
       const fileid = Number(body.fileid)
       if (!Number.isFinite(fileid) || fileid <= 0) return reply({ error: 'bad-request' }, 400)
       const st = await api('stat', { fileid })
-      if (!(await insideTop(Number(st.metadata.parentfolderid ?? 0), top, parentOf))) return reply({ error: 'outside' }, 403)
+      if (!withinTop(await pathOf(Number(st.metadata.parentfolderid ?? 0)), topPath)) return reply({ error: 'outside' }, 403)
       const l = await api('getfilelink', { fileid, forcedownload: 1 })
       return reply({ url: `https://${l.hosts[0]}${l.path}`, name: st.metadata.name })
     }

@@ -46,3 +46,33 @@ describe('the Edge Function carries the same core', () => {
   })
 })
 
+
+describe('the copy of the tree', () => {
+  it('flattens a recursive listing with paths from the given folder', async () => {
+    const { flattenTree } = await import('../../supabase/functions/_shared/pcloudCore')
+    const rows = flattenTree({ isfolder: true, folderid: 1, name: 'Projects', contents: [
+      { isfolder: true, folderid: 2, name: 'Meow City', contents: [
+        { isfolder: false, fileid: 100, name: 'Plan.RVT', size: 5, modified: 'Wed, 09 Dec 2026 10:00:00 +0000' },
+      ] } as never,
+      { isfolder: false, fileid: 101, name: 'Brief.pdf' },
+    ] }, '/Projects')
+    expect(rows.map((r) => [r.kind, r.item_id, r.parent_id, r.path, r.ext])).toEqual([
+      ['folder', 2, 1, '/Projects/Meow City', ''],
+      ['file', 100, 2, '/Projects/Meow City/Plan.RVT', 'rvt'],
+      ['file', 101, 1, '/Projects/Brief.pdf', 'pdf'],
+    ])
+    expect(rows[1].modified).toBe('2026-12-09T10:00:00.000Z')
+  })
+  it('from the root the paths start with a single slash', async () => {
+    const { childPath, flattenTree } = await import('../../supabase/functions/_shared/pcloudCore')
+    expect(childPath('/', 'A')).toBe('/A')
+    expect(flattenTree({ isfolder: true, folderid: 0, name: '/', contents: [{ isfolder: true, folderid: 5, name: 'A' }] }, '/')[0].path).toBe('/A')
+  })
+  it('inside the top folder, and not a folder that merely starts the same', async () => {
+    const { withinTop } = await import('../../supabase/functions/_shared/pcloudCore')
+    expect(withinTop('/Projects', '/Projects')).toBe(true)
+    expect(withinTop('/Projects/Meow', '/Projects')).toBe(true)
+    expect(withinTop('/Projects-old', '/Projects')).toBe(false)
+    expect(withinTop('/Accounts', '/')).toBe(true)
+  })
+})

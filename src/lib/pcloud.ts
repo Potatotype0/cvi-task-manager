@@ -22,8 +22,17 @@ const FUNCTION_NAME = (import.meta.env.VITE_PCLOUD_FUNCTION as string | undefine
 
 export interface PcloudFolder { id: number; name: string }
 export interface PcloudFile { id: number; name: string; ext: string; size: number; modified: string | null }
-export interface PcloudListing { id: number; name: string; parentId: number | null; atStart: boolean; folders: PcloudFolder[]; files: PcloudFile[] }
-export interface PcloudStatus { connected: boolean; top_folder_id: number; top_path: string | null; connected_at: string | null }
+export interface PcloudListing { id: number; name: string; parentId: number | null; atStart?: boolean; path?: string; folders: PcloudFolder[]; files: PcloudFile[] }
+export interface PcloudStatus {
+  connected: boolean; top_folder_id: number; top_path: string | null
+  /** The top folder as a pCloud path ('/' = all of it). */
+  top_cloud_path: string | null
+  /** When the whole tree was last read into the copy (search needs it). */
+  indexed_at: string | null
+  connected_at: string | null
+}
+/** One row of the copy of the pCloud tree (0023). */
+export interface PcloudItem { kind: 'folder' | 'file'; item_id: number; parent_id: number | null; name: string; ext: string; size: number; modified: string | null; path: string }
 
 export const redirectUri = () => `${location.origin}/pcloud-callback.html`
 
@@ -106,7 +115,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export async function pcloudStatus(): Promise<PcloudStatus> {
   const { data, error } = await supabase.rpc('pcloud_status')
   if (error) throw error
-  const r = (Array.isArray(data) ? data[0] : data) ?? { connected: false, top_folder_id: 0, top_path: null, connected_at: null }
+  const r = (Array.isArray(data) ? data[0] : data) ?? { connected: false, top_folder_id: 0, top_path: null, top_cloud_path: null, indexed_at: null, connected_at: null }
   return { ...r, top_folder_id: Number(r.top_folder_id) || 0 }
 }
 
@@ -114,11 +123,61 @@ export async function pcloudStatus(): Promise<PcloudStatus> {
 export const browse = (folderid?: number, fromRoot = false) =>
   call<PcloudListing>({ action: 'list', ...(folderid !== undefined ? { folderid } : {}), fromRoot })
 
+const ITEM_COLS = 'kind, item_id, parent_id, name, ext, size, modified, path'
+const asItem = (r: PcloudItem): PcloudItem => ({ ...r, item_id: Number(r.item_id), parent_id: r.parent_id === null ? null : Number(r.parent_id), size: Number(r.size) })
+
+/** A folder from the copy, at once (null when it was never opened or read yet). */
+export async function cachedFolder(folderId: number): Promise<PcloudListing | null> {
+  const { data, error } = await supabase.from('pcloud_items').select(ITEM_COLS).eq('parent_id', folderId).limit(5000)
+  if (error || !data?.length) return null
+  const rows = (data as PcloudItem[]).map(asItem)
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true })
+  return {
+    id: folderId, name: '', parentId: null,
+    folders: rows.filter((r) => r.kind === 'folder').map((r) => ({ id: r.item_id, name: r.name })).sort(byName),
+    files: rows.filter((r) => r.kind === 'file').map((r) => ({ id: r.item_id, name: r.name, ext: r.ext, size: r.size, modified: r.modified })).sort(byName),
+  }
+}
+
+export type SizeBand = 'all' | 'small' | 'mid' | 'big'
+export interface SearchFilters { kind: FileKind | 'all'; size: SizeBand; days: 0 | 7 | 30 | 365 }
+export const NO_FILTERS: SearchFilters = { kind: 'all', size: 'all', days: 0 }
+const MB = 1024 * 1024
+const SIZE_BANDS: Record<Exclude<SizeBand, 'all'>, [number, number]> = { small: [0, 10 * MB], mid: [10 * MB, 100 * MB], big: [100 * MB, Number.MAX_SAFE_INTEGER] }
+
+/** Does a file pass the type / size / date filters? (Used on an open folder.) */
+export function passes(f: { ext: string; size: number; modified: string | null }, x: SearchFilters, now = Date.now()) {
+  if (x.kind !== 'all' && fileKind(f.ext) !== x.kind) return false
+  if (x.size !== 'all') { const [lo, hi] = SIZE_BANDS[x.size]; if (f.size < lo || f.size >= hi) return false }
+  if (x.days && (!f.modified || Date.parse(f.modified) < now - x.days * 864e5)) return false
+  return true
+}
+
+/** The words of a search, each of which must appear in the name or the folders above it. */
+export const searchWords = (q: string) => q.trim().split(/\s+/).map((w) => w.replace(/[%_\\]/g, '')).filter(Boolean).slice(0, 6)
+
+/** Search the whole copy: every word in the path (name, numbers, folders), plus type, size and date. */
+export async function searchItems(q: string, x: SearchFilters, by: SortBy, flip: boolean, under = '/'): Promise<PcloudItem[]> {
+  let qb = supabase.from('pcloud_items').select(ITEM_COLS)
+  // Only the open folder and what is below it ('/' = everything).
+  if (under !== '/') qb = qb.like('path', `${under.replace(/[%_\\]/g, '\\$&')}/%`)
+  for (const w of searchWords(q)) qb = qb.ilike('path', `%${w}%`)
+  const onlyFiles = x.kind !== 'all' || x.size !== 'all' || x.days !== 0
+  if (onlyFiles) qb = qb.eq('kind', 'file')
+  if (x.kind !== 'all') qb = qb.in('ext', KINDS[x.kind as Exclude<FileKind, 'other'>] ?? [])
+  if (x.size !== 'all') { const [lo, hi] = SIZE_BANDS[x.size]; qb = qb.gte('size', lo).lt('size', hi) }
+  if (x.days) qb = qb.gte('modified', new Date(Date.now() - x.days * 864e5).toISOString())
+  const col = by === 'size' ? 'size' : by === 'date' ? 'modified' : 'name'
+  const { data, error } = await qb.order(col, { ascending: by === 'name' ? !flip : flip, nullsFirst: false }).limit(300)
+  if (error) throw error
+  return (data as PcloudItem[]).map(asItem)
+}
+
 /** A short-lived download link for one file. */
 export const downloadLink = (fileid: number) => call<{ url: string; name: string }>({ action: 'link', fileid })
 
-export async function setTop(folderId: number, path: string | null) {
-  const { error } = await supabase.rpc('admin_set_pcloud_top', { p_folder_id: folderId, p_path: path })
+export async function setTop(folderId: number, path: string | null, cloudPath: string | null) {
+  const { error } = await supabase.rpc('admin_set_pcloud_top', { p_folder_id: folderId, p_path: path, p_cloud_path: cloudPath })
   if (error) throw error
 }
 export async function disconnectCompany() {
