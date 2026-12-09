@@ -386,7 +386,7 @@
     "department": "القسم",
     "phone": "الهاتف",
     "password": "كلمة المرور",
-    "resetPassword": "كلمة مرور جديدة",
+    "resetPassword": "تغيير كلمة المرور",
     "deactivate": "إيقاف الوصول",
     "activate": "إعادة الوصول",
     "removed": "بلا وصول",
@@ -408,7 +408,11 @@
     "newLabel": "تصنيف جديد",
     "backup": "نسخة احتياطية",
     "backupHint": "ملف Excel بكل المهام والمشاريع والجولات والطلبات والأشخاص والسجل. الملفات والصور غير مشمولة. نزّله مرة كل شهر.",
-    "backupDownload": "تنزيل ملف Excel"
+    "backupDownload": "تنزيل ملف Excel",
+    "setPasswordFor": "كلمة مرور جديدة لـ {{name}}",
+    "newPassword": "اكتب كلمة المرور الجديدة",
+    "suggestPassword": "اقترح واحدة",
+    "passwordMin": "6 أحرف أو أرقام على الأقل. ستظهر لك في عمود كلمة المرور بعد الحفظ."
   },
   "bulk": {
     "selected": "تم تحديد {{n}}",

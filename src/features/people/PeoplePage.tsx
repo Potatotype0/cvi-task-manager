@@ -1,6 +1,6 @@
-import { Copy, Eye, EyeOff, KeyRound, ListPlus, Search, UserPlus } from 'lucide-react'
+import { Copy, Eye, EyeOff, KeyRound, ListPlus, Search, Shuffle, UserPlus } from 'lucide-react'
 import { LabelsAdmin, TeamChips } from './LabelsAdmin'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Avatar, InfoTip, Tag } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
@@ -33,10 +33,9 @@ export function PeoplePage() {
     return !s || p.full_name.toLowerCase().includes(s) || p.username.includes(s)
   })
 
-  const resetPassword = (p: Profile) => {
-    const password = makePassword()
-    setPw.mutate({ id: p.id, password }, { onSuccess: () => { setShown((s) => new Set(s).add(p.username)); toast.success(`${p.full_name}: ${password}`) } })
-  }
+  const [pwFor, setPwFor] = useState<Profile | null>(null)
+  const savePassword = (p: Profile, password: string) =>
+    setPw.mutate({ id: p.id, password }, { onSuccess: () => { setPwFor(null); setShown((s) => new Set(s).add(p.username)); toast.success(`${p.full_name}: ${password}`) } })
 
   return (
     <div className="mx-auto max-w-[1400px] px-3 py-6 sm:px-8">
@@ -103,7 +102,7 @@ export function PeoplePage() {
                   </td>
                   <td className="px-2">
                     <Menu trigger={<Button variant="ghost" size="icon"><KeyRound /></Button>}>
-                      <MenuItem onSelect={() => resetPassword(p)}><KeyRound /> {t('people.resetPassword')}</MenuItem>
+                      <MenuItem onSelect={() => setPwFor(p)}><KeyRound /> {t('people.resetPassword')}</MenuItem>
                       {p.active
                         ? <MenuItem danger onSelect={() => confirm(t('people.confirmDeactivate', { name: p.full_name })) && update.mutate({ id: p.id, active: false })}>{t('people.deactivate')}</MenuItem>
                         : <MenuItem onSelect={() => update.mutate({ id: p.id, active: true })}>{t('people.activate')}</MenuItem>}
@@ -121,7 +120,35 @@ export function PeoplePage() {
       <AddPersonDialog open={adding} onOpenChange={setAdding} onDone={setResults} />
       <ImportDialog open={importing} onOpenChange={setImporting} onDone={setResults} departments={departments} />
       <ResultsDialog results={results} onClose={() => setResults(null)} />
+      {pwFor && <PasswordDialog person={pwFor} saving={setPw.isPending} onClose={() => setPwFor(null)} onSave={(pw) => savePassword(pwFor, pw)} />}
     </div>
+  )
+}
+
+/** The admin types the new password (or takes a suggested one); at least 6 characters, the database checks too. */
+function PasswordDialog({ person, saving, onClose, onSave }: { person: Profile; saving: boolean; onClose: () => void; onSave: (pw: string) => void }) {
+  const { t } = useT()
+  const [pw, setPw] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  // Opened from the key menu, which takes focus back as it closes: put the cursor in the field after that.
+  useEffect(() => { const id = setTimeout(() => field.current?.focus(), 80); return () => clearTimeout(id) }, [])
+  const okLen = pw.trim().length >= 6
+  const save = () => okLen && !saving && onSave(pw.trim())
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={t('people.setPasswordFor', { name: person.full_name })}
+      footer={<>
+        <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="primary" onClick={save} disabled={!okLen || saving}>{t('common.save')}</Button>
+      </>}>
+      <Field label={t('people.newPassword')}>
+        <div className="flex gap-2">
+          <Input ref={field} dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()}
+            autoComplete="off" spellCheck={false} className="flex-1 font-mono" />
+          <Button variant="ghost" onClick={() => setPw(makePassword())} title={t('people.suggestPassword')}><Shuffle /> {t('people.suggestPassword')}</Button>
+        </div>
+      </Field>
+      <p className={cn('mt-2 text-xs', pw && !okLen ? 'text-accent-ink' : 'text-muted')}>{t('people.passwordMin')}</p>
+    </Dialog>
   )
 }
 

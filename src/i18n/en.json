@@ -382,7 +382,7 @@
     "department": "Department",
     "phone": "Phone",
     "password": "Password",
-    "resetPassword": "New password",
+    "resetPassword": "Change password",
     "deactivate": "Remove access",
     "activate": "Restore access",
     "removed": "No access",
@@ -404,7 +404,11 @@
     "newLabel": "New label",
     "backup": "Backup",
     "backupHint": "An Excel file with every task, project, round, request, person and history line. Files and photos are not included. Download it once a month.",
-    "backupDownload": "Download Excel file"
+    "backupDownload": "Download Excel file",
+    "setPasswordFor": "New password for {{name}}",
+    "newPassword": "Type the new password",
+    "suggestPassword": "Suggest one",
+    "passwordMin": "At least 6 characters. It shows in the Password column after saving."
   },
   "bulk": {
     "selected": "{{n}} selected",
