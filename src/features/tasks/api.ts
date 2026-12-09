@@ -5,6 +5,7 @@ import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
 import { prepareUpload } from './shrink'
 import { runOrQueue } from '@/features/offline/sync'
+import { addPcloudFiles, type PickedFile } from './pcloudFilesApi'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -98,6 +99,8 @@ export function useBulkUpdate() {
 
 export interface NewTask {
   title: string
+  /** pCloud files chosen in the New task window (saved after the task exists). */
+  pcloud_files?: PickedFile[]
   project_id?: string | null
   phase_id?: string | null
   parent_id?: string | null
@@ -125,12 +128,13 @@ export interface NewTask {
 export function useCreateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ assignees = [], owners = [], checklist = [], ...input }: NewTask) => {
+    mutationFn: async ({ assignees = [], owners = [], checklist = [], pcloud_files = [], ...input }: NewTask) => {
       const { data: u } = await supabase.auth.getUser()
       const task = ok(await supabase.from('tasks').insert({ ...input, assignee_id: assignees[0] ?? null, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
       // Several doers or people in charge: the whole team in one call.
       if (assignees.length > 1 || owners.length) ok(await supabase.rpc('set_task_team', { p_task: task.id, p_doers: assignees, p_owners: owners }))
       if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
+      if (pcloud_files.length) await addPcloudFiles(task.id, pcloud_files)
       return task
     },
     onError: fail,

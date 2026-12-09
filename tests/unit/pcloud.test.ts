@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The server calls go through Supabase; these tests only cover the parts that run in the page.
+const invoke = vi.fn()
+const rpc = vi.fn()
+vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke }, rpc } }))
+
 // A tiny localStorage / location so the module can run without a browser.
 const store = new Map<string, string>()
 beforeEach(() => {
-  store.clear()
+  store.clear(); invoke.mockReset(); rpc.mockReset()
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
   vi.stubGlobal('location', { origin: 'https://app.example' })
 })
@@ -17,6 +22,13 @@ describe('pCloud paths', () => {
     expect(toWinPath('/Meow City/03 Design', 'P:')).toBe('P:\\Meow City\\03 Design')
     expect(toWinPath('/', 'P:')).toBe('P:\\')
   })
+  it('builds the path from the top folder and the folders opened', async () => {
+    const { joinWin } = await load()
+    expect(joinWin('P:', [])).toBe('P:\\')
+    expect(joinWin('P:', ['Meow City', '03 Design'])).toBe('P:\\Meow City\\03 Design')
+    expect(joinWin('P:\\Projects\\', ['Meow City', 'Plan.rvt'])).toBe('P:\\Projects\\Meow City\\Plan.rvt')
+    expect(joinWin('P:\\Projects', [])).toBe('P:\\Projects')
+  })
   it('the drive letter can be changed and is tidied', async () => {
     const { getDrive, setDrive, toWinPath } = await load()
     expect(getDrive()).toBe('P:')
@@ -29,42 +41,21 @@ describe('pCloud paths', () => {
   })
 })
 
-describe('listing folders', () => {
-  const session = JSON.stringify({ token: 'tok', host: 'eapi.pcloud.com' })
-
-  it('lists folders then files, sorted, from the host pCloud gave', async () => {
-    store.set('cvi-pcloud', session)
-    const fetchMock = vi.fn(async () => ({ json: async () => ({ result: 0, metadata: { folderid: 0, path: '/', contents: [
-      { isfolder: true, folderid: 12, name: 'B 10', path: '/B 10' },
-      { isfolder: false, fileid: 5, name: 'Plan.RVT', size: 52428800, modified: 'Wed, 09 Dec 2026 10:00:00 +0000' },
-      { isfolder: false, fileid: 6, name: 'A.dwg', size: 2048 },
-      { isfolder: true, folderid: 11, name: 'B 2' },
-    ] } }) }))
-    vi.stubGlobal('fetch', fetchMock)
-    const { listFolders } = await load()
-    const r = await listFolders(0)
-    expect(r.folders.map((f) => f.name)).toEqual(['B 2', 'B 10'])
-    expect(r.folders[0].path).toBe('/B 2')
-    expect(r.files.map((f) => [f.name, f.ext])).toEqual([['A.dwg', 'dwg'], ['Plan.RVT', 'rvt']])
-    expect(r.files[1].modified).toBe('2026-12-09T10:00:00.000Z')
-    const url = (fetchMock.mock.calls[0] as unknown as [string])[0]
-    expect(url).toContain('https://eapi.pcloud.com/listfolder?access_token=tok&folderid=0')
-    expect(url).not.toContain('nofiles')
+describe('file types', () => {
+  it('knows the office formats', async () => {
+    const { fileKind, isDrawing } = await load()
+    expect(fileKind('RVT')).toBe('revit')
+    expect(fileKind('dwg')).toBe('cad')
+    expect(fileKind('blend')).toBe('3d')
+    expect(fileKind('psd')).toBe('design')
+    expect(fileKind('pptx')).toBe('slides')
+    expect(fileKind('xlsx')).toBe('sheet')
+    expect(fileKind('pdf')).toBe('pdf')
+    expect(fileKind('zip')).toBe('archive')
+    expect(fileKind('xyz')).toBe('other')
+    expect(isDrawing('revit') && isDrawing('cad') && isDrawing('3d')).toBe(true)
+    expect(isDrawing('pdf')).toBe(false)
   })
-  it('an expired token signs the person out', async () => {
-    store.set('cvi-pcloud', session)
-    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ result: 2094, error: 'Invalid access_token' }) })))
-    const { listFolders, getSession } = await load()
-    await expect(listFolders(0)).rejects.toThrow('not-connected')
-    expect(getSession()).toBeNull()
-  })
-  it('asks to connect when there is no token', async () => {
-    const { listFolders } = await load()
-    await expect(listFolders(0)).rejects.toThrow('not-connected')
-  })
-})
-
-describe('file details', () => {
   it('reads the type and a short size', async () => {
     const { fileExt, fileSize } = await load()
     expect(fileExt('Tower.RVT')).toBe('rvt')
@@ -72,5 +63,25 @@ describe('file details', () => {
     expect(fileSize(500)).toBe('500 B')
     expect(fileSize(1536)).toBe('1.5 KB')
     expect(fileSize(52428800)).toBe('50 MB')
+  })
+})
+
+describe('talking to the server', () => {
+  it('browses through the pcloud function, never with a key of its own', async () => {
+    invoke.mockResolvedValue({ data: { id: 5, folders: [], files: [] }, error: null })
+    const { browse } = await load()
+    await browse(5)
+    expect(invoke).toHaveBeenCalledWith('pcloud', { body: { action: 'list', folderid: 5, fromRoot: false } })
+    expect(store.size).toBe(0)
+  })
+  it('passes on the server word for an error', async () => {
+    invoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ error: 'not-connected' }) } } })
+    const { browse } = await load()
+    await expect(browse()).rejects.toThrow('not-connected')
+  })
+  it('reads whether pCloud is connected', async () => {
+    rpc.mockResolvedValue({ data: [{ connected: true, top_folder_id: '55', top_path: 'P:\\Projects', connected_at: null }], error: null })
+    const { pcloudStatus } = await load()
+    expect(await pcloudStatus()).toMatchObject({ connected: true, top_folder_id: 55, top_path: 'P:\\Projects' })
   })
 })

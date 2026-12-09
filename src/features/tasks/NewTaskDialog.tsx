@@ -17,7 +17,8 @@ import { canAssignOthers, canAssignTo, canBeReviewer, managesProject } from '@/l
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
 import { useCreateTask } from './api'
 import { PeopleChips } from './pickers'
-import { FolderField } from './FolderField'
+import { FolderField, PcloudFileList } from './FolderField'
+import type { PickedFile } from './pcloudFilesApi'
 import { DueInput, NeedsPicker } from './TaskWork'
 import type { DeliverableKind } from './workApi'
 import { cn } from '@/lib/cn'
@@ -38,6 +39,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [folder, setFolder] = useState('')
   const [folderId, setFolderId] = useState<number | null>(null)
   const [folderTyped, setFolderTyped] = useState(false)
+  const [files, setFiles] = useState<PickedFile[]>([])
   const [assignees, setAssignees] = useState<string[]>([])
   const [owners, setOwners] = useState<string[]>([])
   const [priority, setPriority] = useState<Priority>('medium')
@@ -75,6 +77,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setFolder(projects.find((p) => p.id === defaults.projectId)?.folder_path ?? '')
     setFolderId(projects.find((p) => p.id === defaults.projectId)?.folder_id ?? null)
     setFolderTyped(false)
+    setFiles([])
     // Managers always choose who does it (it used to default to themselves); members do their own.
     setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
     setOwners(canBeReviewer(me) ? [me.id] : [])
@@ -98,7 +101,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     if (!title.trim() || missingDue || missingAssignee) return
     create.mutate({
       title: title.trim(), project_id: projectId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
-      folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null,
+      folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
       assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
@@ -146,7 +149,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
         </Field>
         <Field label={t('folder.label')}>
           <FolderField value={{ path: folder, id: folderId }} placeholder={t('folder.placeholder')}
-            onChange={(v) => { setFolder(v.path); setFolderId(v.id); setFolderTyped(true) }} />
+            onChange={(v) => { setFolder(v.path); setFolderId(v.id); setFolderTyped(true) }}
+            onFiles={(picked) => setFiles((old) => [...old, ...picked.filter((p) => !old.some((o) => o.file_id === p.file_id))])} />
+          <PcloudFileList files={files} className="mt-2" onRemove={(f) => setFiles((old) => old.filter((o) => o.file_id !== f.file_id))} />
           <span className="mt-1 block text-xs text-muted">{t('folder.taskHint')}</span>
         </Field>
         <Field label={t('task.deadline')}>

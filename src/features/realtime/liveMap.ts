@@ -13,6 +13,7 @@ const MAP: Record<string, string[]> = {
   task_deliverables: ['deliverables', 'task'],
   extension_requests: ['extensions', 'task', 'tasks'],
   task_overtime: ['overtime'],
+  task_pcloud_files: ['pcloud-files'],
   task_labels: ['task-labels', 'summary'],
   profiles: ['profiles', 'summary'],
 }

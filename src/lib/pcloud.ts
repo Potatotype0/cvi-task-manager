@@ -1,31 +1,29 @@
 /**
- * pCloud, from inside the app: sign in once, then browse the company folders and pick one for a task.
+ * pCloud, from inside the app, through ONE company connection (0021_pcloud_company.sql).
  *
- * Sign-in is pCloud's OAuth "token flow" in a small popup (public/pcloud-callback.html hands the token
- * back), so no server is involved. The token stays in this browser only. It needs one setting:
- * VITE_PCLOUD_APP_KEY, the app key from https://docs.pcloud.com/my_apps/ (redirect URI = redirectUri()).
- * Without the key the picker explains that, and folders can still be typed or pasted.
+ *   * The admin connects once: pCloud's sign-in opens in a popup (public/pcloud-callback.html hands the
+ *     key back) and the key goes straight to the database, where only the `pcloud` Edge Function can
+ *     read it. Nobody else ever signs in to pCloud.
+ *   * Everyone browses and downloads through that function, inside the admin's top folder.
+ *
+ * Setting needed for the admin's sign-in: VITE_PCLOUD_APP_KEY (https://docs.pcloud.com/my_apps/,
+ * redirect URI = redirectUri()).
  */
+import { supabase } from '@/lib/supabase'
+import { fileExt } from '../../supabase/functions/_shared/pcloudCore'
+
+export { fileExt }
 const APP_KEY = (import.meta.env.VITE_PCLOUD_APP_KEY as string | undefined) ?? ''
 export const pcloudConfigured = Boolean(APP_KEY)
 
-const SESSION_KEY = 'cvi-pcloud'
 const DRIVE_KEY = 'cvi-pcloud-drive'
 
-export interface PcloudSession { token: string; host: string }
-export interface PcloudFolder { id: number; name: string; path: string }
+export interface PcloudFolder { id: number; name: string }
 export interface PcloudFile { id: number; name: string; ext: string; size: number; modified: string | null }
-export interface PcloudListing { id: number; path: string; folders: PcloudFolder[]; files: PcloudFile[] }
+export interface PcloudListing { id: number; name: string; parentId: number | null; atStart: boolean; folders: PcloudFolder[]; files: PcloudFile[] }
+export interface PcloudStatus { connected: boolean; top_folder_id: number; top_path: string | null; connected_at: string | null }
 
 export const redirectUri = () => `${location.origin}/pcloud-callback.html`
-
-export function getSession(): PcloudSession | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
-    return s?.token && s?.host ? s : null
-  } catch { return null }
-}
-export const disconnect = () => localStorage.removeItem(SESSION_KEY)
 
 /** Where pCloud Drive is mounted on the office PCs (the P: drive). */
 export const getDrive = () => localStorage.getItem(DRIVE_KEY) || 'P:'
@@ -41,11 +39,82 @@ export function toWinPath(path: string, drive = getDrive()) {
   return rest ? `${drive}\\${rest}` : `${drive}\\`
 }
 
-/** The folder in pCloud's website, for people who work from the browser. */
+/** A base like "P:" or "P:\Projects" plus folder names → "P:\Projects\Meow City\03 Design". */
+export function joinWin(base: string, names: string[]) {
+  const b = base.replace(/[\\/]+$/, '')
+  return names.length ? `${b}\\${names.join('\\')}` : (/^[A-Za-z]:$/.test(b) ? `${b}\\` : b)
+}
+
+/** The folder in pCloud's website, for people who have their own pCloud sign-in. */
 export const webUrl = (folderId: number) => `https://my.pcloud.com/#page=filemanager&folder=${folderId}`
 
-/** Opens pCloud's sign-in in a popup and resolves with the token the callback page sends back. */
-export function connect(): Promise<PcloudSession> {
+/** 1536 → "1.5 KB". */
+export function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let v = bytes / 1024, u = 0
+  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++ }
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[u]}`
+}
+
+export type FileKind = 'revit' | 'cad' | '3d' | 'design' | 'pdf' | 'slides' | 'sheet' | 'doc' | 'image' | 'video' | 'archive' | 'other'
+const KINDS: Record<Exclude<FileKind, 'other'>, string[]> = {
+  revit: ['rvt', 'rfa', 'rte', 'rft', 'rvg'],
+  cad: ['dwg', 'dxf', 'dgn', 'dwf', 'dwfx', 'ctb', 'stb', 'pc3'],
+  '3d': ['blend', 'fbx', 'obj', 'skp', '3dm', 'max', '3ds', 'ifc', 'nwd', 'nwc', 'nwf', 'gh', 'dae', 'stl', 'gltf', 'glb', 'usd', 'usdz',
+    'ls', 'lsp', 'tm', 'c4d', 'ma', 'mb', 'e2k', 'edb', 'sdb', 'etb'],
+  design: ['psd', 'psb', 'ai', 'indd', 'idml', 'eps', 'svg', 'cdr', 'afdesign', 'xd', 'fig'],
+  pdf: ['pdf'],
+  slides: ['pptx', 'ppt', 'key', 'odp'],
+  sheet: ['xlsx', 'xls', 'xlsm', 'csv', 'ods', 'numbers'],
+  doc: ['docx', 'doc', 'txt', 'rtf', 'odt', 'md'],
+  image: ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'heic', 'bmp', 'gif', 'exr', 'hdr', 'raw', 'cr2', 'nef'],
+  video: ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'webm', 'm4v'],
+  archive: ['zip', 'rar', '7z', 'tar', 'gz'],
+}
+const KIND_OF = new Map(Object.entries(KINDS).flatMap(([k, exts]) => exts.map((e) => [e, k as FileKind])))
+export const fileKind = (ext: string): FileKind => KIND_OF.get(ext.toLowerCase()) ?? 'other'
+/** Drawings and models: the files a task is usually about. They get a dark badge. */
+export const isDrawing = (k: FileKind) => k === 'revit' || k === 'cad' || k === '3d'
+
+// ── Talking to the server ───────────────────────────────────────────────────────────────────────────
+
+/** The function's own error word ('not-connected', 'token-expired', 'outside', …) when it sent one. */
+async function call<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('pcloud', { body })
+  if (error) {
+    let word = 'failed'
+    try { word = (await (error as { context?: Response }).context?.json())?.error ?? word } catch { /* not JSON */ }
+    throw new Error(word)
+  }
+  return data as T
+}
+
+export async function pcloudStatus(): Promise<PcloudStatus> {
+  const { data, error } = await supabase.rpc('pcloud_status')
+  if (error) throw error
+  const r = (Array.isArray(data) ? data[0] : data) ?? { connected: false, top_folder_id: 0, top_path: null, connected_at: null }
+  return { ...r, top_folder_id: Number(r.top_folder_id) || 0 }
+}
+
+/** One folder (no id = the top folder; fromRoot = the real root, admin only). */
+export const browse = (folderid?: number, fromRoot = false) =>
+  call<PcloudListing>({ action: 'list', ...(folderid !== undefined ? { folderid } : {}), fromRoot })
+
+/** A short-lived download link for one file. */
+export const downloadLink = (fileid: number) => call<{ url: string; name: string }>({ action: 'link', fileid })
+
+export async function setTop(folderId: number, path: string | null) {
+  const { error } = await supabase.rpc('admin_set_pcloud_top', { p_folder_id: folderId, p_path: path })
+  if (error) throw error
+}
+export async function disconnectCompany() {
+  const { error } = await supabase.rpc('admin_disconnect_pcloud')
+  if (error) throw error
+}
+
+/** Admin only: pCloud's sign-in in a popup, then the key goes to the database (never kept here). */
+export function connectCompany(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!APP_KEY) return reject(new Error('no-app-key'))
     const state = Math.random().toString(36).slice(2)
@@ -57,46 +126,12 @@ export function connect(): Promise<PcloudSession> {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.data?.type !== 'pcloud-token' || e.data.state !== state) return
       if (!e.data.token) return done(() => reject(new Error('denied')))
-      const session = { token: String(e.data.token), host: String(e.data.host || 'api.pcloud.com') }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-      done(() => resolve(session))
+      done(() => {
+        supabase.rpc('admin_set_pcloud', { p_token: String(e.data.token), p_host: String(e.data.host || 'api.pcloud.com') })
+          .then(({ error }) => (error ? reject(new Error('save-failed')) : resolve()))
+      })
     }
     window.addEventListener('message', onMessage)
     const timer = setInterval(() => { if (popup.closed) done(() => reject(new Error('closed'))) }, 600)
   })
-}
-
-/** "Plan.RVT" → "rvt"; no dot → "". */
-export const fileExt = (name: string) => { const i = name.lastIndexOf('.'); return i > 0 ? name.slice(i + 1).toLowerCase() : '' }
-
-/** 1536 → "1.5 KB". */
-export function fileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let v = bytes / 1024, u = 0
-  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++ }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[u]}`
-}
-
-/** One folder (0 = the root): its sub-folders, then its files (Revit, AutoCAD, PDF… to look at, not to pick). */
-export async function listFolders(folderId: number): Promise<PcloudListing> {
-  const s = getSession()
-  if (!s) throw new Error('not-connected')
-  const res = await fetch(`https://${s.host}/listfolder?access_token=${encodeURIComponent(s.token)}&folderid=${folderId}`)
-  const j = await res.json()
-  if (j.result !== 0) {
-    // 1000 / 2000 / 2094: the token is gone or was revoked: sign in again.
-    if ([1000, 2000, 2094].includes(j.result)) { disconnect(); throw new Error('not-connected') }
-    throw new Error(`pcloud-${j.result}`)
-  }
-  const m = j.metadata
-  const contents = (m.contents ?? []) as { isfolder: boolean; folderid?: number; fileid?: number; name: string; path?: string; size?: number; modified?: string }[]
-  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true })
-  const folders = contents.filter((c) => c.isfolder)
-    .map((c) => ({ id: c.folderid!, name: c.name, path: c.path ?? `${m.path === '/' ? '' : m.path}/${c.name}` }))
-    .sort(byName)
-  const files = contents.filter((c) => !c.isfolder)
-    .map((c) => ({ id: c.fileid ?? 0, name: c.name, ext: fileExt(c.name), size: c.size ?? 0, modified: c.modified ? new Date(c.modified).toISOString() : null }))
-    .sort(byName)
-  return { id: m.folderid ?? folderId, path: m.path ?? '/', folders, files }
 }

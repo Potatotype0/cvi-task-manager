@@ -1,27 +1,43 @@
 /**
- * Choosing a pCloud folder inside the app.
- *   FolderField   a path box you can type into, plus "Choose from pCloud"
- *   FolderPicker  the window that opens pCloud: breadcrumb, the sub-folders, "Choose this folder"
- * Picking saves the readable path (P:\...) and the pCloud folder id (for "Open in pCloud").
+ * Choosing pCloud folders and files inside the app, through the company connection (src/lib/pcloud.ts).
+ *   FolderField     a path box you can type into, plus "Choose from pCloud"
+ *   FolderPicker    the pCloud window: breadcrumb, folders, files with tick boxes (kept across folders)
+ *   PcloudFileList  chosen files: type, size, Copy path, Download (and Remove for the giver)
+ * Only the admin ever signs in to pCloud; everyone else just browses.
  */
-import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, File, FileImage, FileText, FileVideo, Folder, FolderSearch, Loader2, LogOut, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
+  Folder, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
+} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { connect, disconnect, fileSize, getDrive, getSession, listFolders, normDrive, pcloudConfigured, redirectUri, setDrive, toWinPath, type PcloudFile } from '@/lib/pcloud'
+import {
+  browse, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, joinWin, normDrive,
+  pcloudConfigured, pcloudStatus, redirectUri, setDrive, setTop, type FileKind, type PcloudFile,
+} from '@/lib/pcloud'
+import type { PickedFile } from './pcloudFilesApi'
 
 export interface FolderValue { path: string; id: number | null }
+export interface PickResult { folder: FolderValue | null; files: PickedFile[] }
 
-export function FolderField({ value, onChange, onPick, onBlur, placeholder, className }: {
+export const usePcloudStatus = (enabled = true) =>
+  useQuery({ queryKey: ['pcloud-status'], queryFn: pcloudStatus, enabled, staleTime: 60_000 })
+
+export function FolderField({ value, onChange, onPick, onFiles, onBlur, placeholder, className }: {
   value: FolderValue
   /** Typing: the path changes and the pCloud id no longer applies. */
   onChange: (v: FolderValue) => void
   /** A folder picked from pCloud (save right away). */
   onPick?: (v: FolderValue) => void
+  /** Files ticked in pCloud. Without it, the window picks folders only. */
+  onFiles?: (files: PickedFile[]) => void
   onBlur?: () => void
   placeholder?: string
   className?: string
@@ -35,78 +51,126 @@ export function FolderField({ value, onChange, onPick, onBlur, placeholder, clas
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         className="h-9 min-w-[200px] flex-1 font-mono text-[13px]" />
       <Button type="button" onClick={() => setOpen(true)} className="h-9 shrink-0 gap-1.5"><FolderSearch className="size-4" />{t('folder.choose')}</Button>
-      <FolderPicker open={open} onOpenChange={setOpen} onPick={(v) => { onChange(v); onPick?.(v) }} />
+      <FolderPicker open={open} onOpenChange={setOpen} allowFiles={!!onFiles}
+        onPick={({ folder, files }) => { if (folder) { onChange(folder); onPick?.(folder) } if (files.length) onFiles?.(files) }} />
     </div>
   )
 }
 
 interface Crumb { id: number; name: string }
 
-export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; onPick: (v: FolderValue) => void }) {
+export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }: {
+  open: boolean; onOpenChange: (o: boolean) => void; onPick: (r: PickResult) => void; allowFiles?: boolean
+}) {
   const { t } = useT()
-  const [connected, setConnected] = useState(() => !!getSession())
-  const [trail, setTrail] = useState<Crumb[]>([{ id: 0, name: '/' }])
+  const { isAdmin } = useAuth()
+  const qc = useQueryClient()
+  const status = usePcloudStatus(open)
+  const [fromRoot, setFromRoot] = useState(false)
+  const [trail, setTrail] = useState<Crumb[]>([])
   const [q, setQ] = useState('')
   const [drive, setDriveState] = useState(getDrive())
   const [busy, setBusy] = useState(false)
   const [signInError, setSignInError] = useState<string | null>(null)
-  const here = trail[trail.length - 1]
+  const [picked, setPicked] = useState<Map<number, PickedFile>>(new Map())
 
-  useEffect(() => { if (open) { setConnected(!!getSession()); setTrail([{ id: 0, name: '/' }]); setQ(''); setSignInError(null) } }, [open])
+  useEffect(() => { if (open) { setTrail([]); setQ(''); setSignInError(null); setPicked(new Map()); setFromRoot(false) } }, [open])
 
+  const connected = !!status.data?.connected
+  const here = trail.length ? trail[trail.length - 1].id : undefined
   const { data, isFetching, error } = useQuery({
-    queryKey: ['pcloud', here.id], enabled: open && connected, staleTime: 60_000, retry: false,
-    queryFn: () => listFolders(here.id),
+    queryKey: ['pcloud', fromRoot ? 'root' : 'top', here ?? 'start'], enabled: open && connected, staleTime: 60_000, retry: false,
+    queryFn: () => browse(here, fromRoot),
   })
-  // An expired token comes back as "not-connected": show the sign-in again.
-  useEffect(() => { if ((error as Error | null)?.message === 'not-connected') setConnected(false) }, [error])
+  const errWord = (error as Error | null)?.message
+  const expired = errWord === 'token-expired' || errWord === 'not-connected'
+
+  const base = fromRoot ? (normDrive(drive) || 'P:') : (status.data?.top_path || normDrive(drive) || 'P:')
+  const names = trail.map((c) => c.name)
+  const herePath = joinWin(base, names)
+  const filePath = (name: string) => joinWin(base, [...names, name])
 
   const signIn = async () => {
     setBusy(true); setSignInError(null)
-    try { await connect(); setConnected(true) }
+    try { await connectCompany(); await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] }) }
     catch (e) { setSignInError((e as Error).message) }
     finally { setBusy(false) }
   }
-  const path = data?.path ?? '/'
-  const choose = () => { onPick({ path: toWinPath(path, normDrive(drive) || 'P:'), id: here.id || null }); onOpenChange(false) }
+  const makeTop = async () => {
+    try {
+      await setTop(here ?? 0, here ? herePath : null)
+      toast.success(t('folder.topSet'))
+      await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] })
+      setFromRoot(false); setTrail([])
+    } catch { toast.error(t('folder.err.other')) }
+  }
+  const unplug = async () => {
+    try { await disconnectCompany(); await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] }) }
+    catch { toast.error(t('folder.err.other')) }
+  }
+
+  const toggle = (f: PcloudFile) => setPicked((m) => {
+    const n = new Map(m)
+    if (n.has(f.id)) n.delete(f.id)
+    else n.set(f.id, { file_id: f.id, name: f.name, path: filePath(f.name), ext: f.ext, size: f.size })
+    return n
+  })
+  const files = [...picked.values()]
+  const finish = (withFolder: boolean) => {
+    onPick({ folder: withFolder ? { path: herePath, id: here ?? (status.data?.top_folder_id || null) } : null, files })
+    onOpenChange(false)
+  }
+
   const match = (name: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
   const shown = (data?.folders ?? []).filter((f) => match(f.name))
   const shownFiles = (data?.files ?? []).filter((f) => match(f.name))
   const Next = ChevronRight
+  const ready = connected && !expired
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t('folder.pickTitle')} className="max-w-xl"
-      footer={connected ? <>
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('folder.pickTitle')} className="max-w-2xl"
+      footer={ready ? <>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-        <Button variant="primary" onClick={choose} disabled={!data}>{t('folder.chooseThis')}</Button>
+        {allowFiles && <Button onClick={() => finish(false)} disabled={!files.length}>{t('folder.done')}{files.length ? ` (${files.length})` : ''}</Button>}
+        <Button variant="primary" onClick={() => finish(true)} disabled={!data}>{t('folder.chooseThis')}</Button>
       </> : <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>}>
-      {!pcloudConfigured ? (
-        <div className="space-y-2 text-sm">
-          <p>{t('folder.notSetUp')}</p>
-          <ol className="list-decimal space-y-1 ps-5 text-muted">
-            <li>{t('folder.step1')}</li>
-            <li>{t('folder.step2')} <code dir="ltr" className="break-all rounded bg-raised px-1 font-mono text-xs">{redirectUri()}</code></li>
-            <li>{t('folder.step3')}</li>
-          </ol>
-          <p className="text-xs text-muted">{t('folder.typeInstead')}</p>
-        </div>
-      ) : !connected ? (
-        <div className="flex flex-col items-center gap-3 py-6 text-center">
-          <FolderSearch className="size-8 text-muted" />
-          <p className="max-w-sm text-sm text-muted">{t('folder.connectNote')}</p>
-          <Button variant="primary" onClick={signIn} disabled={busy}>{busy && <Loader2 className="animate-spin" />}{t('folder.connect')}</Button>
-          {signInError && <p className="text-xs text-accent-ink">{t(`folder.err.${['popup-blocked', 'closed', 'denied'].includes(signInError) ? signInError : 'other'}`)}</p>}
-        </div>
+      {status.isLoading ? (
+        <div className="grid h-40 place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
+      ) : !ready ? (
+        isAdmin ? (
+          !pcloudConfigured ? (
+            <div className="space-y-2 text-sm">
+              <p>{t('folder.notSetUp')}</p>
+              <ol className="list-decimal space-y-1 ps-5 text-muted">
+                <li>{t('folder.step1')}</li>
+                <li>{t('folder.step2')} <code dir="ltr" className="break-all rounded bg-raised px-1 font-mono text-xs">{redirectUri()}</code></li>
+                <li>{t('folder.step3')}</li>
+              </ol>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <FolderSearch className="size-8 text-muted" />
+              <p className="max-w-sm text-sm text-muted">{t(expired ? 'folder.expiredAdmin' : 'folder.connectNote')}</p>
+              <Button variant="primary" onClick={signIn} disabled={busy}>{busy && <Loader2 className="animate-spin" />}{t('folder.connect')}</Button>
+              {signInError && <p className="text-xs text-accent-ink">{t(`folder.err.${['popup-blocked', 'closed', 'denied', 'save-failed'].includes(signInError) ? signInError : 'other'}`)}</p>}
+            </div>
+          )
+        ) : (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <FolderSearch className="size-8 text-muted" />
+            <p className="max-w-sm text-sm text-muted">{t(expired ? 'folder.expired' : 'folder.askAdmin')}</p>
+          </div>
+        )
       ) : (
         <div className="flex flex-col gap-3">
           {/* Where am I */}
           <nav className="flex flex-wrap items-center gap-1 text-sm" dir="ltr">
-            {trail.map((c, i) => (
+            {[{ id: -1, name: base }, ...trail].map((c, i) => (
               <span key={`${c.id}-${i}`} className="inline-flex items-center gap-1">
                 {i > 0 && <Next className="size-3.5 text-subtle" />}
-                <button type="button" disabled={i === trail.length - 1} onClick={() => setTrail(trail.slice(0, i + 1))}
-                  className={cn('rounded px-1.5 py-0.5', i === trail.length - 1 ? 'font-semibold' : 'text-muted hover:bg-raised hover:text-fg')}>
-                  {i === 0 ? normDrive(drive) || 'P:' : c.name}
+                <button type="button" disabled={i === trail.length} onClick={() => setTrail(trail.slice(0, i))}
+                  className={cn('rounded px-1.5 py-0.5', i === trail.length ? 'font-semibold' : 'text-muted hover:bg-raised hover:text-fg')}>
+                  {c.name}
                 </button>
               </span>
             ))}
@@ -115,60 +179,154 @@ export function FolderPicker({ open, onOpenChange, onPick }: { open: boolean; on
             <Search className="size-4 text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
           </div>
-          <div className="scrollbar-thin h-[320px] overflow-y-auto rounded-lg border border-border">
+          {allowFiles && <p className="-mt-1 text-xs text-muted">{t('folder.tickHint')}</p>}
+          <div className="scrollbar-thin h-[340px] overflow-y-auto rounded-lg border border-border">
             {isFetching && !data ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
-              : error && (error as Error).message !== 'not-connected' ? <p className="p-4 text-sm text-accent-ink">{t('folder.loadFailed')}</p>
+              : error ? <p className="p-4 text-sm text-accent-ink">{t(errWord === 'outside' ? 'folder.outside' : 'folder.loadFailed')}</p>
               : shown.length + shownFiles.length === 0 ? <p className="p-4 text-sm text-muted">{t(q ? 'folder.noMatch' : 'folder.empty')}</p>
-              : shown.map((f) => (
-                <button key={f.id} type="button" onClick={() => { setTrail([...trail, { id: f.id, name: f.name }]); setQ('') }}
-                  className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2.5 text-start text-sm last:border-0 hover:bg-raised">
-                  <Folder className="size-4 shrink-0 text-muted" />
-                  <span className="bidi flex-1 truncate">{f.name}</span>
-                  <ChevronLeft className="size-4 text-subtle ltr:hidden" /><ChevronRight className="size-4 text-subtle rtl:hidden" />
-                </button>
-              )).concat(shownFiles.map((f) => <FileRow key={`f${f.id}-${f.name}`} file={f} />))}
+              : <>
+                {shown.map((f) => (
+                  <button key={f.id} type="button" onClick={() => { setTrail([...trail, { id: f.id, name: f.name }]); setQ('') }}
+                    className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2.5 text-start text-sm last:border-0 hover:bg-raised">
+                    <Folder className="size-4 shrink-0 text-muted" />
+                    <span className="bidi flex-1 truncate">{f.name}</span>
+                    <ChevronLeft className="size-4 text-subtle ltr:hidden" /><ChevronRight className="size-4 text-subtle rtl:hidden" />
+                  </button>
+                ))}
+                {shownFiles.map((f) => (
+                  <FileRow key={`f${f.id}`} file={f} checked={picked.has(f.id)} onToggle={allowFiles ? () => toggle(f) : undefined} />
+                ))}
+              </>}
           </div>
-          {/* The chosen path, as it will be saved */}
+
+          {/* The chosen files, from every folder visited */}
+          {allowFiles && files.length > 0 && (
+            <div className="rounded-lg bg-raised/70 p-2.5">
+              <div className="mb-1.5 flex items-center gap-2 text-xs">
+                <span className="font-semibold">{t('folder.filesChosen', { count: files.length })}</span>
+                <span className="flex-1" />
+                <button type="button" onClick={() => setPicked(new Map())} className="text-muted hover:text-fg">{t('folder.clear')}</button>
+              </div>
+              <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                {files.map((f) => (
+                  <span key={f.file_id} title={f.path} className="inline-flex max-w-[240px] items-center gap-1.5 rounded-md bg-surface py-1 pe-1 ps-2 text-xs shadow-[0_0_0_1px_hsl(var(--line))]">
+                    <FileBadge ext={f.ext} />
+                    <span dir="ltr" className="truncate">{f.name}</span>
+                    <button type="button" aria-label={t('folder.remove')} onClick={() => setPicked((m) => { const n = new Map(m); n.delete(f.file_id); return n })}
+                      className="grid size-5 place-items-center rounded text-muted hover:bg-chip hover:text-fg"><X className="size-3" /></button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* The folder, as it will be saved, and the admin's controls */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span>{t('folder.willSave')}</span>
-            <code dir="ltr" className="break-all rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] text-fg">{toWinPath(path, normDrive(drive) || 'P:')}</code>
+            <code dir="ltr" className="break-all rounded bg-raised px-1.5 py-0.5 font-mono text-[12px] text-fg">{herePath}</code>
             <span className="flex-1" />
             <label className="inline-flex items-center gap-1.5">{t('folder.drive')}
               <input value={drive} dir="ltr" onChange={(e) => { setDriveState(e.target.value); setDrive(e.target.value) }}
                 className="h-7 w-14 rounded border border-line bg-surface px-2 text-center font-mono text-xs" />
             </label>
-            <button type="button" onClick={() => { disconnect(); setConnected(false) }} className="inline-flex items-center gap-1 hover:text-fg"><LogOut className="size-3.5" />{t('folder.disconnect')}</button>
           </div>
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-border pt-2.5 text-xs text-muted">
+              <label className="inline-flex items-center gap-1.5">
+                <input type="checkbox" checked={fromRoot} onChange={(e) => { setFromRoot(e.target.checked); setTrail([]) }} />
+                {t('folder.showAll')}
+              </label>
+              <button type="button" onClick={makeTop} className="inline-flex items-center gap-1 hover:text-fg"><Layers className="size-3.5" />{t('folder.makeTop')}</button>
+              <span className="flex-1" />
+              <button type="button" onClick={unplug} className="inline-flex items-center gap-1 hover:text-fg"><Unplug className="size-3.5" />{t('folder.disconnect')}</button>
+            </div>
+          )}
         </div>
       )}
     </Dialog>
   )
 }
 
-/** Drawing files stand out; the rest just show their type. */
-const KIND: Record<string, 'cad' | 'doc' | 'image' | 'video'> = {
-  rvt: 'cad', rfa: 'cad', rte: 'cad', dwg: 'cad', dxf: 'cad', skp: 'cad', ifc: 'cad', nwd: 'cad', '3dm': 'cad', max: 'cad',
-  pdf: 'doc', doc: 'doc', docx: 'doc', xls: 'doc', xlsx: 'doc', ppt: 'doc', pptx: 'doc', txt: 'doc',
-  jpg: 'image', jpeg: 'image', png: 'image', tif: 'image', tiff: 'image', webp: 'image', psd: 'image',
-  mp4: 'video', mov: 'video', avi: 'video', mkv: 'video',
+const ICON: Record<FileKind, typeof File> = {
+  revit: Box, cad: File, '3d': Box, design: Palette, pdf: FileText, slides: Presentation, sheet: FileSpreadsheet,
+  doc: FileText, image: FileImage, video: FileVideo, archive: FileArchive, other: File,
 }
-const ICON = { cad: File, doc: FileText, image: FileImage, video: FileVideo }
 
-/** A file inside the folder: to see what is there, not to pick. */
-function FileRow({ file }: { file: PcloudFile }) {
-  const kind = KIND[file.ext]
-  const Icon = kind ? ICON[kind] : File
-  const date = file.modified ? new Date(file.modified).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+/** The file's type in a small badge; drawings and models are dark. */
+export function FileBadge({ ext }: { ext: string }) {
+  const drawing = isDrawing(fileKind(ext))
+  if (!ext) return null
+  return <span className={cn('shrink-0 rounded px-1.5 py-px font-mono text-[10.5px] uppercase', drawing ? 'bg-fg text-bg' : 'bg-chip text-muted')}>{ext}</span>
+}
+
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
+
+/** A file inside the folder; with onToggle it can be ticked. */
+function FileRow({ file, checked, onToggle }: { file: PcloudFile; checked: boolean; onToggle?: () => void }) {
+  const kind = fileKind(file.ext)
+  const Icon = ICON[kind]
+  const Row = onToggle ? 'button' : 'div'
   return (
-    <div className="flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2 text-sm last:border-0">
-      <Icon className={cn('size-4 shrink-0', kind === 'cad' ? 'text-fg' : 'text-subtle')} />
-      <span dir="ltr" className="bidi flex-1 truncate text-start text-muted">{file.name}</span>
-      {file.ext && (
-        <span className={cn('shrink-0 rounded px-1.5 py-px font-mono text-[10.5px] uppercase',
-          kind === 'cad' ? 'bg-fg text-bg' : 'bg-raised text-muted')}>{file.ext}</span>
+    <Row {...(onToggle ? { type: 'button' as const, onClick: onToggle, 'aria-pressed': checked } : {})}
+      className={cn('flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2 text-start text-sm last:border-0',
+        onToggle && 'hover:bg-raised', checked && 'bg-raised')}>
+      {onToggle && (
+        <span className={cn('grid size-4 shrink-0 place-items-center rounded-[4px] border',
+          checked ? 'border-fg bg-fg text-bg' : 'border-line bg-surface')}>{checked && <Check className="size-3" strokeWidth={3} />}</span>
       )}
+      <Icon className={cn('size-4 shrink-0', isDrawing(kind) ? 'text-fg' : 'text-subtle')} />
+      <span dir="ltr" className={cn('bidi flex-1 truncate text-start', checked ? 'text-fg' : 'text-muted')}>{file.name}</span>
+      <FileBadge ext={file.ext} />
       <span dir="ltr" className="hidden w-16 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(file.size)}</span>
-      <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{date}</span>
-    </div>
+      <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{shortDate(file.modified)}</span>
+    </Row>
+  )
+}
+
+/** Files chosen for a task: what the worker needs. Copy the P: path, or download. */
+export function PcloudFileList({ files, onRemove, className }: {
+  files: (PickedFile & { id?: string })[]; onRemove?: (f: PickedFile & { id?: string }) => void; className?: string
+}) {
+  const { t } = useT()
+  const [loading, setLoading] = useState<number | null>(null)
+  const sorted = useMemo(() => [...files].sort((a, b) =>
+    Number(isDrawing(fileKind(b.ext))) - Number(isDrawing(fileKind(a.ext))) || a.name.localeCompare(b.name, undefined, { numeric: true })), [files])
+  const download = async (f: PickedFile) => {
+    setLoading(f.file_id)
+    try { const { url } = await downloadLink(f.file_id); window.open(url, '_blank', 'noopener') }
+    catch { toast.error(t('folder.downloadFailed')) }
+    finally { setLoading(null) }
+  }
+  if (!files.length) return null
+  return (
+    <ul className={cn('overflow-hidden rounded-lg bg-surface shadow-[0_0_0_1px_hsl(var(--line))]', className)}>
+      {sorted.map((f) => {
+        const kind = fileKind(f.ext)
+        const Icon = ICON[kind]
+        return (
+          <li key={f.file_id} className="flex items-center gap-2.5 border-b border-border/70 px-3 py-2 last:border-0">
+            <Icon className={cn('size-4 shrink-0', isDrawing(kind) ? 'text-fg' : 'text-subtle')} />
+            <div className="min-w-0 flex-1">
+              <div dir="ltr" className="truncate text-start text-sm font-medium">{f.name}</div>
+              <div dir="ltr" className="truncate text-start font-mono text-[11px] text-subtle" title={f.path}>{f.path}</div>
+            </div>
+            <FileBadge ext={f.ext} />
+            <span dir="ltr" className="hidden w-14 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(f.size)}</span>
+            <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')}
+              onClick={() => navigator.clipboard.writeText(f.path).then(() => toast.success(t('folder.pathCopied')))}
+              className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg"><Copy className="size-3.5" /></button>
+            <button type="button" title={t('folder.download')} aria-label={t('folder.download')} onClick={() => download(f)} disabled={loading === f.file_id}
+              className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg">
+              {loading === f.file_id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            </button>
+            {onRemove && (
+              <button type="button" title={t('folder.remove')} aria-label={t('folder.remove')} onClick={() => onRemove(f)}
+                className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-accent-ink"><X className="size-3.5" /></button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
