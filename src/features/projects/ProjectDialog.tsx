@@ -7,9 +7,10 @@ import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { PROJECT_STATUSES, PROJECT_TYPES, type Project } from '@/lib/types'
 import { useSaveProject, type ProjectInput } from './api'
+import { FolderField } from '@/features/tasks/FolderField'
 
 const blank = (deptId: string | null, leadId: string): ProjectInput => ({
-  name: '', code: null, client_name: null, location: null, folder_path: null, type: 'residential', status: 'active',
+  name: '', code: null, client_name: null, location: null, folder_path: null, folder_id: null, type: 'residential', status: 'active',
   start_date: null, end_date: null, budget_hours: null, lead_id: leadId, department_id: deptId, track_hours: false,
 })
 
@@ -45,7 +46,8 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: {
         <Field label={t('projects.client')}><Input dir="auto" {...text('client_name')} /></Field>
         <Field label={t('projects.location')}><Input dir="auto" {...text('location')} /></Field>
         <Field label={t('folder.projectLabel')} className="col-span-2">
-          <Input dir="ltr" spellCheck={false} placeholder={t('folder.placeholder')} className="font-mono text-[13px]" {...text('folder_path')} />
+          <FolderField placeholder={t('folder.placeholder')} value={{ path: form.folder_path ?? '', id: form.folder_id ?? null }}
+            onChange={(v) => setForm((f) => ({ ...f, folder_path: v.path || null, folder_id: v.path ? v.id : null }))} />
           <span className="mt-1 block text-xs text-muted">{t('folder.projectHint')}</span>
         </Field>
         <Field label={t('projects.type')}>

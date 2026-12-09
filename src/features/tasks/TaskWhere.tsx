@@ -7,9 +7,10 @@ import { Building2, Copy, ExternalLink, FolderOpen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Input } from '@/components/ui/input'
+import { FolderField } from './FolderField'
 import { projectTint } from '@/components/ui/bits'
 import { useT } from '@/i18n'
+import { webUrl } from '@/lib/pcloud'
 import type { Phase, Project, Task } from '@/lib/types'
 
 export const isLink = (s: string) => /^https?:\/\//i.test(s.trim())
@@ -22,14 +23,14 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
   task: Task; project?: Project | null; phase?: Phase | null; manage: boolean
   /** The project picker, shown when the task has no project yet (managers only). */
   projectField: ReactNode
-  onSave: (folder: string | null) => void
+  onSave: (folder: string | null, folderId: number | null) => void
 }) {
   const { t, locale } = useT()
   const [value, setValue] = useState(task.folder_path ?? '')
   useEffect(() => setValue(task.folder_path ?? ''), [task.folder_path])
   const folder = (task.folder_path ?? '').trim()
   const projectFolder = (project?.folder_path ?? '').trim()
-  const commit = () => { const v = value.trim(); if (v !== folder) onSave(v || null) }
+  const commit = () => { const v = value.trim(); if (v !== folder) onSave(v || null, null) }
 
   return (
     <section className="flex flex-col gap-3 rounded-[10px] bg-raised/70 p-3.5 shadow-[0_0_0_1px_hsl(var(--line))]">
@@ -56,11 +57,10 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
           <div className="text-[11px] text-muted">{t('folder.label')}</div>
           {manage ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              <Input dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} onBlur={commit}
-                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                placeholder={t('folder.placeholder')} spellCheck={false} className="h-9 min-w-[220px] flex-1 font-mono text-[13px]" />
+              <FolderField className="w-full" value={{ path: value, id: task.folder_id ?? null }} placeholder={t('folder.placeholder')}
+                onChange={(v) => setValue(v.path)} onPick={(v) => onSave(v.path, v.id)} onBlur={commit} />
               {!folder && projectFolder && (
-                <button type="button" onClick={() => onSave(projectFolder)} className="press h-9 rounded-md bg-surface px-3 text-xs font-medium hover:bg-chip">
+                <button type="button" onClick={() => onSave(projectFolder, project?.folder_id ?? null)} className="press h-9 rounded-md bg-surface px-3 text-xs font-medium hover:bg-chip">
                   {t('folder.useProject')}
                 </button>
               )}
@@ -77,8 +77,8 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
               className="press inline-flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-xs font-medium hover:bg-chip [&_svg]:size-3.5">
               <Copy />{t('folder.copy')}
             </button>
-            {isLink(folder) && (
-              <a href={folder} target="_blank" rel="noreferrer"
+            {(isLink(folder) || task.folder_id) && (
+              <a href={isLink(folder) ? folder : webUrl(task.folder_id!)} target="_blank" rel="noreferrer"
                 className="press inline-flex h-8 items-center gap-1.5 rounded-md bg-fg px-2.5 text-xs font-medium text-bg [&_svg]:size-3.5">
                 <ExternalLink />{t('folder.open')}
               </a>

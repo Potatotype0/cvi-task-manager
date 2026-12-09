@@ -661,6 +661,28 @@
     "useProject": "Use the project folder",
     "projectLabel": "Project folder in pCloud",
     "projectHint": "Type it once here and every new task in this project starts with it.",
-    "taskHint": "Paste the path or share link so the person knows where their files are. Copy it from pCloud with a right-click."
+    "taskHint": "Paste the path or share link so the person knows where their files are. Copy it from pCloud with a right-click.",
+    "choose": "Choose from pCloud",
+    "pickTitle": "Choose a pCloud folder",
+    "chooseThis": "Choose this folder",
+    "connect": "Connect pCloud",
+    "connectNote": "Sign in to pCloud once on this device to browse the company folders from here. We never see your password.",
+    "disconnect": "Disconnect",
+    "willSave": "Will be saved as",
+    "drive": "Drive",
+    "empty": "No sub-folders here. You can choose this folder.",
+    "noMatch": "No folder with that name",
+    "loadFailed": "Could not load the folders. Check the connection and try again.",
+    "notSetUp": "Choosing from pCloud needs a one-time setup by the admin:",
+    "step1": "Create an app at docs.pcloud.com/my_apps and copy its App key.",
+    "step2": "Set this address as the Redirect URI of the app:",
+    "step3": "Add the key as VITE_PCLOUD_APP_KEY in the Cloudflare Pages settings, then redeploy.",
+    "typeInstead": "Until then, type or paste the path in the field.",
+    "err": {
+      "popup-blocked": "The browser blocked the window. Allow pop-ups for this site and try again.",
+      "closed": "The pCloud window was closed before signing in.",
+      "denied": "Access to pCloud was not allowed.",
+      "other": "Could not connect to pCloud."
+    }
   }
 }

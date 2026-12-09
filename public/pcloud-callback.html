@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pCloud</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:15px system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#333}</style>
+</head>
+<body>
+<p id="m">Connecting…</p>
+<script>
+// pCloud sends the token back in the address (#access_token=…). Hand it to the app window and close.
+(function () {
+  var p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  var msg = { type: 'pcloud-token', token: p.get('access_token'), host: p.get('hostname'), state: p.get('state') };
+  if (window.opener) window.opener.postMessage(msg, location.origin);
+  document.getElementById('m').textContent = msg.token ? 'Connected. You can close this window.' : 'Not connected.';
+  history.replaceState(null, '', location.pathname);
+  setTimeout(function () { window.close(); }, 400);
+})();
+</script>
+</body>
+</html>

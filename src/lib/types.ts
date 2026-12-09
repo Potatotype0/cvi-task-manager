@@ -47,6 +47,7 @@ export interface Project {
   cover_path: string | null
   /** Where the project lives in pCloud (path or share link). */
   folder_path?: string | null
+  folder_id?: number | null
   lead_id: string | null
   department_id: string | null
   track_hours: boolean
@@ -81,6 +82,7 @@ export interface Task {
   approval_required: boolean
   /** Where this task's files are in pCloud (path or share link). */
   folder_path?: string | null
+  folder_id?: number | null
   start_date: string | null
   due_date: string | null
   due_at: string | null

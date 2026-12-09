@@ -54,3 +54,12 @@ describe('sub-tasks', () => {
     expect(await as(db, u.m2, `select 1 from public.tasks where id = $1`, [id])).toHaveLength(1)
   })
 })
+
+describe('folder id (0020)', () => {
+  it('a manager saves the pCloud folder id, a doer cannot change it', async () => {
+    await as(db, u.office, `update public.tasks set folder_id = 123456 where id = $1`, [task])
+    const t = await as<{ folder_id: string }>(db, u.m1, `select folder_id from public.tasks where id = $1`, [task])
+    expect(Number(t[0].folder_id)).toBe(123456)
+    await expect(as(db, u.m1, `update public.tasks set folder_id = 9 where id = $1`, [task])).rejects.toThrow(/task owner or a manager/)
+  })
+})

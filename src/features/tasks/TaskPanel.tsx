@@ -155,7 +155,7 @@ function TaskPanel({ id }: { id: string }) {
                 className="bidi -mx-2 w-[calc(100%+16px)] resize-none rounded-md bg-transparent px-2 py-1 text-[26px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised [field-sizing:content]" />
             ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
 
-            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v) => patch({ folder_path: v })}
+            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v, id) => patch({ folder_path: v, folder_id: id })}
               projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
 
             <DeadlineBanner task={task} />
