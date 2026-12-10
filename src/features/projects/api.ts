@@ -11,6 +11,19 @@ export function useProjects() {
   })
 }
 
+export interface ProjectCount { total: number; done: number; late: number; last: string }
+
+/** Main-task counts per project, counted by the database (0029): the task list holds only current work. */
+export function useProjectCounts() {
+  return useQuery({
+    queryKey: ['project-counts'],
+    queryFn: async () => {
+      const rows = (ok(await supabase.rpc('project_task_counts')) ?? []) as { project_id: string; total: number; done: number; late: number; last_change: string | null }[]
+      return new Map(rows.map((r) => [r.project_id, { total: r.total, done: r.done, late: r.late, last: r.last_change ?? '' } as ProjectCount]))
+    },
+  })
+}
+
 export function useProject(id: string | undefined) {
   return useQuery({
     queryKey: ['projects', id], enabled: !!id,

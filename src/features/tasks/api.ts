@@ -6,6 +6,8 @@ import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/ty
 import { prepareUpload } from './shrink'
 import { runOrQueue } from '@/features/offline/sync'
 import { addPcloudFiles, type PickedFile } from './pcloudFilesApi'
+import { placeRow, recentSince } from '@/features/realtime/rowPatch'
+import type { QueryClient } from '@tanstack/react-query'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
@@ -14,16 +16,36 @@ const TASK_SELECT = '*, task_people(user_id), task_team(user_id, role)'
 // Lists also show checklist progress and comment/file counts on each row.
 const LIST_SELECT = '*, task_people(user_id), task_team(user_id, role), checklist_items(done), comments(count), attachments(count), reviews(decision, created_at)'
 
-/** Every task the signed-in person may see (the database filters), optionally one project. */
+/**
+ * Tasks the signed-in person may see (the database filters).
+ * One project: all of its tasks. All projects: only current work (open, or finished in the
+ * last 30 days), so the list stays small however many years of work the office builds up.
+ */
 export function useTasks(projectId?: string) {
   return useQuery({
     queryKey: ['tasks', projectId ?? 'all'],
     queryFn: async () => {
       let q = supabase.from('tasks').select(LIST_SELECT).is('deleted_at', null)
       if (projectId) q = q.eq('project_id', projectId)
+      else q = q.or(`status.neq.done,completed_at.is.null,completed_at.gte.${recentSince()}`)
       return ok(await q.order('sort_order')) as Task[]
     },
   })
+}
+
+/** One task as a list row (with counts), for updating cached lists when only it changed. */
+export async function fetchListRow(id: string) {
+  return ok(await supabase.from('tasks').select(LIST_SELECT).eq('id', id).maybeSingle()) as Task | null
+}
+
+/** Re-read one task and swap it into every cached list; if that fails, re-read the lists. */
+export async function refreshTask(qc: QueryClient, id: string) {
+  qc.invalidateQueries({ queryKey: ['task', id] })
+  let row: Task | null
+  try { row = await fetchListRow(id) } catch { qc.invalidateQueries({ queryKey: ['tasks'] }); return }
+  for (const [key, list] of qc.getQueriesData<Task[]>({ queryKey: ['tasks'] })) {
+    if (Array.isArray(list)) qc.setQueryData(key, placeRow(list, String(key[1] ?? 'all'), id, row))
+  }
 }
 
 export function useTask(id: string | null) {
@@ -51,9 +73,11 @@ function patchCaches(qc: ReturnType<typeof useQueryClient>, id: string, patch: P
   return () => undo.forEach(([k, d]) => qc.setQueryData<Task[] | Task | null>(k, d as Task[] | Task | null))
 }
 
-const refreshTasks = (qc: ReturnType<typeof useQueryClient>) => {
-  qc.invalidateQueries({ queryKey: ['tasks'] })
-  qc.invalidateQueries({ queryKey: ['task'] })
+/** After my own change: re-read just the tasks I changed (all lists if not known). */
+const refreshTasks = (qc: ReturnType<typeof useQueryClient>, ids?: (string | undefined)[]) => {
+  const known = (ids ?? []).filter((x): x is string => !!x)
+  if (known.length && known.length <= 15) known.forEach((id) => void refreshTask(qc, id))
+  else { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['task'] }) }
   qc.invalidateQueries({ queryKey: ['subtasks'] })
   qc.invalidateQueries({ queryKey: ['activity'] })
 }
@@ -75,7 +99,7 @@ export function useUpdateTask() {
       return { undo: patchCaches(qc, id, patch) }
     },
     onError: (e, _v, ctx) => { ctx?.undo(); fail(e) },
-    onSettled: () => refreshTasks(qc),
+    onSettled: (_d, _e, v) => refreshTasks(qc, [v.id]),
   })
 }
 
@@ -93,7 +117,7 @@ export function useBulkUpdate() {
     },
     onMutate: ({ ids, patch }) => ({ undo: ids.map((id) => patchCaches(qc, id, patch)) }),
     onError: (e, _v, ctx) => { ctx?.undo.forEach((u) => u()); fail(e) },
-    onSettled: () => refreshTasks(qc),
+    onSettled: (_d, _e, v) => refreshTasks(qc, v.ids),
   })
 }
 
@@ -138,7 +162,7 @@ export function useCreateTask() {
       return task
     },
     onError: fail,
-    onSettled: () => refreshTasks(qc),
+    onSettled: (task) => refreshTasks(qc, [task?.id]),
   })
 }
 
@@ -150,7 +174,7 @@ export function useSetAssignees() {
       ok(await supabase.rpc('assign_task', { p_task: taskId, p_user: userId }))
     },
     onError: fail,
-    onSettled: () => refreshTasks(qc),
+    onSettled: (_d, _e, v) => refreshTasks(qc, [v.taskId]),
   })
 }
 
@@ -162,7 +186,7 @@ export function useSetTeam() {
       ok(await supabase.rpc('set_task_team', { p_task: taskId, p_doers: doers, p_owners: owners }))
     },
     onError: fail,
-    onSettled: () => refreshTasks(qc),
+    onSettled: (_d, _e, v) => refreshTasks(qc, [v.taskId]),
   })
 }
 
@@ -174,7 +198,7 @@ export function useReview() {
       ok(await supabase.rpc('review_task', { p_task: v.taskId, p_decision: v.decision, p_comment: v.comment ?? null, ...(v.images?.length ? { p_images: v.images } : {}) })),
     onError: fail,
     onSettled: (_d, _e, v) => {
-      refreshTasks(qc)
+      refreshTasks(qc, [v.taskId])
       qc.invalidateQueries({ queryKey: ['reviews', v.taskId] })
       qc.invalidateQueries({ queryKey: ['comments', v.taskId] })
       qc.invalidateQueries({ queryKey: ['attachments', v.taskId] })

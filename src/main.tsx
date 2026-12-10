@@ -16,8 +16,10 @@ registerWorker()
 
 const queryClient = new QueryClient({
   // offlineFirst: show the saved copy with no signal instead of waiting.
-  // refetchInterval: a 30-second re-check while the app is open (live updates usually arrive first).
-  defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true, refetchInterval: 30_000, retry: 1, networkMode: 'offlineFirst', gcTime: MAX_AGE_MS } },
+  // No timed re-download: live updates (realtime/live.ts) refresh what changed, and a screen
+  // re-checks when the app comes back to the front or the signal returns. The old 30-second
+  // re-check downloaded every task again and again, which would use up the monthly data allowance.
+  defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: true, refetchOnReconnect: true, refetchInterval: false, retry: 1, networkMode: 'offlineFirst', gcTime: MAX_AGE_MS } },
 })
 restoreCache(queryClient)
 startPersisting(queryClient)

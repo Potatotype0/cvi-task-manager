@@ -1,5 +1,5 @@
 import { ArrowDownWideNarrow, Building2, FolderPlus, Search, Star } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar, EmptyState, InfoTip, Skeleton } from '@/components/ui/bits'
 import { isManagerRole } from '@/lib/permissions'
@@ -7,13 +7,11 @@ import { isMine, togglePin, usePins } from './pins'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
-import { useTasks } from '@/features/tasks/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { todayISO } from '@/lib/dates'
 import { canCreateProject } from '@/lib/permissions'
 import type { Project, ProjectStatus } from '@/lib/types'
-import { useProjects } from './api'
+import { type ProjectCount, useProjectCounts, useProjects } from './api'
 import { useStalled } from './lifecycleApi'
 import { ProjectDialog } from './ProjectDialog'
 
@@ -27,7 +25,6 @@ export function ProjectsPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { data: projects, isLoading } = useProjects()
-  const { data: tasks = [] } = useTasks()
   const { data: stalled = [] } = useStalled()
   const { byId } = usePeople()
   const [creating, setCreating] = useState(false)
@@ -37,20 +34,9 @@ export function ProjectsPage() {
   const filter = (params.get('status') ?? 'all') as Filter
   const setParam = (k: string, v: string) => setParams((p) => { p.set(k, v); return p }, { replace: true })
 
-  const stats = useMemo(() => {
-    const m = new Map<string, { total: number; done: number; late: number; last: string }>()
-    const today = todayISO()
-    for (const x of tasks) {
-      if (!x.project_id || x.parent_id) continue
-      const s = m.get(x.project_id) ?? { total: 0, done: 0, late: 0, last: '' }
-      s.total++
-      if (x.status === 'done') s.done++
-      else if (x.due_date && x.due_date < today) s.late++
-      if (x.updated_at > s.last) s.last = x.updated_at
-      m.set(x.project_id, s)
-    }
-    return m
-  }, [tasks])
+  // Counted by the database: the task list in the app holds only current work.
+  const { data: counts } = useProjectCounts()
+  const stats = counts ?? new Map<string, ProjectCount>()
 
   const pins = usePins()
   const mgr = isManagerRole(me)

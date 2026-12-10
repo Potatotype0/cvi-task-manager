@@ -135,3 +135,22 @@ describe('notifications', () => {
     expect(await as(db2, null, `select 1 from public.notifications where kind = 'weekly'`)).toHaveLength(0)
   })
 })
+
+describe('project task counts (0029)', () => {
+  const counts = async (who: string) => {
+    const rows = await as<{ name: string; total: number; done: number }>(db, who,
+      `select p.name, c.total, c.done from public.project_task_counts() c join public.projects p on p.id = c.project_id order by p.name`)
+    return Object.fromEntries(rows.map((r) => [r.name, [r.total, r.done]]))
+  }
+  it('counts every main task of each project, finished ones too', async () => {
+    const c = await counts(u.top)
+    expect(c.Hilla).toEqual([3, 2])
+    expect(c.Najaf).toEqual([2, 0])
+    expect(c.Empty).toBeUndefined()
+  })
+  it('a member gets counts only of the tasks they may see', async () => {
+    const all = await counts(u.top)
+    const mine = await counts(u.m2)
+    for (const [name, [total]] of Object.entries(mine)) expect(total).toBeLessThanOrEqual(all[name][0])
+  })
+})

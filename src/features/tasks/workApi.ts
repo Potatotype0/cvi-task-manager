@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { errorKey, supabase } from '@/lib/supabase'
 import type { Label } from '@/lib/types'
-import { uploadFile } from './api'
+import { refreshTask, uploadFile } from './api'
 import { prepareUpload } from './shrink'
 import { runOrQueue } from '@/features/offline/sync'
 
@@ -36,8 +36,8 @@ export interface ExtensionRequest {
 function useRefresh() {
   const qc = useQueryClient()
   return (taskId: string) => {
-    qc.invalidateQueries({ queryKey: ['task', taskId] })
-    qc.invalidateQueries({ queryKey: ['tasks'] })
+    // Only this task is re-read, not every task in the lists.
+    void refreshTask(qc, taskId)
     qc.invalidateQueries({ queryKey: ['activity'] })
     qc.invalidateQueries({ queryKey: ['deliverables', taskId] })
     qc.invalidateQueries({ queryKey: ['extensions', taskId] })
