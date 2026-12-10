@@ -35,7 +35,7 @@ const TOKEN = /@([a-z0-9._-]+)|#\[([^\]\n]{1,200})\]/gi
 
 const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date(iso))
 const clock = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
+  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
 /** Open a tagged file: the app's own files by a short link, pCloud files by a download link. */
 async function openRef(ref: FileRef) {
@@ -130,7 +130,7 @@ function DayLine({ iso }: { iso: string }) {
   const yesterday = dayKey(new Date(Date.now() - 864e5).toISOString())
   const d = dayKey(iso)
   const label = d === today ? t('chat.today') : d === yesterday ? t('chat.yesterday')
-    : new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso))
+    : new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso))
   return (
     <div className="my-3 flex items-center gap-3 text-[11px] text-muted">
       <span className="h-px flex-1 bg-border" /><span>{label}</span><span className="h-px flex-1 bg-border" />

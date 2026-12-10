@@ -92,11 +92,11 @@ export function dueLabel(due: string, locale: 'ar' | 'en', today: string = today
   if (diff >= -1 && diff <= 1) return rtf.format(diff, 'day')
   const opts: Intl.DateTimeFormatOptions =
     diff > 1 && diff < 7 ? { weekday: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', opts).format(toDate(due))
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', opts).format(toDate(due))
 }
 
 export function formatDateTime(ts: string, locale: 'ar' | 'en') {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', {
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
     timeZone: TIME_ZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   }).format(new Date(ts))
 }
@@ -112,7 +112,7 @@ export const toDueAt = (date: string, time: string = DEFAULT_DUE_TIME) =>
 
 /** "Tue, Dec 1, 4:00 PM" in Baghdad time, in the person's language. */
 export const formatDue = (dueAt: string, lang: 'ar' | 'en') =>
-  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-US', {
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
     timeZone: TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
     hour12: true,
   }).format(new Date(dueAt))

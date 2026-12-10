@@ -4,14 +4,13 @@
  *                   files, picked in the app) and a note for the reviewer
  *   HandInSummary   the reviewer (and everyone after): the note, and each place with Copy path / Open / Download
  */
-import { Check, Copy, ExternalLink, Folder, FolderSearch, Loader2, MessageSquareQuote, Send, X } from 'lucide-react'
+import { Check, Copy, Folder, FolderSearch, Loader2, MessageSquareQuote, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useT } from '@/i18n'
-import { webUrl } from '@/lib/pcloud'
 import type { Task } from '@/lib/types'
-import { FolderPicker, PcloudFileList, type FolderValue } from './FolderField'
+import { FolderPicker, PcloudFileList, ShowInPcloudButton, useShowInPcloud, type FolderValue } from './FolderField'
 import type { PickedFile } from './pcloudFilesApi'
 import { copyText } from './TaskWhere'
 import { useDeliverables, useHandIn, type HandInItem } from './workApi'
@@ -89,6 +88,7 @@ export function HandInDialog({ task, open, onOpenChange }: { task: Task; open: b
 export function HandInSummary({ task, className }: { task: Task; className?: string }) {
   const { t } = useT()
   const { data: handed = [] } = useDeliverables(task.id)
+  const show = useShowInPcloud()
   const places = handed.filter((d) => d.pcloud_id != null && d.path)
   const folders = places.filter((d) => d.pcloud_is_folder)
   const files: (PickedFile & { id: string })[] = places.filter((d) => !d.pcloud_is_folder)
@@ -111,13 +111,11 @@ export function HandInSummary({ task, className }: { task: Task; className?: str
           </div>
           <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')} onClick={() => copyText(d.path!, t('folder.pathCopied'))}
             className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg"><Copy className="size-3.5" /></button>
-          {!!d.pcloud_id && (
-            <a href={webUrl(Number(d.pcloud_id))} target="_blank" rel="noreferrer" title={t('folder.open')} aria-label={t('folder.open')}
-              className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg"><ExternalLink className="size-3.5" /></a>
-          )}
+          {!!d.pcloud_id && <ShowInPcloudButton onClick={() => show.open('folder', Number(d.pcloud_id))} busy={show.busy === Number(d.pcloud_id)} />}
         </div>
       ))}
       <PcloudFileList files={files} />
+      {show.picker}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0026_task_chat.sql.
+--  0001_core.sql … 0027_live_notifications.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -3994,6 +3994,23 @@ begin
       execute 'alter publication ' || 'supabase_realtime add table public.' || quote_ident(t);
     end if;
   end loop;
+end $$;
+
+
+-- ===== migrations/0027_live_notifications.sql =====
+-- ============================================================================
+--  0027 — notifications arrive live in the app.
+--
+--  A mention already goes to the phone (send-push webhook on notifications).
+--  With the table in Realtime, the open app also shows it at once. Row-level
+--  security still applies: each person only receives their own rows.
+-- ============================================================================
+do $$
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then return; end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications') then
+    execute 'alter publication ' || 'supabase_realtime add table public.notifications';
+  end if;
 end $$;
 
 

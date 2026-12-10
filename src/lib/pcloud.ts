@@ -143,6 +143,25 @@ export async function cachedFolder(folderId: number): Promise<PcloudListing | nu
   }
 }
 
+export interface PcloudPlace { folderId: number; rel: string; highlight?: number }
+
+/**
+ * Where a file (its folder, with the file marked) or a folder is, below the top folder, from the copy.
+ * rel is the path under the top with backslashes ('' = the top itself); null when the copy does not have it.
+ */
+export async function locate(kind: 'file' | 'folder', id: number, topCloud: string): Promise<PcloudPlace | null> {
+  const { data, error } = await supabase.from('pcloud_items').select('path, parent_id').eq('kind', kind).eq('item_id', id).maybeSingle()
+  if (error || !data) return null
+  const r = data as { path: string; parent_id: number | null }
+  const dir = kind === 'file' ? r.path.slice(0, r.path.lastIndexOf('/')) : r.path
+  const top = topCloud === '/' ? '' : topCloud
+  if (top && dir !== top && !dir.startsWith(`${top}/`)) return null
+  const rel = dir.slice(top.length).split('/').filter(Boolean).join('\\')
+  return kind === 'file'
+    ? { folderId: Number(r.parent_id ?? 0), rel, highlight: id }
+    : { folderId: id, rel }
+}
+
 /** Several folders from the copy in one ask (only those the copy has), so opening one of them is instant. */
 export async function cachedFolders(folderIds: number[]): Promise<Map<number, PcloudListing>> {
   const out = new Map<number, PcloudListing>()

@@ -36,7 +36,7 @@ export function Overtime({ task }: { task: Task }) {
   if (!isDoer && rows.length === 0) return null
 
   const total = rows.reduce((s, r) => s + r.hours, 0)
-  const lang = locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB'
+  const lang = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
   const dayName = (d: string) => d === today ? t('due.today') : d === yesterday ? t('overtime.yesterday')
     : new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
   const hrs = (h: number) => t('overtime.hours', { n: h })

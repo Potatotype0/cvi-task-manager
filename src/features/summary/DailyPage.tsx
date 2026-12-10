@@ -69,9 +69,9 @@ export function DailyPage() {
     (x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : []).map(name).join('، ') || '—'
   const dueToday = s.due_soon.filter((x) => x.due_at && baghdadDay(x.due_at) === today)
   const asked = s.free.map((f) => name(f.profile_id))
-  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date())
+  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date())
   const people = [...s.workload].sort((a, b) => Number(b.asked) - Number(a.asked) || b.late - a.late || b.open - a.open)
-  const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
+  const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
   const dayNum = (iso: string) => String(Number(iso.slice(8, 10)))
 
   const share = () => {

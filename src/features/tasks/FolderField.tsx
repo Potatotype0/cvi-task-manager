@@ -8,9 +8,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDown, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
-  Folder, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
+  Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -19,9 +19,9 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
-  browse, cachedFolder, cachedFolders, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, NO_FILTERS, normDrive,
+  browse, cachedFolder, cachedFolders, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, locate, NO_FILTERS, normDrive,
   pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, toWinPath,
-  type FileKind, type PcloudFile, type PcloudItem, type SearchFilters, type SizeBand, type SortBy,
+  type FileKind, type PcloudFile, type PcloudItem, type PcloudPlace, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
 import { MarkButton } from '@/features/markup/pieces'
 import type { PickedFile } from './pcloudFilesApi'
@@ -74,8 +74,12 @@ function FilterSelect({ value, onChange, options }: { value: string; onChange: (
   )
 }
 
-export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }: {
-  open: boolean; onOpenChange: (o: boolean) => void; onPick: (r: PickResult) => void; allowFiles?: boolean
+export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, startAt, viewOnly = false }: {
+  open: boolean; onOpenChange: (o: boolean) => void; onPick?: (r: PickResult) => void; allowFiles?: boolean
+  /** Open at this place (a file's folder, the file marked) instead of the top. */
+  startAt?: PcloudPlace | null
+  /** Just to look: no choosing, only Close. */
+  viewOnly?: boolean
 }) {
   const { t } = useT()
   const { isAdmin } = useAuth()
@@ -91,7 +95,11 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   // Files sorted by name (A→Z), size (big first) or date (newest first); a second tap flips it.
   const [sort, setSort] = useState<{ by: SortBy; flip: boolean }>({ by: 'name', flip: false })
 
-  useEffect(() => { if (open) { setTrail([]); setQ(''); setSignInError(null); setPicked(new Map()); setFromRoot(false) } }, [open])
+  useEffect(() => {
+    if (!open) return
+    setTrail(startAt && startAt.rel ? [{ id: startAt.folderId, name: startAt.rel }] : [])
+    setQ(''); setSignInError(null); setPicked(new Map()); setFromRoot(false)
+  }, [open, startAt])
 
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS)
   // The search waits a moment after typing stops.
@@ -184,7 +192,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   })
   const files = [...picked.values()]
   const finish = (withFolder: boolean) => {
-    onPick({ folder: withFolder ? { path: herePath, id: here ?? (status.data?.top_folder_id || null) } : null, files })
+    onPick?.({ folder: withFolder ? { path: herePath, id: here ?? (status.data?.top_folder_id || null) } : null, files })
     onOpenChange(false)
   }
 
@@ -195,7 +203,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t('folder.pickTitle')} className="max-w-2xl"
-      footer={ready ? <>
+      footer={viewOnly ? <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.close')}</Button> : ready ? <>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
         {allowFiles && <Button onClick={() => finish(false)} disabled={!files.length}>{t('folder.done')}{files.length ? ` (${files.length})` : ''}</Button>}
         <Button variant="primary" onClick={() => finish(true)} disabled={!data}>{t('folder.chooseThis')}</Button>
@@ -309,7 +317,8 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
                   </button>
                 ))}
                 {shownFiles.map((f) => (
-                  <FileRow key={`f${f.id}`} file={f} checked={picked.has(f.id)} onToggle={allowFiles ? () => toggle(f) : undefined} />
+                  <FileRow key={`f${f.id}`} file={f} checked={picked.has(f.id)} onToggle={allowFiles && !viewOnly ? () => toggle(f) : undefined}
+                    marked={!!startAt?.highlight && startAt.highlight === f.id && hereId === startAt.folderId} />
                 ))}
               </>}
           </div>
@@ -378,14 +387,17 @@ const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
 
 /** A file inside the folder; with onToggle it can be ticked. */
-function FileRow({ file, checked, onToggle, sub }: { file: PcloudFile; checked: boolean; onToggle?: () => void; sub?: string }) {
+function FileRow({ file, checked, onToggle, sub, marked = false }: { file: PcloudFile; checked: boolean; onToggle?: () => void; sub?: string; marked?: boolean }) {
   const kind = fileKind(file.ext)
   const Icon = ICON[kind]
   const Row = onToggle ? 'button' : 'div'
+  // The file someone came here to find: marked and scrolled into view.
+  const ref = useRef<HTMLElement | null>(null)
+  useEffect(() => { if (marked) ref.current?.scrollIntoView({ block: 'center' }) }, [marked])
   return (
-    <Row {...(onToggle ? { type: 'button' as const, onClick: onToggle, 'aria-pressed': checked } : {})}
+    <Row ref={ref as never} {...(onToggle ? { type: 'button' as const, onClick: onToggle, 'aria-pressed': checked } : {})}
       className={cn('flex w-full items-center gap-2.5 border-b border-border/70 px-3 py-2 text-start text-sm last:border-0',
-        onToggle && 'hover:bg-raised', checked && 'bg-raised')}>
+        onToggle && 'hover:bg-raised', checked && 'bg-raised', marked && 'bg-raised font-semibold ring-1 ring-inset ring-fg')}>
       {onToggle && (
         <span className={cn('grid size-4 shrink-0 place-items-center rounded-[4px] border',
           checked ? 'border-fg bg-fg text-bg' : 'border-line bg-surface')}>{checked && <Check className="size-3" strokeWidth={3} />}</span>
@@ -413,6 +425,7 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
 }) {
   const { t } = useT()
   const [loading, setLoading] = useState<number | null>(null)
+  const show = useShowInPcloud()
   const sorted = useMemo(() => [...files].sort((a, b) =>
     Number(isDrawing(fileKind(b.ext))) - Number(isDrawing(fileKind(a.ext))) || a.name.localeCompare(b.name, undefined, { numeric: true })), [files])
   const download = async (f: PickedFile) => {
@@ -440,6 +453,7 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
             <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')}
               onClick={() => navigator.clipboard.writeText(f.path).then(() => toast.success(t('folder.pathCopied')))}
               className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg"><Copy className="size-3.5" /></button>
+            <ShowInPcloudButton onClick={() => show.open('file', f.file_id)} busy={show.busy === f.file_id} />
             <button type="button" title={t('folder.download')} aria-label={t('folder.download')} onClick={() => download(f)} disabled={loading === f.file_id}
               className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg">
               {loading === f.file_id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
@@ -451,6 +465,36 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
           </li>
         )
       })}
+      {show.picker}
     </ul>
+  )
+}
+
+/** "Open file location": the app's own pCloud window at the file's folder, the file marked (works without a pCloud account). */
+export function useShowInPcloud() {
+  const { t } = useT()
+  const status = usePcloudStatus()
+  const [place, setPlace] = useState<PcloudPlace | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const open = async (kind: 'file' | 'folder', id: number) => {
+    setBusy(id)
+    try {
+      const p = await locate(kind, id, status.data?.top_cloud_path || '/')
+      if (p) setPlace(p)
+      else toast.error(t('folder.notInCopy'))
+    } catch { toast.error(t('folder.loadFailed')) }
+    finally { setBusy(null) }
+  }
+  const picker = <FolderPicker open={!!place} onOpenChange={(o) => { if (!o) setPlace(null) }} startAt={place} viewOnly />
+  return { open, busy, picker }
+}
+
+export function ShowInPcloudButton({ onClick, busy }: { onClick: () => void; busy?: boolean }) {
+  const { t } = useT()
+  return (
+    <button type="button" title={t('folder.showLocation')} aria-label={t('folder.showLocation')} onClick={onClick} disabled={busy}
+      className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg">
+      {busy ? <Loader2 className="size-3.5 animate-spin" /> : <FolderOpen className="size-3.5" />}
+    </button>
   )
 }

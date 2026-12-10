@@ -6,7 +6,27 @@
  */
 import type { QueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { toast } from 'sonner'
+import i18n from '@/i18n'
 import { LIVE_TABLES, queriesFor } from './liveMap'
+
+interface LiveNote { kind: string; task_id: string | null; detail: string | null }
+
+/** "Sara mentioned you in: Facade" with a button that opens the task's chat. */
+export function showNote(n: LiveNote) {
+  if (n.kind !== 'mentioned') return
+  const [who = '', title = ''] = (n.detail ?? '').split('|')
+  toast(i18n.t('chat.mentionedYou', { name: who, task: title }), {
+    duration: 10_000,
+    action: n.task_id ? {
+      label: i18n.t('chat.open'),
+      onClick: () => {
+        const [path] = location.hash.replace(/^#/, '').split('?')
+        location.hash = `${path || '/'}?task=${n.task_id}`
+      },
+    } : undefined,
+  })
+}
 
 export function startLive(qc: QueryClient) {
   const pending = new Set<string>()
@@ -26,6 +46,9 @@ export function startLive(qc: QueryClient) {
   for (const table of LIVE_TABLES) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => changed(table))
   }
+  // My own notifications (row-level security sends only mine): a mention pops up in the open app too.
+  channel = channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' },
+    (p) => showNote(p.new as LiveNote))
   channel.subscribe()
 
   // supabase-js passes the signed-in token to Realtime by itself. Never call supabase from

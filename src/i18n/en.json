@@ -735,7 +735,9 @@
     "days_7": "Last week",
     "days_30": "Last month",
     "days_365": "Last year",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "showLocation": "Open file location",
+    "notInCopy": "Could not find it yet. Open its folder once in pCloud, then try again."
   },
   "markup": {
     "title": "Draw on picture",
@@ -799,6 +801,8 @@
     "taskFile": "Task file",
     "willAdd": "Will be added",
     "noFiles": "No task file by that name",
-    "noPeople": "No one on the task by that name"
+    "noPeople": "No one on the task by that name",
+    "mentionedYou": "{{name}} mentioned you in: {{task}}",
+    "open": "Open"
   }
 }

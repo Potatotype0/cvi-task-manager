@@ -72,7 +72,7 @@ export function MyTasksPage() {
 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(new Date()))
   const firstName = me.full_name.split(/\s+/)[0]
-  const dateLine = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE }).format(new Date())
+  const dateLine = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE }).format(new Date())
 
   return (
     <div className="mx-auto flex max-w-[1240px] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6">

@@ -57,7 +57,7 @@ export function DuePicker({ value, onChange, disabled }: {
     requestAnimationFrame(() => listRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' }))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lang = locale === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-US'
+  const lang = locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
   const clock = (min: number) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' })
     .format(new Date(Date.UTC(2000, 0, 1, Math.floor(min / 60), min % 60)))
   const monthName = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
