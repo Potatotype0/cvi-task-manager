@@ -11,6 +11,7 @@ import { TrashPage } from '@/features/projects/TrashPage'
 import { isManagerRole } from '@/lib/permissions'
 import { DailyPage } from '@/features/summary/DailyPage'
 import { WeeklyPage } from '@/features/summary/WeeklyPage'
+import { HomePage } from '@/features/tasks/HomePage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
 import { Layout } from './Layout'
@@ -44,7 +45,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             {/* Managers start the day on Today; members on their own tasks. */}
-            <Route index element={isManagerRole(me) ? <ToToday /> : <MyTasksPage />} />
+            <Route index element={isManagerRole(me) ? <ToToday /> : <HomePage />} />
             <Route path="my" element={<MyTasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />

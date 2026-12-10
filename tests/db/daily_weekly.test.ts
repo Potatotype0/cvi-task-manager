@@ -81,6 +81,39 @@ describe('weekly office report', () => {
   })
 })
 
+describe('weekly report for managers (0028)', () => {
+  beforeAll(async () => {
+    const [n] = await as<{ id: string }>(db, u.office, `insert into public.projects (name, created_by, lead_id) values ('Najaf', $1, $1) returning id`, [u.office])
+    await as(db, u.office, `insert into public.projects (name, created_by, lead_id) values ('Empty', $1, $1)`, [u.office])
+    // Waiting for review (not late), and one due next week; made long ago so the week's "new" stays the same.
+    await as(db, null, `insert into public.tasks (title, created_by, given_by, assignee_id, reviewer_id, project_id, status, due_at, created_at) values
+      ('to review', $1, $1, $2, $1, $3, 'in_review', '2026-12-04T10:00:00Z', '2026-11-01T09:00:00Z'),
+      ('next week', $1, $1, $4, null, $3, 'todo', '2026-12-07T10:00:00Z', '2026-11-01T09:00:00Z')`,
+      [u.office, u.m1, n.id, u.m2])
+    const [late] = await as<{ id: string }>(db, null, `select id from public.tasks where title = 'still late'`)
+    await as(db, null, `insert into public.extension_requests (task_id, requested_by, new_due_at, reason) values ($1, $2, '2026-12-06T10:00:00Z', 'site visit moved')`, [late.id, u.m1])
+  })
+
+  it('lists what needs a decision, what was finished and what is next', async () => {
+    const [{ r }] = await as(db, u.top, `select public.weekly_report(${THU_PM}) as r`)
+    expect(r.late_list.map((x: any) => x.title)).toEqual(['still late'])
+    expect(r.late_list[0]).toMatchObject({ project: 'Hilla', who: 'KARRAR' })
+    expect(r.waiting_list).toHaveLength(1)
+    expect(r.waiting_list[0]).toMatchObject({ title: 'to review', project: 'Najaf', who: 'KARRAR', reviewer: 'ADEL' })
+    expect(r.extension_list[0]).toMatchObject({ title: 'still late', who: 'KARRAR', reason: 'site visit moved' })
+    expect(r.done_list.map((x: any) => [x.title, x.on_time])).toEqual([['late done', false], ['on time', true]])
+    expect(r.next_list.map((x: any) => x.title)).toEqual(['next week'])
+    expect(r.waiting_now).toBe(1)
+    expect(r.next_week).toBe(1)
+  })
+
+  it('shows only projects with work, the one with late work first', async () => {
+    const [{ r }] = await as(db, u.top, `select public.weekly_report(${THU_PM}) as r`)
+    expect(r.projects.map((p: any) => p.name)).toEqual(['Hilla', 'Najaf'])
+    expect(r.projects[1]).toMatchObject({ open: 2, done_this_week: 0, late: 0 })
+  })
+})
+
 describe('notifications', () => {
   it('Thursday afternoon sends the weekly report to every manager level, once', async () => {
     await as(db, null, `select public.queue_reminders(${THU_PM})`)

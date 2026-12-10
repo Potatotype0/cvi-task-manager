@@ -63,8 +63,16 @@ export interface WeeklyReport {
   new: number; open_now: number; late_now: number; extensions: number
   last_week: { finished: number; new: number }
   projects_closed: { id: string; name: string; round: number }[]
-  projects: { id: string; name: string; done: number; total: number; done_this_week: number; late: number; paused: boolean }[]
+  /** Only projects with work: finished this week or open tasks. */
+  projects: { id: string; name: string; done: number; total: number; open: number; done_this_week: number; late: number; paused: boolean }[]
+  waiting_now: number; next_week: number
+  late_list: WeeklyTask[]
+  waiting_list: (WeeklyTask & { reviewer: string | null; since: string })[]
+  extension_list: (WeeklyTask & { new_due_at: string; reason: string })[]
+  done_list: (WeeklyTask & { completed_at: string; on_time: boolean })[]
+  next_list: WeeklyTask[]
 }
+export interface WeeklyTask { id: string; title: string; project: string | null; who: string | null; due_at?: string | null }
 
 /** The whole office's week (Saturday–Thursday); managers only. */
 export function useWeekly(at: string | null = null) {

@@ -78,7 +78,8 @@ export function Layout() {
   // The five things people use every day.
   const links = [
     ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, tone: 'info' as const, hint: t('daily.toApprove') }] : []),
-    { to: isMgr ? '/my' : '/', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
+    ...(!isMgr ? [{ to: '/', label: t('nav.home'), icon: <Sunrise />, end: true }] : []),
+    { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
       tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     ...(isMgr ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
