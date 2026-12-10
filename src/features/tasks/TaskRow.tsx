@@ -1,11 +1,10 @@
-import { ArrowLeft, CalendarDays, Check, CornerDownRight, MessageSquare, Paperclip, Send, SquareArrowOutUpRight } from 'lucide-react'
-import { useRef } from 'react'
+import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
 import { AvatarStack, Code, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { addDays, dueLabel, nextWorkday, todayISO } from '@/lib/dates'
+import { dueLabel, todayISO } from '@/lib/dates'
 import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
 import { useTask, useUpdateTask } from './api'
 
@@ -43,26 +42,23 @@ export function TaskMeta({ task, project, showProject = true }: { task: Task; pr
   )
 }
 
-/** One line in My Tasks, with quick actions on hover. */
+/** One line in My Tasks. Tap to open; the circle marks it done (or sends it for review). */
 export function TaskRow({ task, project, onOpen, changesRequested }: { task: Task; project?: Project; onOpen: () => void; changesRequested?: boolean }) {
   const { t } = useT()
   const me = useMe()
   const { byId } = usePeople()
   const update = useUpdateTask()
   const { data: parent } = useTask(task.parent_id)
-  const dateRef = useRef<HTMLInputElement>(null)
   const done = task.status === 'done'
   const mine = assigneeIds(task).includes(me.id)
 
   // "Done" sends for review when the task needs approval.
   const finish = () => update.mutate({ id: task.id, patch: { status: task.approval_required && task.reviewer_id !== me.id ? 'in_review' : 'done' } })
-  const tomorrow = () => update.mutate({ id: task.id, patch: { due_date: nextWorkday(addDays(todayISO(), 1)) } })
   const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn() }
-  const action = 'press flex h-9 items-center justify-center gap-1.5 rounded-sm bg-raised px-2.5 text-xs font-semibold hover:bg-sand [&_svg]:size-4'
 
   return (
     <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      className="group relative flex min-h-[56px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2 hover:bg-raised focus-visible:bg-raised">
+      className="relative flex min-h-[56px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2 hover:bg-raised focus-visible:bg-raised">
       <button aria-label={t('task.markDone')} onClick={stop(done ? () => update.mutate({ id: task.id, patch: { status: 'todo' } }) : finish)}
         disabled={!mine && !done} className="press shrink-0 rounded-full">
         <StatusIcon status={task.status} size={20} />
@@ -78,23 +74,6 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
       <PriorityPill priority={task.priority} className="hidden sm:inline-flex" />
       <DueChip due={task.due_date} done={done} />
       <span className="hidden w-16 justify-end sm:flex"><AvatarStack people={assigneeIds(task).map((id) => byId.get(id))} size={30} /></span>
-
-      {/* Quick actions, shown on hover */}
-      {!done && mine && (
-        <span className="pointer-events-none absolute end-4 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-lg border border-line bg-surface p-1 opacity-0 shadow-pop transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
-          <button title={task.approval_required ? t('task.sendToReview') : t('task.markDone')} onClick={stop(finish)} className={cn(action, 'w-9 bg-fg px-0 text-bg hover:bg-fg/90')}>
-            {task.approval_required ? <Send className="rtl:-scale-x-100" /> : <Check />}
-          </button>
-          <button onClick={stop(tomorrow)} className={action}><ArrowLeft className="ltr:-scale-x-100" />{t('quick.tomorrow')}</button>
-          <span className="relative">
-            <button title={t('task.due')} onClick={stop(() => dateRef.current?.showPicker?.())} className={cn(action, 'w-9 px-0')}><CalendarDays /></button>
-            <input ref={dateRef} type="date" tabIndex={-1} aria-hidden className="pointer-events-none absolute inset-0 opacity-0"
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => e.target.value && update.mutate({ id: task.id, patch: { due_date: e.target.value } })} />
-          </span>
-          <button title={t('common.more')} onClick={stop(onOpen)} className={cn(action, 'w-9 px-0')}><SquareArrowOutUpRight className="rtl:-scale-x-100" /></button>
-        </span>
-      )}
     </div>
   )
 }

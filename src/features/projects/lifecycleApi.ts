@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
-import { errorKey, supabase } from '@/lib/supabase'
+import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, Project, Round, Task } from '@/lib/types'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
@@ -84,6 +84,25 @@ export function useRestore() {
     },
     onError: fail,
     onSettled: () => { qc.invalidateQueries({ queryKey: ['trash'] }); qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['projects'] }) },
+  })
+}
+
+/**
+ * Delete trashed tasks and projects for good (admin and top manager, 0030). The database
+ * removes the rows and returns the files they held; then the files are removed from storage.
+ */
+export function useDeleteForever() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ tasks = [], projects = [] }: { tasks?: string[]; projects?: string[] }) => {
+      const paths = (ok(await supabase.rpc('delete_forever', { p_tasks: tasks, p_projects: projects })) as string[] | null) ?? []
+      // Files: best effort, 100 at a time. A file left behind takes space but shows nowhere.
+      for (let i = 0; i < paths.length; i += 100) await supabase.storage.from(FILES_BUCKET).remove(paths.slice(i, i + 100))
+      return tasks.length + projects.length
+    },
+    onSuccess: (n) => toast.success(i18n.t('trash.deletedForever', { count: n })),
+    onError: fail,
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['trash'] }); qc.invalidateQueries({ queryKey: ['project-counts'] }) },
   })
 }
 

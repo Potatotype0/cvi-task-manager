@@ -491,7 +491,12 @@
     "empty": "Trash is empty",
     "tasks": "Tasks",
     "projects": "Projects",
-    "deletedBy": "Deleted by {{name}}"
+    "deletedBy": "Deleted by {{name}}",
+    "deleteForever": "Delete forever",
+    "emptyTrash": "Empty the trash",
+    "confirmOne": "Delete “{{name}}” forever? Its chat, files and history go with it. This cannot be undone.",
+    "confirmAll": "Delete all {{count}} items in the trash forever? Their chats, files and history go with them. This cannot be undone.",
+    "deletedForever": "Deleted forever: {{count}}"
   },
   "summary": {
     "title": "Summary",
