@@ -143,7 +143,30 @@ export async function cachedFolder(folderId: number): Promise<PcloudListing | nu
   }
 }
 
-export type SizeBand = 'all' | 'small' | 'mid' | 'big'
+/** Several folders from the copy in one ask (only those the copy has), so opening one of them is instant. */
+export async function cachedFolders(folderIds: number[]): Promise<Map<number, PcloudListing>> {
+  const out = new Map<number, PcloudListing>()
+  if (!folderIds.length) return out
+  const { data, error } = await supabase.from('pcloud_items').select(ITEM_COLS).in('parent_id', folderIds).limit(20000)
+  if (error || !data?.length) return out
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true })
+  const groups = new Map<number, PcloudItem[]>()
+  for (const r of (data as PcloudItem[]).map(asItem)) {
+    const g = groups.get(r.parent_id ?? -1) ?? []
+    g.push(r)
+    groups.set(r.parent_id ?? -1, g)
+  }
+  for (const [id, rows] of groups) {
+    out.set(id, {
+      id, name: '', parentId: null,
+      folders: rows.filter((r) => r.kind === 'folder').map((r) => ({ id: r.item_id, name: r.name })).sort(byName),
+      files: rows.filter((r) => r.kind === 'file').map((r) => ({ id: r.item_id, name: r.name, ext: r.ext, size: r.size, modified: r.modified })).sort(byName),
+    })
+  }
+  return out
+}
+
+export type SizeBand ='all' | 'small' | 'mid' | 'big'
 export interface SearchFilters { kind: FileKind | 'all'; size: SizeBand; days: 0 | 7 | 30 | 365 }
 export const NO_FILTERS: SearchFilters = { kind: 'all', size: 'all', days: 0 }
 const MB = 1024 * 1024

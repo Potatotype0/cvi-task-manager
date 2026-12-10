@@ -19,7 +19,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
-  browse, cachedFolder, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, NO_FILTERS, normDrive,
+  browse, cachedFolder, cachedFolders, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, NO_FILTERS, normDrive,
   pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, toWinPath,
   type FileKind, type PcloudFile, type PcloudItem, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
@@ -113,6 +113,22 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false }:
   })
   const data = live.data ?? cache.data ?? undefined
   const isFetching = live.isFetching
+
+  // Read the folders inside this one ahead, in one ask, so opening any of them shows at once.
+  const childIds = (data?.folders ?? []).map((f) => f.id).slice(0, 300)
+  const childKey = childIds.join(',')
+  useEffect(() => {
+    if (!open || !connected || !childIds.length) return
+    const todo = childIds.filter((id) => qc.getQueryData(['pcloud-cache', id]) === undefined)
+    if (!todo.length) return
+    let gone = false
+    cachedFolders(todo).then((m) => {
+      if (gone) return
+      for (const [id, listing] of m) qc.setQueryData(['pcloud-cache', id], listing)
+    }).catch(() => { /* only a head start */ })
+    return () => { gone = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [childKey, open, connected])
   const error = live.data || cache.data ? null : live.error
   const errWord = (live.error as Error | null)?.message
   const expired = errWord === 'token-expired' || errWord === 'not-connected'

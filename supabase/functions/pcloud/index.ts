@@ -116,10 +116,12 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   const { data: who } = await server.auth.getUser(jwt)
   if (!who?.user) return reply({ error: 'signed-out' }, 401)
-  const { data: me } = await server.from('profiles').select('role, active').eq('id', who.user.id).maybeSingle()
+  // The person and the company connection, read together.
+  const [{ data: me }, { data: cfg, error: cfgErr }] = await Promise.all([
+    server.from('profiles').select('role, active').eq('id', who.user.id).maybeSingle(),
+    server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle(),
+  ])
   if (!me?.active) return reply({ error: 'signed-out' }, 401)
-
-  const { data: cfg, error: cfgErr } = await server.from('pcloud_config').select('token, host, top_folder_id, top_cloud_path, indexed_at').eq('id', 1).maybeSingle()
   if (cfgErr) console.error('pcloud config', cfgErr)
   if (!cfg) return reply({ error: 'not-connected', detail: cfgErr ? `config: ${cfgErr.code ?? ''} ${cfgErr.message}` : 'no company connection saved' }, 409)
   const top = Number(cfg.top_folder_id) || 0
@@ -184,8 +186,13 @@ Deno.serve(async (req) => {
       const seen = new Date().toISOString()
       const rows = flattenTree({ ...j.metadata, contents: (j.metadata.contents ?? []).map((c: PcloudItem) => ({ ...c, contents: undefined })) }, path)
       if (id !== 0) rows.push({ kind: 'folder', item_id: id, parent_id: j.metadata.parentfolderid ?? 0, name: j.metadata.name, ext: '', size: 0, modified: null, path })
-      await save(rows, seen)
-      await server.from('pcloud_items').delete().eq('parent_id', id).lt('seen_at', seen)
+      // Answer first; the copy is updated after, so nobody waits for it.
+      const keep = (async () => {
+        await save(rows, seen)
+        await server.from('pcloud_items').delete().eq('parent_id', id).lt('seen_at', seen)
+      })().catch((e) => console.error('pcloud save', e))
+      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(keep)
+      else await keep
       return reply({ ...toListing(j.metadata), path, atStart: id === start })
     }
     if (body.action === 'link') {
