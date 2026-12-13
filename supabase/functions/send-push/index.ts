@@ -2,8 +2,76 @@
 // Called by a Database Webhook on INSERT into public.notifications with the new row,
 // or with { notification_id }. pushed_at makes each one send once, so this function
 // needs no login and reveals nothing if called from outside.
+//
+// A task given to someone ('assigned') or someone added to a task ('tagged') also goes
+// to their WhatsApp, through Meta's WhatsApp Cloud API, when the WHATSAPP_* secrets are
+// set and the person has a phone number. The outcome is kept in notifications.whatsapp.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
+
+// ── whatsapp core: exact copy of ../_shared/whatsappCore.ts, kept in step by
+// tests/unit/whatsappCore.test.ts
+type WaKind = 'assigned' | 'tagged'
+
+/** Iraqi numbers: 07xx… locally, 9647xx… internationally. Null when there is no usable number. */
+export function toWhatsAppNumber(phone: string | null | undefined): string | null {
+  let d = (phone ?? '').replace(/\D/g, '')
+  if (d.startsWith('00')) d = d.slice(2)
+  if (d.startsWith('0')) d = '964' + d.slice(1)
+  else if (d.length === 10 && d.startsWith('7')) d = '964' + d
+  return d.length >= 11 && d.length <= 15 ? d : null
+}
+
+/** WhatsApp refuses template values with new lines, tabs or long runs of spaces. */
+export function cleanParam(text: string | null | undefined, max = 120): string {
+  const s = (text ?? '').replace(/\s+/g, ' ').trim()
+  return s.length > max ? s.slice(0, max - 1) + '…' : s || '—'
+}
+
+/** "الاثنين، ١٤ كانون الأول في ٤:٠٠ م" in Baghdad time, or a plain "no deadline". */
+export function deadlineText(dueAt: string | null | undefined): string {
+  if (!dueAt) return 'بدون موعد محدد'
+  const d = new Date(dueAt)
+  if (Number.isNaN(d.getTime())) return 'بدون موعد محدد'
+  return new Intl.DateTimeFormat('ar-IQ', {
+    timeZone: 'Asia/Baghdad', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+  }).format(d)
+}
+
+/** Second line of the message: who did what. */
+export function actionText(kind: WaKind, giver: string | null | undefined): string {
+  const g = cleanParam(giver, 60)
+  if (!giver) return kind === 'assigned' ? 'كُلّفت بمهمة جديدة' : 'أُضفت إلى مهمة'
+  return kind === 'assigned' ? `${g} كلّفك بمهمة جديدة` : `${g} أضافك إلى مهمة`
+}
+
+/**
+ * The Cloud API body for the approved template. Body values, in order:
+ * {{1}} name, {{2}} who did what, {{3}} task title, {{4}} deadline.
+ * The template's one button opens https://<site>/?task={{1}}.
+ */
+export function templateMessage(o: {
+  to: string; template: string; language: string
+  name: string | null; kind: WaKind; giver: string | null; title: string | null; dueAt: string | null; taskId: string
+}) {
+  const text = (t: string) => ({ type: 'text', text: t })
+  return {
+    messaging_product: 'whatsapp',
+    to: o.to,
+    type: 'template',
+    template: {
+      name: o.template,
+      language: { code: o.language },
+      components: [
+        { type: 'body', parameters: [
+          text(cleanParam(o.name, 60)), text(actionText(o.kind, o.giver)), text(cleanParam(o.title)), text(deadlineText(o.dueAt)),
+        ] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [text(o.taskId)] },
+      ],
+    },
+  }
+}
+// ── end of whatsapp core ──
 
 type Language = 'ar' | 'en'
 
@@ -72,6 +140,52 @@ const textFor = (language: Language, kind: string, detail: string | null) => {
   return template.replace(/\{(\d)\}/g, (_, i) => parts[Number(i)] ?? '')
 }
 
+/** WhatsApp for a task given or a person added. Returns what happened, for notifications.whatsapp. */
+async function sendWhatsApp(note: { user_id: string; task_id: string | null; kind: string }): Promise<string> {
+  const token = Deno.env.get('WHATSAPP_TOKEN')
+  const phoneId = Deno.env.get('WHATSAPP_PHONE_ID')
+  if (!token || !phoneId) return 'off'
+  if (!note.task_id) return 'no task'
+
+  const { data: person } = await db.from('profiles').select('full_name, phone').eq('id', note.user_id).maybeSingle()
+  const to = toWhatsAppNumber(person?.phone)
+  if (!to) return 'no phone'
+
+  const { data: task } = await db.from('tasks').select('title, due_at, given_by').eq('id', note.task_id).maybeSingle()
+  if (!task) return 'no task'
+  let giverId: string | null = task.given_by
+  if (note.kind === 'tagged') {
+    const { data: link } = await db.from('task_people').select('added_by')
+      .eq('task_id', note.task_id).eq('user_id', note.user_id).maybeSingle()
+    giverId = link?.added_by ?? giverId
+  }
+  const { data: giver } = giverId
+    ? await db.from('profiles').select('full_name').eq('id', giverId).maybeSingle()
+    : { data: null }
+
+  const version = Deno.env.get('WHATSAPP_API_VERSION') || 'v23.0'
+  const res = await fetch(`https://graph.facebook.com/${version}/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(templateMessage({
+      to,
+      template: Deno.env.get('WHATSAPP_TEMPLATE') || 'cvi_task',
+      language: Deno.env.get('WHATSAPP_LANG') || 'ar',
+      name: person?.full_name ?? null,
+      kind: note.kind as WaKind,
+      giver: giver?.full_name ?? null,
+      title: task.title,
+      dueAt: task.due_at,
+      taskId: note.task_id,
+    })),
+  })
+  if (res.ok) return 'sent'
+  const err = await res.json().catch(() => null)
+  const reason = err?.error?.message ?? res.statusText
+  console.error('whatsapp failed', res.status, reason)
+  return `error ${res.status}: ${String(reason).slice(0, 200)}`
+}
+
 Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}))
   // Database Webhook sends { type, table, record }; manual calls send { notification_id }.
@@ -83,6 +197,11 @@ Deno.serve(async (req) => {
     .eq('id', id).is('pushed_at', null)
     .select('user_id, task_id, kind, detail, url').maybeSingle()
   if (!note) return new Response('nothing to send')
+
+  if (note.kind === 'assigned' || note.kind === 'tagged') {
+    const outcome = await sendWhatsApp(note).catch((e) => `error: ${(e as Error).message}`.slice(0, 200))
+    if (outcome !== 'off') await db.from('notifications').update({ whatsapp: outcome }).eq('id', id)
+  }
 
   const { data: devices } = await db.from('push_subscriptions').select('*').eq('user_id', note.user_id)
   if (!devices?.length) return new Response('no devices')

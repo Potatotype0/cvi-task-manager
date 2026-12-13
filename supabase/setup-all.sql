@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0031_my_team.sql.
+--  0001_core.sql … 0032_whatsapp.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -4445,6 +4445,21 @@ create policy pl_team_remove on public.profile_labels for delete to authenticate
   using (public.manages_team(label_id) and public.is_plain_member(profile_id));
 
 notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0032_whatsapp.sql =====
+-- ============================================================================
+--  0032 — WhatsApp for a task given or a person added to a task.
+--
+--  send-push already receives every notification. For 'assigned' and 'tagged'
+--  it now also sends a WhatsApp template message (Meta WhatsApp Cloud API) to
+--  the person's phone from profiles.phone, and writes what happened here:
+--  'sent', 'no phone', 'no task' or 'error …'. Empty while WhatsApp is not set up.
+-- ============================================================================
+alter table public.notifications add column if not exists whatsapp text;
+
+comment on column public.notifications.whatsapp is
+  'WhatsApp outcome for assigned/tagged: sent, no phone, no task, or error <status>: <reason>.';
 
 
 -- ===== check =====
