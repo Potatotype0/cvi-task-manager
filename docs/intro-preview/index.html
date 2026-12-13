@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVI Tasks intro preview</title>
+<meta name="claude:search" content="A preview of a two-second app intro animation. Bold white Arabic words on a black dot-grid screen flip column by column like a departures board and turn into a logo. Viewers can replay it, slow it down, and tap the screen to skip, on a laptop-sized and a phone-sized screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f3,#111);--ink:light-dark(#0a0a0a,#f2f2f2);--mut:light-dark(#5e5a53,#a7a39c);--line:light-dark(#dcdad6,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'IBM Plex Sans Arabic',system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;margin:0 0 8px;font-weight:700}
+.lead{color:var(--mut);margin:0 0 20px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #24368f;outline-offset:2px}
+.screens{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:end}
+@media(max-width:820px){.screens{grid-template-columns:minmax(0,1fr)}.phone{justify-self:center}}
+.cap{font-size:14px;color:var(--mut);margin:8px 2px 0}
+.laptop .frame{aspect-ratio:16/10;border-radius:14px}
+.phone .frame{width:300px;aspect-ratio:375/760;border-radius:34px;border-width:9px}
+.frame{position:relative;overflow:hidden;border:6px solid #1c1c1c;background:#fff;container-type:inline-size}
+
+/* A plain stand-in for the app behind the intro */
+.app{position:absolute;inset:0;display:flex;direction:rtl;background:#fff}
+.app .side{width:22%;background:#f2f2f1;border-inline-start:1px solid #e5e5e5;padding:5cqw 2.4cqw;display:flex;flex-direction:column;gap:2.2cqw}
+.app .side i,.app .rows i{display:block;height:2.2cqw;border-radius:2cqw;background:#dedcd8}
+.app .side i:first-child{background:#0a0a0a;width:70%;height:3cqw}
+.app .rows{flex:1;padding:5cqw 4cqw;display:flex;flex-direction:column;gap:2.4cqw}
+.app .rows i{height:5cqw;border-radius:1.4cqw;background:#f1f0ee;border:1px solid #e6e4e0}
+.app .rows i:first-child{height:4cqw;width:40%;background:#0a0a0a;border:0}
+.phone .app .side{display:none}
+.phone .app .rows i{height:13cqw}.phone .app .rows i:first-child{height:8cqw}
+
+/* The intro: same rules as src/app/intro.css, scaled to the frame */
+.intro{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4cqw;
+  background-color:#0a0a0a;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.2px);background-size:22px 22px;color:#fff;cursor:pointer;user-select:none;
+  animation:out calc(.3s*var(--s)) ease-in calc(1.7s*var(--s)) forwards}
+.intro.leave{animation:out .2s ease-in forwards}
+.board{position:relative;width:min(86cqw,640px);aspect-ratio:640/260;direction:ltr}
+.col{position:absolute;top:0;bottom:0;overflow:hidden}
+.inner{position:absolute;top:0;bottom:0}
+.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0}
+.fa{animation:fa calc(1.3s*var(--s)) linear forwards;animation-delay:calc(var(--d)*var(--s))}
+.fb{animation:fb calc(1.3s*var(--s)) linear forwards;animation-delay:calc(var(--d)*var(--s))}
+.words{font-weight:700;font-size:min(13cqw,6.1rem);line-height:1.04;text-align:center;white-space:nowrap;direction:rtl}
+.logo{width:74%;height:auto;fill:#fff}
+.wb{position:absolute;inset:6%;background:#fff;transform:scaleY(0);transform-origin:var(--o);animation:wb calc(1.3s*var(--s)) cubic-bezier(.7,0,.3,1) forwards;animation-delay:calc(var(--d)*var(--s))}
+.tag{font-size:max(11px,2.4cqw);letter-spacing:.08em;color:rgba(255,255,255,.6);opacity:0;animation:fade calc(.35s*var(--s)) ease-out calc(1.2s*var(--s)) forwards}
+.skip{position:absolute;bottom:4cqw;font-size:max(10px,1.8cqw);color:rgba(255,255,255,.4);opacity:0;animation:fade .3s ease-out calc(.4s*var(--s)) forwards}
+@keyframes wb{0%{transform:scaleY(0)}11%{transform:scaleY(1)}23%{transform:scaleY(0)}56%{transform:scaleY(0)}67%{transform:scaleY(1)}79%{transform:scaleY(0)}100%{transform:scaleY(0)}}
+@keyframes fa{0%,10.9%{opacity:0}11%,66.9%{opacity:1}67%,100%{opacity:0}}
+@keyframes fb{0%,66.9%{opacity:0}67%,100%{opacity:1}}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes out{to{opacity:0;visibility:hidden}}
+
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{border-top:3px solid var(--ink);padding-top:10px}
+.step b{display:block;font-size:22px}
+.step span{color:var(--mut);font-size:15px}
+.track{position:relative;height:10px;border-radius:5px;background:var(--line);margin-top:22px;overflow:hidden;direction:ltr}
+.track div{position:absolute;top:0;bottom:0}
+.note{font-size:14px;color:var(--mut);margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+  <h1>مقدّمة تطبيق مهام: ثانيتان، وتُتخطّى بلمسة</h1>
+  <p class="lead">هكذا ستظهر عند فتح التطبيق. اضغط على أي شاشة أثناء التشغيل لتجربة التخطّي، أو شغّلها ببطء لترى كل خطوة.</p>
+
+  <div class="bar">
+    <button class="main" id="play">إعادة التشغيل</button>
+    <button id="slow" aria-pressed="false">بطيء ×4</button>
+  </div>
+
+  <div class="screens">
+    <div class="laptop"><div class="frame" id="s1"></div><p class="cap">الحاسوب</p></div>
+    <div class="phone"><div class="frame" id="s2"></div><p class="cap">الهاتف</p></div>
+  </div>
+
+  <div class="track" aria-hidden="true">
+    <div style="left:0;width:15%;background:#bdbab4"></div>
+    <div style="left:15%;width:25%;background:#0a0a0a"></div>
+    <div style="left:40%;width:45%;background:#5e5a53"></div>
+    <div style="left:85%;width:15%;background:#cfc7b8"></div>
+  </div>
+  <div class="steps">
+    <div class="step"><b>0.0 – 0.3 ث</b><span>أشرطة بيضاء تنقلب عمودًا عمودًا من اليمين، وتكشف الكلمات.</span></div>
+    <div class="step"><b>0.3 – 0.8 ث</b><span>«خطّط شغلك / واشتغل بخطّتك» بخط عريض على شبكة نقاط سوداء.</span></div>
+    <div class="step"><b>0.8 – 1.7 ث</b><span>الأشرطة تنقلب مرة ثانية فتصير الكلمات شعار CVI ARCH، ثم تظهر «مهام · Tasks».</span></div>
+    <div class="step"><b>1.7 – 2.0 ث</b><span>الشاشة تتلاشى ويظهر التطبيق. لمسة واحدة في أي وقت تنهيها فورًا.</span></div>
+  </div>
+  <p class="note">تظهر مرة واحدة عند كل فتح للتطبيق، ولا تظهر لمن فعّل «تقليل الحركة» في هاتفه. الشاشة خلفها هنا رسم مبسّط للتطبيق، للتوضيح فقط.</p>
+</main>
+<script>
+{
+const LETTERS = [
+  {x:-1.5, w:48.95, s:'<path d="M8.32,30.07c.96,2.8,4.63,3.18,7.38,3.18h20.08c4.41-.02,3.8-5.92,3.92-8.77l7.27.02c.19,6.14-.5,12.8-7.41,14.64-2.51.67-5.11.98-7.79.98h-15.83c-2.58,0-5.09-.38-7.51-1.05-5.97-1.65-7.7-6.86-8.15-12.45-.36-4.51-.35-8.93.02-13.45C.72,7.78,2.51,2.73,8.17,1.13c2.09-.59,4.22-.91,6.43-.98,6.18-.2,12.21-.2,18.39.02,2.38.09,4.66.41,6.88,1.08,6.58,1.98,7.28,8.54,7.1,14.6l-7.3.02c-.1-3.08.5-8.03-3.32-8.76-1.81-.35-3.66-.49-5.56-.49h-14.13c-1.82,0-3.6.16-5.33.5-2.82.54-3.54,3.28-3.74,5.84-.34,4.39-.63,13.12.74,17.11Z"/>'},
+  {x:47.7, w:50.6, s:'<path d="M88.88.99l8.3.02-20.8,38.66h-7.74S47.79,1.07,47.79,1.07c2.82-.12,5.52-.11,8.35-.07l16.37,31.08L88.88.99Z"/>'},
+  {x:98.7, w:9.7, s:'<polygon points="106.86 39.64 99.55 39.66 99.55 .98 106.86 .98 106.86 39.64"/>'}
+];
+const ARCH = '<g><path d="M171.1,38.22l-2.19.06-3.8-7.17h-11.31s0,7.18,0,7.18l-2.25-.03v-17.89s14.17.01,14.17.01c1.13,0,2.29.26,3.39.44,1.09.42,2.08,1.09,2.31,2.31.33,1.77.44,3.78-.2,5.48-.59,1.57-2.16,1.94-3.94,2.3l3.81,7.31ZM169.09,27.94c.54-1.44.29-2.81.22-4.19-.26-.69-.98-1.46-1.86-1.46l-13.66-.03v6.96s12.48-.05,12.48-.05c.9,0,2.49-.33,2.82-1.23Z"/><path d="M181.03,36.55l11.13.04c1.24,0,2.28-.97,2.43-2.12l.29-2.26,2.17.02c.05,2.9-.68,5.47-3.81,5.95s-10.77.51-13.87,0c-2.14-.35-3.65-1.83-4.01-3.98-.55-3.31-.58-6.71.03-10.02.36-1.97,1.78-3.39,3.73-3.73,3.09-.53,11-.51,14.1.01s3.83,3.23,3.83,6.08h-2.24c-.08-1.23-.06-2.39-.73-3.4-.47-.7-1.73-1.12-2.63-1.12l-10.78.03c-1.71,0-3.01,1.15-3.21,2.78-.36,2.91-.36,5.8-.01,8.71.21,1.8,1.61,2.99,3.58,3Z"/><path d="M143.47,34.23l-14.23-.02-2.24,4c-.77.08-1.72.08-2.6-.03l10.41-17.81,3.02-.02,10.44,17.860-2.59.08-2.21-4.06ZM142.26,32.3l-5.93-10.31-5.97,10.32h11.9Z"/><polygon points="221.92 38.22 219.68 38.28 219.66 30.16 203.19 30.15 203.19 38.29 200.94 38.27 200.93 20.45 203.17 20.31 203.19 28.25 219.66 28.24 219.68 20.36 221.92 20.38 221.92 38.22"/></g>';
+const APP = '<div class="app"><div class="side"><i></i><i></i><i></i><i></i><i></i></div><div class="rows"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>';
+const COLS = 12;
+const JIT = [0.02,0.06,0,0.05,0.03,0.07,0.01,0.05,0.02,0.06,0.03,0];
+let slow = false;
+const timers = [];
+
+function introHtml(){
+  const logo = `<svg class="logo" viewBox="0 0 221.92 40.11">${LETTERS.map(l => l.s).join('')}${ARCH}</svg>`;
+  const words = '<div class="words">خطّط شغلك<br>واشتغل بخطّتك</div>';
+  const cols = Array.from({length: COLS}, (_, i) => {
+    const d = ((COLS - 1 - i) * 0.012 + JIT[i]).toFixed(3);
+    return `<div class="col" style="left:${i*100/COLS}%;width:${100/COLS}%;--d:${d}s;--o:${i%2?'bottom':'top'}">
+      <div class="inner" style="left:${-i*100}%;width:${COLS*100}%">
+        <div class="face fa">${words}</div><div class="face fb">${logo}</div>
+      </div><div class="wb"></div></div>`;
+  }).join('');
+  return `<div class="intro" style="--s:${slow?4:1}">
+    <div class="board">${cols}</div>
+    <div class="tag">مهام  ·  Tasks</div>
+    <div class="skip">اضغط للتخطي</div></div>`;
+}
+
+function play(){
+  timers.splice(0).forEach(clearTimeout);
+  for (const id of ['s1','s2']) {
+    const f = document.getElementById(id);
+    f.innerHTML = APP + introHtml();
+    const intro = f.querySelector('.intro');
+    intro.addEventListener('pointerdown', () => {
+      intro.classList.add('leave');
+      timers.push(setTimeout(() => intro.remove(), 200));
+    }, {once: true});
+    timers.push(setTimeout(() => intro.remove(), 2000 * (slow ? 4 : 1)));
+  }
+}
+
+const slowBtn = document.getElementById('slow');
+document.getElementById('play').addEventListener('click', play);
+slowBtn.addEventListener('click', () => { slow = !slow; slowBtn.setAttribute('aria-pressed', slow); play(); });
+play();
+}
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@ import { WeeklyPage } from '@/features/summary/WeeklyPage'
 import { HomePage } from '@/features/tasks/HomePage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
+import { Intro } from './Intro'
 import { Layout } from './Layout'
 
 /** Keeps ?task=… so shared task links still open the task. */
@@ -67,6 +68,7 @@ export function App() {
   return (
     <>
       {body}
+      <Intro />
       <Toaster position={locale === 'ar' ? 'bottom-left' : 'bottom-right'} theme="system" richColors closeButton dir={locale === 'ar' ? 'rtl' : 'ltr'} />
     </>
   )

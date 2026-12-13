@@ -1,0 +1,124 @@
+/* App intro: words break into vertical slices that flip like a board
+   and turn into the CVI logo. 2 seconds, tap anywhere to skip. */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  background-color: #0a0a0a;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: intro-out 0.3s ease-in 1.7s forwards;
+}
+.intro.is-leaving {
+  animation: intro-out 0.2s ease-in forwards;
+}
+
+/* The board: N columns, each a clipped copy of the same two faces. */
+.intro-board {
+  position: relative;
+  width: min(86vw, 640px);
+  aspect-ratio: 640 / 260;
+  direction: ltr;
+}
+.intro-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+.intro-inner {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.intro-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+.intro-a { animation: intro-a 1.3s linear forwards; animation-delay: var(--d); }
+.intro-b { animation: intro-b 1.3s linear forwards; animation-delay: var(--d); }
+
+.intro-words {
+  font-weight: 700;
+  /* Sized to the board: the longest line is about 6.3em wide. */
+  font-size: clamp(2rem, 13vw, 6.1rem);
+  line-height: 1.04;
+  text-align: center;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.intro-words[lang='en'] { text-transform: uppercase; letter-spacing: -0.02em; }
+
+.intro-logo {
+  width: 74%;
+  height: auto;
+  fill: #fff;
+}
+
+/* The white bar that sweeps each column while it flips. */
+.intro-bar {
+  position: absolute;
+  inset: 6% 6%;
+  background: #fff;
+  transform: scaleY(0);
+  transform-origin: var(--o, top);
+  animation: intro-bar 1.3s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+  animation-delay: var(--d);
+}
+
+.intro-tag {
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.6);
+  opacity: 0;
+  animation: intro-fade 0.35s ease-out 1.2s forwards;
+}
+.intro-skip {
+  position: absolute;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  animation: intro-fade 0.3s ease-out 0.4s forwards;
+}
+
+/* One 1.3s cycle per column: bar covers → words → bar covers → logo. */
+@keyframes intro-bar {
+  0% { transform: scaleY(0); }
+  11% { transform: scaleY(1); }
+  23% { transform: scaleY(0); }
+  56% { transform: scaleY(0); }
+  67% { transform: scaleY(1); }
+  79% { transform: scaleY(0); }
+  100% { transform: scaleY(0); }
+}
+@keyframes intro-a {
+  0%, 10.9% { opacity: 0; }
+  11%, 66.9% { opacity: 1; }
+  67%, 100% { opacity: 0; }
+}
+@keyframes intro-b {
+  0%, 66.9% { opacity: 0; }
+  67%, 100% { opacity: 1; }
+}
+@keyframes intro-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes intro-out {
+  to { opacity: 0; visibility: hidden; }
+}
