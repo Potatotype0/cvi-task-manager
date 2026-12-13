@@ -34,6 +34,27 @@ export function AvatarStack({ people, max = 3, size = 26 }: { people: (Profile |
   )
 }
 
+const firstName = (p: Profile) => p.full_name.split(/\s+/).filter(Boolean)[0] ?? p.full_name
+
+/**
+ * Who is on it, readable at a glance: faces plus names ("Ali Ayad", or "Ali، Zaid +1").
+ * One person shows the full name; several show first names. Hover shows everyone in full.
+ */
+export function PeopleNames({ people, size = 22, max = 2, className }: { people: (Profile | undefined)[]; size?: number; max?: number; className?: string }) {
+  const list = people.filter(Boolean) as Profile[]
+  if (!list.length) return null
+  const names = list.length === 1 ? list[0].full_name : list.slice(0, max).map(firstName).join('، ')
+  return (
+    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)} title={list.map((p) => p.full_name).join('، ')}>
+      <span className="flex shrink-0 items-center -space-x-2 rtl:space-x-reverse">
+        {list.slice(0, 3).map((p) => <Avatar key={p.id} person={p} size={size} />)}
+      </span>
+      <span className="bidi min-w-0 truncate font-medium text-fg">{names}</span>
+      {list.length > max && <span className="shrink-0 font-num text-muted">+{list.length - max}</span>}
+    </span>
+  )
+}
+
 /** Status as ink shapes: empty, half, dashed ring, solid tick. */
 export function StatusIcon({ status, size = 20 }: { status: TaskStatus; size?: number }) {
   const { t } = useT()

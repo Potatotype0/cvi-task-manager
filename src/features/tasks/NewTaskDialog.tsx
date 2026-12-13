@@ -1,5 +1,8 @@
-import { ChevronDown } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, FileText, Upload, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { DropOverlay, useFileDrop } from '@/components/ui/drop'
+import { errorKey } from '@/lib/supabase'
 import { InfoTip } from '@/components/ui/bits'
 import { assigneeIds } from '@/lib/types'
 import { useTasks } from './api'
@@ -15,7 +18,7 @@ import { usePeople } from '@/features/people/api'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeReviewer, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
-import { useCreateTask } from './api'
+import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips } from './pickers'
 import { FolderField, PcloudFileList } from './FolderField'
 import type { PickedFile } from './pcloudFilesApi'
@@ -40,6 +43,12 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [folderId, setFolderId] = useState<number | null>(null)
   const [folderTyped, setFolderTyped] = useState(false)
   const [files, setFiles] = useState<PickedFile[]>([])
+  // Files from the computer (dropped on the form or picked); uploaded to the task once it exists.
+  const [local, setLocal] = useState<File[]>([])
+  const localInput = useRef<HTMLInputElement>(null)
+  const addLocal = (list: FileList | File[] | null) => { const f = [...(list ?? [])]; if (f.length) setLocal((old) => [...old, ...f]) }
+  const { over, dropProps } = useFileDrop(addLocal)
+  const qc = useQueryClient()
   const [assignees, setAssignees] = useState<string[]>([])
   const [owners, setOwners] = useState<string[]>([])
   const [priority, setPriority] = useState<Priority>('medium')
@@ -78,6 +87,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setFolderId(projects.find((p) => p.id === defaults.projectId)?.folder_id ?? null)
     setFolderTyped(false)
     setFiles([])
+    setLocal([])
     // Managers always choose who does it (it used to default to themselves); members do their own.
     setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
     setOwners(canBeReviewer(me) ? [me.id] : [])
@@ -107,6 +117,12 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
     }, {
       onSuccess: (task) => {
+        if (local.length) {
+          const n = local.length
+          toast.promise(uploadAttachments(task.id, local).finally(() => qc.invalidateQueries({ queryKey: ['attachments', task.id] })), {
+            loading: t('drop.uploading', { count: n }), success: t('drop.uploaded', { count: n }), error: (e) => t(errorKey(e)),
+          })
+        }
         // Right after giving a task: one tap to tell the person on WhatsApp.
         const person = forOther ? byId.get(assignees.find((id) => id !== me.id)!) : null
         toast.success(t('task.created'), person
@@ -123,6 +139,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
         <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || create.isPending}>{t('common.create')}</Button>
       </>}>
+      <div className="relative" {...dropProps}>
+      <DropOverlay show={over} label={t('drop.newTask')} />
       <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
           value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
@@ -153,6 +171,26 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             onFiles={(picked) => setFiles((old) => [...old, ...picked.filter((p) => !old.some((o) => o.file_id === p.file_id))])} />
           <PcloudFileList files={files} className="mt-2" onRemove={(f) => setFiles((old) => old.filter((o) => o.file_id !== f.file_id))} />
           <span className="mt-1 block text-xs text-muted">{t('folder.taskHint')}</span>
+        </Field>
+        <Field label={t('task.attachments')}>
+          {local.length > 0 && (
+            <ul className="mb-2 flex flex-col gap-1">
+              {local.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-raised px-2.5 py-1.5 text-sm">
+                  <FileText className="size-4 shrink-0 text-muted" />
+                  <span dir="ltr" className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
+                  <span className="font-num shrink-0 text-xs text-muted">{f.size > 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.ceil(f.size / 1e3)} KB`}</span>
+                  <button type="button" aria-label={t('common.remove')} onClick={() => setLocal((old) => old.filter((_, j) => j !== i))}
+                    className="grid size-6 place-items-center rounded text-muted hover:bg-surface hover:text-fg"><X className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input ref={localInput} type="file" multiple hidden onChange={(e) => { addLocal(e.target.files); e.target.value = '' }} />
+          <button type="button" onClick={() => localInput.current?.click()}
+            className="press flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-3 text-sm text-muted hover:border-subtle hover:text-fg">
+            <Upload className="size-4" />{t('task.dropHint')}
+          </button>
         </Field>
         <Field label={t('task.deadline')}>
           <DueInput compact value={due} onChange={setDue} />
@@ -185,6 +223,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             </label>
           </div>
         )}
+      </div>
       </div>
     </Dialog>
   )

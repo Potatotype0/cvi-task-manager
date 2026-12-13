@@ -9,6 +9,10 @@ export interface Group<P> { key: GroupKey; people: P[] }
 export const teamsOf = <L extends Pick<Label, 'id' | 'kind' | 'manager_id'>>(meId: string, labels: L[]) =>
   labels.filter((l) => l.kind === 'team' && l.manager_id === meId)
 
+/** The teams this person may add people to: every team for the admin and the top manager (0033). */
+export const editableTeams = <L extends Pick<Label, 'id' | 'kind' | 'manager_id'>>(me: Pick<Profile, 'id' | 'role'>, labels: L[]) =>
+  me.role === 'admin' || me.role === 'top_manager' ? labels.filter((l) => l.kind === 'team') : teamsOf(me.id, labels)
+
 /** Split people into the sections this person should see. Empty sections are dropped. */
 export function groupPeople<P extends Pick<Profile, 'id' | 'role'>>(
   me: Pick<Profile, 'id' | 'role'>, people: P[], labels: Pick<Label, 'id' | 'kind' | 'manager_id'>[], links: Link[],

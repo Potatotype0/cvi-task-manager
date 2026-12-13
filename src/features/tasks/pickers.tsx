@@ -1,7 +1,8 @@
 import { Check, Search } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { Avatar, AvatarStack, PriorityPill, StatusPill } from '@/components/ui/bits'
+import { Avatar, PriorityPill, StatusPill } from '@/components/ui/bits'
 import { Popover } from '@/components/ui/menu'
+import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { usePeopleGroups, type Group } from '@/features/people/teams'
 import { useT } from '@/i18n'
@@ -55,6 +56,7 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
 }) {
   const { t } = useT()
   const { active, byId } = usePeople()
+  const me = useMe()
   const groups = usePeopleGroups()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -75,7 +77,18 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
       trigger={
         <button disabled={disabled} className={trigger}>
           {children ?? (value.length
-            ? (multiple ? <AvatarStack people={value.map((id) => byId.get(id))} /> : (
+            ? (multiple ? (
+                // Everyone on it, one per line: face and full name (initials alone were hard to read).
+                <span className="flex flex-col items-end gap-1 py-0.5">
+                  {value.map((id) => byId.get(id)).filter(Boolean).map((p) => (
+                    <span key={p!.id} className="inline-flex max-w-full items-center gap-2">
+                      {p!.id === me.id && <span className="text-xs text-muted">{t('common.you')}</span>}
+                      <span className="bidi truncate">{p!.full_name}</span>
+                      <Avatar person={p} size={24} />
+                    </span>
+                  ))}
+                </span>
+              ) : (
                 <span className="inline-flex items-center gap-1.5"><Avatar person={byId.get(value[0])} size={20} />{byId.get(value[0])?.full_name}</span>))
             : <span className="text-muted">{placeholder ?? t('common.unassigned')}</span>)}
         </button>

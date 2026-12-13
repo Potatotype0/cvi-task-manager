@@ -45,7 +45,11 @@ describe('setting the team', () => {
   it('only managers can be in charge', async () => {
     const t = await newTask('bad owner')
     await expect(setTeam(u.office, t, [u.m1], [u.m2])).rejects.toThrow(/only managers/)
-    await expect(setTeam(u.office, t, [u.m1], [u.top])).rejects.toThrow(/only managers/)
+  })
+
+  it('the top manager can be in charge too (0033)', async () => {
+    const t = await newTask('top in charge')
+    await setTeam(u.office, t, [u.m1], [u.top])
   })
 
   it('a doer cannot change the team', async () => {

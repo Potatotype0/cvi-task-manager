@@ -1,6 +1,6 @@
 import { ArrowDownUp, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { AvatarStack } from '@/components/ui/bits'
+import { PeopleNames } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
@@ -86,7 +86,7 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
                   </td>
                   <td className="px-1"><StatusPicker value={x.status} disabled={!can && !isMine} onChange={(s) => update.mutate({ id: x.id, patch: { status: s } })} /></td>
                   <td className="px-1"><PriorityPicker value={x.priority} disabled={!can} onChange={(p) => update.mutate({ id: x.id, patch: { priority: p } })} /></td>
-                  <td className="px-2"><AvatarStack people={assigneeIds(x).map((id) => byId.get(id))} /></td>
+                  <td className="max-w-48 px-2"><PeopleNames people={assigneeIds(x).map((id) => byId.get(id))} /></td>
                   <td className="px-1">
                     {can ? <DateInput value={x.due_date} onChange={(v) => update.mutate({ id: x.id, patch: { due_date: v } })} />
                       : <span className="px-1.5"><DueChip due={x.due_date} done={x.status === 'done'} /></span>}

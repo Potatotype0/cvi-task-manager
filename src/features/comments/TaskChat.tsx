@@ -4,12 +4,14 @@
  *   - reply to a message: it shows as a quote, tap the quote to jump to it
  *   - @people (only people on the task; a manager can bring someone in) and #files (the task's files and pCloud files)
  *   - pictures from the phone or camera, with drawing before sending; draw on a picture in the chat to answer it
+ *   - drag files from the computer onto the chat (or paste them) to send them
  *   - reactions, take back my own message; live; works on a phone
  */
-import { AtSign, Camera, CornerUpLeft, FileText, Hash, ImagePlus, Loader2, Send, SmilePlus, Trash2, X } from 'lucide-react'
+import { AtSign, Camera, CornerUpLeft, FileText, Hash, ImagePlus, Loader2, Paperclip, Send, SmilePlus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/ui/bits'
+import { DropOverlay, useFileDrop } from '@/components/ui/drop'
 import { Popover } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
@@ -81,6 +83,8 @@ export function TaskChat({ task }: { task: Task }) {
   const urls = useSignedUrls(photoPaths)
   const [marking, setMarking] = useState<MarkupSource | null>(null)
   const markFor = useRef<Comment | null>(null)
+  // Files dragged onto the chat wait in the message box, like pictures picked from the phone.
+  const { over, dropProps } = useFileDrop((files) => setPending((p) => [...p, ...files]))
 
   const jump = (id: string) => {
     const el = document.getElementById(`msg-${id}`)
@@ -91,7 +95,8 @@ export function TaskChat({ task }: { task: Task }) {
 
   let lastDay = ''
   return (
-    <section className="flex flex-col gap-1">
+    <section className="relative flex flex-col gap-1" {...dropProps}>
+      <DropOverlay show={over} label={t('drop.chat')} className="items-end pb-24" />
       {messages.length > shown && (
         <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mx-auto mb-2 rounded-full bg-raised px-3 py-1 text-xs text-muted hover:text-fg">
           {t('chat.earlier', { count: messages.length - shown })}
@@ -263,7 +268,7 @@ function useMentionable(task: Task) {
   const { active } = usePeople()
   return useMemo(() => {
     const on = new Set([...assigneeIds(task), ...ownerIds(task), ...taggedIds(task), task.created_by, task.given_by, task.reviewer_id].filter(Boolean) as string[])
-    const isOn = (p: Profile) => on.has(p.id) || p.role === 'admin' || p.role === 'top_manager'
+    const isOn = (p: Profile) => on.has(p.id) || p.role === 'admin' || p.role === 'top_manager' || p.role === 'manager'
     const people = active.filter((p) => p.id !== me.id)
     return isManagerRole(me)
       ? people.map((p) => ({ p, outside: !isOn(p) })).sort((a, b) => Number(a.outside) - Number(b.outside))
@@ -287,9 +292,11 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
   const [editing, setEditing] = useState<{ i: number; source: MarkupSource } | null>(null)
   const ref = useRef<HTMLTextAreaElement>(null)
   const pick = useRef<HTMLInputElement>(null)
+  const pickFile = useRef<HTMLInputElement>(null)
   const cam = useRef<HTMLInputElement>(null)
-  const previews = useMemo(() => pending.map((f) => URL.createObjectURL(f)), [pending])
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews])
+  const isPic = (f: File) => f.type.startsWith('image/')
+  const previews = useMemo(() => pending.map((f) => (isPic(f) ? URL.createObjectURL(f) : '')), [pending])
+  useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews])
   useEffect(() => { if (replyTo) ref.current?.focus() }, [replyTo])
 
   // Grow with the text, up to a few lines.
@@ -347,7 +354,7 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
     })
   }
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-  const addFiles = (list: FileList | null) => { const f = [...(list ?? [])].filter((x) => x.type.startsWith('image/')); if (f.length) setPending((p) => [...p, ...f]) }
+  const addFiles = (list: FileList | null) => { const f = [...(list ?? [])]; if (f.length) setPending((p) => [...p, ...f]) }
 
   return (
     <div className="sticky bottom-0 z-[1] -mx-1 mt-3 bg-surface/95 px-1 pb-1 pt-2 backdrop-blur">
@@ -363,12 +370,22 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
       )}
       {pending.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-2">
-          {pending.map((f, i) => (
+          {pending.map((f, i) => isPic(f) ? (
             <span key={`${f.name}-${i}`} className="relative h-16 w-20 overflow-hidden rounded-md border border-border bg-raised">
               <img src={previews[i]} alt={f.name} className="size-full object-cover" />
               <MarkButton onClick={() => setEditing({ i, source: { image: f, name: f.name } })} className="absolute bottom-0.5 start-0.5 size-6 bg-black/60 text-white hover:bg-black/75 hover:text-white" />
               <button type="button" aria-label={t('markup.remove')} onClick={() => setPending((p) => p.filter((_, j) => j !== i))}
                 className="absolute end-0.5 top-0.5 grid size-5 place-items-center rounded bg-black/65 text-white"><X className="size-3" /></button>
+            </span>
+          ) : (
+            <span key={`${f.name}-${i}`} className="flex h-16 max-w-56 items-center gap-2 rounded-md border border-border bg-raised pe-1.5 ps-2.5 text-xs">
+              <FileText className="size-5 shrink-0 text-muted" />
+              <span className="flex min-w-0 flex-col">
+                <span dir="ltr" className="truncate font-medium" title={f.name}>{f.name}</span>
+                <span className="font-num text-muted">{f.size > 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.ceil(f.size / 1e3)} KB`}</span>
+              </span>
+              <button type="button" aria-label={t('markup.remove')} onClick={() => setPending((p) => p.filter((_, j) => j !== i))}
+                className="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-surface hover:text-fg"><X className="size-3.5" /></button>
             </span>
           ))}
         </div>
@@ -377,6 +394,8 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
         <div className="flex shrink-0 items-center">
           <button type="button" onClick={() => pick.current?.click()} aria-label={t('chat.addPicture')} title={t('chat.addPicture')}
             className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg"><ImagePlus className="size-[18px]" /></button>
+          <button type="button" onClick={() => pickFile.current?.click()} aria-label={t('chat.addFile')} title={t('chat.addFile')}
+            className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg"><Paperclip className="size-[18px]" /></button>
           <button type="button" onClick={() => cam.current?.click()} aria-label={t('chat.camera')} title={t('chat.camera')}
             className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg sm:hidden"><Camera className="size-[18px]" /></button>
           <button type="button" onClick={() => startToken('#')} aria-label={t('chat.tagFile')} title={t('chat.tagFile')}
@@ -386,7 +405,7 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
         </div>
         <textarea ref={ref} value={text} rows={1} dir="auto" placeholder={t('chat.placeholder')}
           onChange={(e) => onChange(e.target.value)}
-          onPaste={(e) => { const imgs = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/')); if (imgs.length) { e.preventDefault(); setPending((p) => [...p, ...imgs]) } }}
+          onPaste={(e) => { const got = [...e.clipboardData.files]; if (got.length) { e.preventDefault(); setPending((p) => [...p, ...got]) } }}
           onKeyDown={(e) => {
             if (suggestions.length) {
               if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % suggestions.length); return }
@@ -422,6 +441,7 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
         )}
       </div>
       <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
+      <input ref={pickFile} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
       <MarkupEditor source={editing?.source ?? null} onClose={() => setEditing(null)}
         onSave={(f) => { const i = editing?.i; if (i !== undefined) setPending((p) => p.map((x, j) => (j === i ? f : x))) }} />

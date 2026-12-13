@@ -58,8 +58,8 @@ describe('close and reopen', () => {
     await expect(as(db, u.m1, `update public.tasks set status = 'in_progress' where id = $1`, [openTask]))
       .rejects.toThrow(/ROUND_CLOSED/)
   })
-  it('the person who closed can undo it', async () => {
-    await expect(as(db, u.site, `select public.undo_close_project($1)`, [project])).rejects.toThrow(/only the person who closed/)
+  it('the person who closed, or any manager, can undo it (0033)', async () => {
+    await expect(as(db, u.m1, `select public.undo_close_project($1)`, [project])).rejects.toThrow(/only the person who closed/)
     await as(db, u.office, `select public.undo_close_project($1)`, [project])
     expect(await status(project)).toBe('active')
     const [r] = await as(db, null, `select closed_at from public.project_rounds where project_id = $1`, [project])

@@ -3,6 +3,7 @@ import { Camera, Check, Clock, FileUp, Folder, Link2, PenLine, Trash2 } from 'lu
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/bits'
+import { DropOverlay, useFileDrop } from '@/components/ui/drop'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -175,6 +176,9 @@ export function Deliverables({ task }: { task: Task }) {
   const needs = task.required_deliverables ?? []
   const types = task.required_file_types ?? []
   const isAssignee = assigneeIds(task).includes(me.id)
+  // The person handing in can drop files from the computer anywhere on this box.
+  const { over, dropProps } = useFileDrop((files) => files.forEach((f) => add.mutate({ kind: 'file', file: f })),
+    isAssignee && task.status !== 'done' && needs.includes('file'))
   if (!needs.length && !items.length) return null
   const has = (k: DeliverableKind) => items.some((d) => d.kind === k)
   // A pCloud link or folder handed in as the file counts for any type; a pCloud file counts for its own type.
@@ -186,7 +190,8 @@ export function Deliverables({ task }: { task: Task }) {
   const onFiles = (files?: FileList | null) => { for (const f of Array.from(files ?? [])) add.mutate({ kind: 'file', file: f }) }
 
   return (
-    <section className={box}>
+    <section className={cn(box, 'relative')} {...dropProps}>
+      <DropOverlay show={over} label={t('drop.handIn')} />
       <h3 className="mb-1 text-sm font-semibold">{t('task.handIn')}</h3>
       <p className="mb-3 flex flex-wrap gap-1.5 text-xs text-muted">
         {t('task.needs')}:

@@ -46,5 +46,5 @@ export const canTagPeople = (me: Me) => isManagerRole(me)
 
 export const canCreateProject = (me: Me) => isManagerRole(me)
 
-/** Delete from the trash for good (0030): the admin and the top manager. */
-export const canDeleteForever = (me: Me) => me.active && (me.role === 'admin' || me.role === 'top_manager')
+/** Delete from the trash for good (0030, 0033): every manager level. */
+export const canDeleteForever = (me: Me) => isManagerRole(me)

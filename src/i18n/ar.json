@@ -329,7 +329,8 @@
     "partOf": "جزء من: {{name}}",
     "otherDate": "حدّد موعداً آخر",
     "otherDateLabel": "الموعد الذي تحدده أنت:",
-    "otherDateSave": "اعتمد هذا الموعد"
+    "otherDateSave": "اعتمد هذا الموعد",
+    "workingOnLabel": "يعمل عليها"
   },
   "activity": {
     "created": "أنشأ المهمة",
@@ -891,7 +892,8 @@
     "noFiles": "لا ملفات بهذا الاسم في المهمة",
     "noPeople": "لا أحد بهذا الاسم في المهمة",
     "mentionedYou": "{{name}} ذكرك في: {{task}}",
-    "open": "افتح"
+    "open": "افتح",
+    "addFile": "أرفق ملفاً"
   },
   "home": {
     "startHere": "ابدأ بهذه",
@@ -928,5 +930,13 @@
     "group_myTeam": "فريقي",
     "group_others": "الباقون",
     "group_all": ""
+  },
+  "drop": {
+    "files": "أفلت الملفات لرفعها إلى المهمة",
+    "handIn": "أفلت الملفات لتسليمها",
+    "chat": "أفلت الملفات لإرسالها في المحادثة",
+    "newTask": "أفلت الملفات لإرفاقها بالمهمة",
+    "uploading": "جارٍ رفع {{count}} ملف…",
+    "uploaded": "تم رفع {{count}} ملف"
   }
 }

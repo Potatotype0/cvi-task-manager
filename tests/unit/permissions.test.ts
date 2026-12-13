@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAssignTo, canBeReviewer, canCreateProject, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
+import { canAssignTo, canBeReviewer, canCreateProject, canDeleteForever, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
 
 const admin = { id: 'a', role: 'admin' as const, active: true }
 const top = { id: 't', role: 'top_manager' as const, active: true }
@@ -68,5 +68,12 @@ describe('canBeReviewer', () => {
     expect(canBeReviewer({ role: 'top_manager' })).toBe(true)
     expect(canBeReviewer({ role: 'admin' })).toBe(false)
     expect(canBeReviewer({ role: 'member' })).toBe(false)
+  })
+})
+
+describe('delete for good (0033)', () => {
+  it('every manager level, not members', () => {
+    expect([admin, top, site, office].every(canDeleteForever)).toBe(true)
+    expect(canDeleteForever(member)).toBe(false)
   })
 })

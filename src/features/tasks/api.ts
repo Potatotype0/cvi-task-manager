@@ -290,23 +290,26 @@ export async function uploadFile(taskId: string, file: File) {
   return path
 }
 
+/** Upload files to a task's attachments; returns the new files' ids, in order. */
+export async function uploadAttachments(taskId: string, files: File[]) {
+  const { data: u } = await supabase.auth.getUser()
+  const ids: string[] = []
+  for (const original of files) {
+    const file = await prepareUpload(original)
+    const path = await uploadFile(taskId, file)
+    const row = ok(await supabase.from('attachments').insert({
+      task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,
+    }).select('id').single()) as { id: string } | null
+    if (row?.id) ids.push(row.id)
+  }
+  return ids
+}
+
 export function useUploadAttachments(taskId: string) {
   const qc = useQueryClient()
   return useMutation({
     /** Returns the new files' ids, in order. */
-    mutationFn: async (files: File[]) => {
-      const { data: u } = await supabase.auth.getUser()
-      const ids: string[] = []
-      for (const original of files) {
-        const file = await prepareUpload(original)
-        const path = await uploadFile(taskId, file)
-        const row = ok(await supabase.from('attachments').insert({
-          task_id: taskId, path, name: file.name, mime: file.type || null, size_bytes: file.size, uploaded_by: u.user?.id,
-        }).select('id').single()) as { id: string } | null
-        if (row?.id) ids.push(row.id)
-      }
-      return ids
-    },
+    mutationFn: (files: File[]) => uploadAttachments(taskId, files),
     onError: fail,
     onSettled: () => qc.invalidateQueries({ queryKey: ['attachments', taskId] }),
   })

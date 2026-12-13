@@ -48,12 +48,12 @@ describe('delete forever (0030)', () => {
     expect(await exists('tasks', id)).toBe(false)
   })
 
-  it('managers and members cannot delete for good', async () => {
+  it('members cannot delete for good; managers can (0033)', async () => {
     const id = await newTask('keep me')
     await trash('tasks', id)
-    for (const who of [u.mgr, u.member]) {
-      await expect(as(db, who, `select public.delete_forever(array[$1]::uuid[], null)`, [id])).rejects.toThrow(/admin or the top manager/)
-    }
+    await expect(as(db, u.member, `select public.delete_forever(array[$1]::uuid[], null)`, [id])).rejects.toThrow(/admin or the top manager/)
     expect(await exists('tasks', id)).toBe(true)
+    await as(db, u.mgr, `select public.delete_forever(array[$1]::uuid[], null)`, [id])
+    expect(await exists('tasks', id)).toBe(false)
   })
 })

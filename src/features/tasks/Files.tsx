@@ -1,8 +1,8 @@
 import { FileText, Loader2, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { DropOverlay, useFileDrop } from '@/components/ui/drop'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
-import { cn } from '@/lib/cn'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
 import { isImageFile as isImage, MarkButton } from '@/features/markup/pieces'
 import { useAttachments, useDeleteAttachment, useSignedUrls, useUploadAttachments } from './api'
@@ -16,14 +16,16 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
   const del = useDeleteAttachment(taskId)
   const urls = useSignedUrls(files.map((f) => f.path))
   const input = useRef<HTMLInputElement>(null)
-  const [over, setOver] = useState(false)
   // Drawing on a picture saves a new file next to it ("… - marked.jpg"); the original stays.
   const [marking, setMarking] = useState<MarkupSource | null>(null)
 
-  const send = (list: FileList | null) => list && list.length && upload.mutate([...list])
+  const send = (list: FileList | File[] | null) => list && list.length && upload.mutate([...list])
+  // The whole files section takes dropped files, not only the small button.
+  const { over, dropProps } = useFileDrop(send)
 
   return (
-    <section>
+    <section className="relative" {...dropProps}>
+      <DropOverlay show={over} label={t('drop.files')} />
       <h3 className="mb-2 text-sm font-semibold">{t('task.attachments')}</h3>
       {files.length > 0 && (
         <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -54,11 +56,7 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
       <input ref={input} type="file" multiple hidden onChange={(e) => { send(e.target.files); e.target.value = '' }} />
       <button
         onClick={() => input.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setOver(true) }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files) }}
-        className={cn('press flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-sm text-muted hover:border-subtle hover:text-fg',
-          over && 'border-fg bg-sand')}>
+        className="press flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-sm text-muted hover:border-subtle hover:text-fg">
         {upload.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
         {t('task.dropHint')}
       </button>

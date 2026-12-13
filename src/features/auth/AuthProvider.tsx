@@ -12,7 +12,7 @@ interface AuthState {
   signIn: (username: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   isAdmin: boolean
-  isManager: boolean // admin or manager
+  isManager: boolean // admin, top manager or manager
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     session, me, loading, signIn, signOut,
     isAdmin: me?.role === 'admin',
-    isManager: me?.role === 'admin' || me?.role === 'manager',
+    isManager: me?.role === 'admin' || me?.role === 'top_manager' || me?.role === 'manager',
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

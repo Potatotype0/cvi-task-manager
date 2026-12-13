@@ -16,8 +16,8 @@ import type { Profile } from '@/lib/types'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 
-import { groupPeople, teamsOf, type Link } from './teamGroups'
-export { groupPeople, teamsOf, type Group, type GroupKey, type Link } from './teamGroups'
+import { editableTeams, groupPeople, type Link } from './teamGroups'
+export { editableTeams, groupPeople, teamsOf, type Group, type GroupKey, type Link } from './teamGroups'
 
 export function useProfileLabels() {
   return useQuery({
@@ -40,9 +40,9 @@ export function useMyTeams() {
   const qc = useQueryClient()
   const { data: labels = [] } = useLabels()
   const { data: links = [] } = useProfileLabels()
-  const teams = useMemo(() => teamsOf(me.id, labels).map((l) => ({
+  const teams = useMemo(() => editableTeams(me, labels).map((l) => ({
     label: l, members: links.filter((x) => x.label_id === l.id).map((x) => x.profile_id),
-  })), [me.id, labels, links])
+  })), [me, labels, links])
   const change = useMutation({
     mutationFn: async ({ labelId, profileId, add }: { labelId: string; profileId: string; add: boolean }) => {
       if (add) ok(await supabase.from('profile_labels').insert({ profile_id: profileId, label_id: labelId }))

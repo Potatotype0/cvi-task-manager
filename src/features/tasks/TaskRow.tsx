@@ -1,5 +1,5 @@
 import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
-import { AvatarStack, Code, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
+import { Code, PeopleNames, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -73,7 +73,7 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
       </span>
       <PriorityPill priority={task.priority} className="hidden sm:inline-flex" />
       <DueChip due={task.due_date} done={done} />
-      <span className="hidden w-16 justify-end sm:flex"><AvatarStack people={assigneeIds(task).map((id) => byId.get(id))} size={30} /></span>
+      <span className="hidden w-40 justify-end text-[13px] sm:flex"><PeopleNames people={assigneeIds(task).map((id) => byId.get(id))} size={26} /></span>
     </div>
   )
 }
@@ -107,12 +107,15 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
           <span dir="ltr" className="font-num text-[11px] text-muted">{checked}/{items.length}</span>
         </span>
       )}
+      {/* Who is doing it: faces with names, so nobody has to guess from initials. */}
+      {assigneeIds(task).length > 0 && (
+        <PeopleNames people={assigneeIds(task).map((id) => byId.get(id))} size={22} className="text-[12.5px]" />
+      )}
       <div className="flex items-center gap-2.5 text-xs text-muted">
         <DueChip due={task.due_date} done={done} className="min-w-0" />
         <span className="flex-1" />
         {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num">{comments}</span></span>}
         {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num">{files}</span></span>}
-        <AvatarStack people={assigneeIds(task).map((id) => byId.get(id))} size={22} />
       </div>
     </div>
   )

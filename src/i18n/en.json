@@ -325,7 +325,8 @@
     "partOf": "Part of: {{name}}",
     "otherDate": "Set a different date",
     "otherDateLabel": "Your date:",
-    "otherDateSave": "Use this date"
+    "otherDateSave": "Use this date",
+    "workingOnLabel": "Working on it"
   },
   "activity": {
     "created": "created the task",
@@ -855,7 +856,8 @@
     "noFiles": "No task file by that name",
     "noPeople": "No one on the task by that name",
     "mentionedYou": "{{name}} mentioned you in: {{task}}",
-    "open": "Open"
+    "open": "Open",
+    "addFile": "Attach a file"
   },
   "home": {
     "startHere": "Start with this",
@@ -888,5 +890,13 @@
     "group_myTeam": "My team",
     "group_others": "Everyone else",
     "group_all": ""
+  },
+  "drop": {
+    "files": "Drop files to add them to the task",
+    "handIn": "Drop files to hand them in",
+    "chat": "Drop files to send them in the chat",
+    "newTask": "Drop files to attach them to the task",
+    "uploading": "Uploading {{count}} file(s)…",
+    "uploaded": "{{count}} file(s) uploaded"
   }
 }

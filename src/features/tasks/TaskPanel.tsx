@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
-import { assigneeIds, ownerIds, taskKey, type Activity, type Task } from '@/lib/types'
+import { assigneeIds, ownerIds, taskKey, type Activity, type Profile, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInDialog, HandInSummary } from './HandIn'
@@ -375,15 +375,38 @@ function ManagerBar({ task, onReassign }: { task: Task; onReassign: (ids: string
   const { byId } = usePeople()
   const update = useUpdateTask()
   const doers = assigneeIds(task)
-  const names = doers.map((id) => byId.get(id)?.full_name).filter(Boolean).join('، ') || t('common.unassigned')
-  const first = byId.get(doers[0] ?? '')
+  const people = doers.map((id) => byId.get(id)).filter(Boolean) as Profile[]
+  const first = people[0]
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
-      <StatusIcon status={task.status} size={22} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="text-sm font-semibold">{t('task.workingOn', { name: names })}</b>
-        <span className="text-xs text-muted">{t(`status.${task.status}`)}{task.due_at ? ` · ${formatDue(task.due_at, locale)}` : ''}</span>
-      </span>
+    <div className="flex flex-col gap-3 rounded-[10px] border border-border p-4">
+      {/* Who is on it: a card per person (face, full name, role), then where the task stands. */}
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium text-muted">{t('task.workingOnLabel')}</span>
+        {people.length ? (
+          <div className="flex flex-wrap gap-2">
+            {people.map((p) => (
+              <span key={p.id} className="inline-flex min-w-0 items-center gap-2.5 rounded-full bg-raised py-1 pe-4 ps-1">
+                <Avatar person={p} size={34} />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="bidi truncate text-sm font-semibold">{p.full_name}{p.id === me.id && <span className="ms-1.5 text-xs font-normal text-muted">{t('common.you')}</span>}</span>
+                  <span className="truncate text-[11.5px] text-muted">{t(`role.${p.role}`)}</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : <span className="text-sm text-muted">{t('common.unassigned')}</span>}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          <StatusIcon status={task.status} size={15} />
+          <span className="text-fg">{t(`status.${task.status}`)}</span>
+          {task.due_at && <span>· {formatDue(task.due_at, locale)}</span>}
+          {people.length > 0 && task.status !== 'done' && (
+            task.acknowledged_at
+              ? <span className="inline-flex items-center gap-1">· <Check className="size-3.5" />{t('task.gotItDone')}</span>
+              : <span className="text-accent-ink">· {t('task.notOpened')}</span>
+          )}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
       {first && (
         <a href={whatsappLink(first.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
           target="_blank" rel="noreferrer"
@@ -397,6 +420,7 @@ function ManagerBar({ task, onReassign }: { task: Task; onReassign: (ids: string
         void undoable(t('task.doneUndo'), () => update.mutateAsync({ id: task.id, patch: { status: 'done' } }).then(() => {}),
           () => update.mutateAsync({ id: task.id, patch: { status: before } }).then(() => {}))
       }}><Check /> {t('task.closeDone')}</Button>
+      </div>
     </div>
   )
 }
