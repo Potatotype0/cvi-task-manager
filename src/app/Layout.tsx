@@ -1,4 +1,4 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, UsersRound } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
@@ -18,6 +18,7 @@ import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { assigneeIds, ownerIds } from '@/lib/types'
 import { isMine, usePins } from '@/features/projects/pins'
+import { useMyTeams } from '@/features/people/teams'
 import { onOpenNewTask } from '@/features/tasks/newTaskBus'
 import type { NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
 import { todayISO } from '@/lib/dates'
@@ -73,6 +74,7 @@ export function Layout() {
   }
 
   const isMgr = isManagerRole(me)
+  const { teams: myTeams } = useMyTeams()
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
   // The five things people use every day.
@@ -83,6 +85,7 @@ export function Layout() {
       tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     ...(isMgr ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
+    ...(myTeams.length ? [{ to: '/team', label: t('nav.team'), icon: <UsersRound /> }] : []),
   ]
   // Used now and then: folded under "More" (open while you are on one of them).
   const moreLinks = [

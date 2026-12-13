@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Avatar, AvatarStack, PriorityPill, StatusPill } from '@/components/ui/bits'
 import { Popover } from '@/components/ui/menu'
 import { usePeople } from '@/features/people/api'
+import { usePeopleGroups, type Group } from '@/features/people/teams'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { PRIORITIES, STATUSES, type Priority, type Profile, type TaskStatus } from '@/lib/types'
@@ -35,6 +36,13 @@ export function PriorityPicker(p: { value: Priority; onChange: (v: Priority) => 
   return <Choice {...p} options={PRIORITIES} render={(s) => <PriorityPill priority={s} />} />
 }
 
+/** A small title over a section of people ("فريقي", "المدراء"). Hidden when the list is not split. */
+export function GroupHead({ group, className }: { group: Group<unknown>; className?: string }) {
+  const { t } = useT()
+  if (group.key === 'all') return null
+  return <div className={cn('px-2 pb-1 pt-2 text-[11px] font-semibold text-muted', className)}>{t(`team.group_${group.key}`)}</div>
+}
+
 /** Pick one or many people, with search. */
 export function PeoplePicker({ value, onChange, multiple = true, disabled, filter, placeholder, children }: {
   value: string[]
@@ -47,6 +55,7 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
 }) {
   const { t } = useT()
   const { active, byId } = usePeople()
+  const groups = usePeopleGroups()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const list = useMemo(() => {
@@ -76,13 +85,18 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')}
           className="w-full bg-transparent py-1 text-sm outline-none" />
       </div>
-      <div className="scrollbar-thin max-h-64 overflow-y-auto">
-        {list.map((p) => (
-          <button key={p.id} className={option} onClick={() => toggle(p.id)}>
-            <Avatar person={p} size={22} />
-            <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
-            <Check className={cn('size-4 text-gold', !value.includes(p.id) && 'invisible')} />
-          </button>
+      <div className="scrollbar-thin max-h-72 overflow-y-auto">
+        {groups(list).map((g) => (
+          <div key={g.key}>
+            <GroupHead group={g} />
+            {g.people.map((p) => (
+              <button key={p.id} className={option} onClick={() => toggle(p.id)}>
+                <Avatar person={p} size={22} />
+                <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
+                <Check className={cn('size-4 text-gold', !value.includes(p.id) && 'invisible')} />
+              </button>
+            ))}
+          </div>
         ))}
       </div>
     </Popover>
@@ -90,8 +104,11 @@ export function PeoplePicker({ value, onChange, multiple = true, disabled, filte
 }
 
 /** One project or none, with search by name or code (for long project lists). */
-export function ProjectSearchPicker({ value, onChange, projects, placeholder }: {
+export function ProjectSearchPicker({ value, onChange, projects, placeholder, className, icon }: {
   value: string; onChange: (id: string) => void; projects: { id: string; name: string; code: string | null }[]; placeholder: string
+  /** Replaces the field look of the button (e.g. a round pill). */
+  className?: string
+  icon?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -101,8 +118,8 @@ export function ProjectSearchPicker({ value, onChange, projects, placeholder }: 
   const current = projects.find((p) => p.id === value)
   return (
     <Popover open={open} onOpenChange={setOpen} className="w-72 p-1"
-      trigger={<button className="flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm hover:bg-raised">
-        <span className={cn('bidi max-w-[200px] truncate', !current && 'text-muted')}>{current?.name ?? placeholder}</span>
+      trigger={<button type="button" className={className ?? 'flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm hover:bg-raised'}>
+        {icon}<span className={cn('bidi max-w-[200px] truncate', !current && 'text-muted')}>{current?.name ?? placeholder}</span>
       </button>}>
       <div className="mb-1 flex items-center gap-1.5 border-b border-border px-2 pb-1.5">
         <Search className="size-3.5 text-muted" />
@@ -128,9 +145,15 @@ export function PeopleChips({ value, onChange, people, disabled, meta }: {
   /** A small second line under each name, e.g. how busy the person is. */
   meta?: (id: string) => ReactNode
 }) {
+  const groups = usePeopleGroups()
+  const sections = groups(people)
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {people.map((p) => {
+    <div className="flex flex-col gap-1">
+      {sections.map((g) => (
+        <div key={g.key}>
+          {sections.length > 1 && <GroupHead group={g} className="px-0 pt-1" />}
+          <div className="flex flex-wrap gap-1.5">
+      {g.people.map((p) => {
         const on = value.includes(p.id)
         return (
           <button key={p.id} type="button" disabled={disabled} aria-pressed={on}
@@ -147,6 +170,9 @@ export function PeopleChips({ value, onChange, people, disabled, meta }: {
           </button>
         )
       })}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

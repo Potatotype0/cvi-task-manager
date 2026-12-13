@@ -1,6 +1,6 @@
 /** Admin: team labels on people, task labels, team managers, and the Excel backup. */
 import { InfoTip } from '@/components/ui/bits'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -14,16 +14,12 @@ import { cn } from '@/lib/cn'
 import { todayISO } from '@/lib/dates'
 import { errorKey, supabase } from '@/lib/supabase'
 import type { Profile } from '@/lib/types'
+import { useProfileLabels } from './teams'
 
 const ok = <T,>(r: { data: T | null; error: unknown }) => { if (r.error) throw r.error; return r.data as T }
 const fail = (e: unknown) => toast.error(i18n.t(errorKey(e)))
 
-export function useProfileLabels() {
-  return useQuery({
-    queryKey: ['profile-labels'],
-    queryFn: async () => ok(await supabase.from('profile_labels').select('profile_id, label_id')) as { profile_id: string; label_id: string }[],
-  })
-}
+export { useProfileLabels } from './teams'
 
 /** Site / Office chips on a person's row; click to switch a team on or off. */
 export function TeamChips({ person }: { person: Profile }) {

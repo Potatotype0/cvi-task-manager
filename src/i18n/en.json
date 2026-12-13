@@ -5,6 +5,7 @@
     "short": "Tasks"
   },
   "nav": {
+    "team": "My team",
     "myTasks": "My Tasks",
     "projects": "Projects",
     "people": "People",
@@ -450,7 +451,22 @@
     "project": "project",
     "priority": "priority",
     "date": "tomorrow, Thursday, in 3 days",
-    "tomorrow": "Tomorrow"
+    "tomorrow": "Tomorrow",
+    "placeholder2": "Type the task… or press the mic and speak",
+    "who": "Who?",
+    "me": "Me",
+    "projectPick": "Project",
+    "mic": "Speak instead of typing",
+    "listening": "Listening… say e.g. \"Karrar render the lobby tomorrow at 4 urgent\"",
+    "stop": "Stop",
+    "micBlocked": "Allow the browser to use the microphone, then try again",
+    "noSpeech": "Didn't hear anything, try again",
+    "suggested": "Suggested deadline, change it if you like",
+    "typeHint": "Faster: @person #project tomorrow at 4 !urgent",
+    "batch": "{{count}} tasks from the pasted text",
+    "addAll": "Add {{count}} tasks",
+    "batchAdded": "{{count}} tasks added",
+    "noTitle": "Write what needs doing first"
   },
   "side": {
     "progress": "Today",
@@ -859,5 +875,18 @@
     "lateDays_one": "{{count}} day late",
     "lateDays_other": "{{count}} days late",
     "dueToday": "Due today"
+  },
+  "team": {
+    "title": "My team — {{name}}",
+    "hint": "Pick the members you work with. They come first when you give a task.",
+    "empty": "No one in your team yet. Add from the list below.",
+    "add": "Add from members",
+    "remove": "Remove",
+    "confirmRemove": "Remove {{name}} from your team? Their current tasks stay as they are.",
+    "none": "You don't run a team. The admin sets each team's manager on the People page.",
+    "group_managers": "Managers",
+    "group_myTeam": "My team",
+    "group_others": "Everyone else",
+    "group_all": ""
   }
 }

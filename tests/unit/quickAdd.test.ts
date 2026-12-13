@@ -35,6 +35,37 @@ describe('quick add', () => {
     expect(parseQuickAdd('x بعد 3 أيام', people, projects, today).due).toBe('2026-11-18')
     expect(parseQuickAdd('x بعد بكرة', people, projects, today).due).toBe('2026-11-17')
   })
+  it('reads the time of day', () => {
+    const at = (s: string) => parseQuickAdd(`x ${s}`, people, projects, today)
+    expect(at('بكرة الساعة 4')).toMatchObject({ due: '2026-11-16', time: '16:00', title: 'x' })
+    expect(at('الساعة اربعة ونص')).toMatchObject({ due: today, time: '16:30' })
+    expect(at('الساعة 10 الصبح')).toMatchObject({ time: '10:00' })
+    expect(at('الساعة ١١')).toMatchObject({ time: '11:00' })
+    expect(at('9 الصبح')).toMatchObject({ time: '09:00' })
+    expect(at('الخميس 2:30')).toMatchObject({ due: '2026-11-19', time: '14:30' })
+    expect(at('at 3pm')).toMatchObject({ time: '15:00' })
+    expect(at('الساعة 4 الا ربع')).toMatchObject({ time: '15:45' })
+  })
+  it('understands end of week, next week and Iraqi words', () => {
+    const at = (s: string) => parseQuickAdd(`x ${s}`, people, projects, today)
+    expect(at('نهاية الأسبوع').due).toBe('2026-11-19') // Thursday
+    expect(at('الأسبوع الجاي').due).toBe('2026-11-26')
+    expect(at('باچر').due).toBe('2026-11-16')
+    expect(at('بعد يومين').due).toBe('2026-11-17')
+    expect(parseQuickAdd('x نهاية الأسبوع', people, projects, '2026-11-20').due).toBe('2026-11-26') // Friday → next Thursday
+  })
+  it('spoken: names, project and urgency without symbols', () => {
+    const r = parseQuickAdd('خلي كرار يسوي إظهار اللوبي مشروع الإمام باچر الساعة أربعة عاجل', people, projects, today, { spoken: true })
+    expect(r.title).toBe('إظهار اللوبي')
+    expect(r.assignees.map((a) => a.id)).toEqual(['u1'])
+    expect(r.project?.id).toBe('p1')
+    expect(r.priority).toBe('urgent')
+    expect(r).toMatchObject({ due: '2026-11-16', time: '16:00' })
+    expect(parseQuickAdd('مقاطع الدرج لكرار', people, projects, today, { spoken: true }).assignees[0]?.id).toBe('u1')
+  })
+  it('typed text keeps bare names in the title', () => {
+    expect(parseQuickAdd('اتصل بكرار عاجل', people, projects, today)).toMatchObject({ title: 'اتصل بكرار عاجل', assignees: [], priority: null })
+  })
   it('leaves unknown @ and # words in the title', () => {
     const r = parseQuickAdd('email @nobody about #nothing', people, projects, today)
     expect(r.title).toBe('email @nobody about #nothing')
