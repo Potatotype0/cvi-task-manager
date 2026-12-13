@@ -56,11 +56,46 @@ Done on staging (zpnkrhhhdwtjcoqknkzx) 2026-11-28: send-push answers 400 / "noth
 
 ## 4. WhatsApp when a task is given or someone is added
 
-`send-push` also sends a WhatsApp message for these two events, from the company's own WhatsApp Business number, through Meta's official WhatsApp Cloud API. It needs no agent and no other server. Until the secrets below are set, it does nothing, and the app works as before.
+`send-push` also sends one WhatsApp message for these two events. Until the secrets below are set, it does nothing, and the app works as before.
 
 The person gets it only if the People page has their phone number. Iraqi numbers work as `0770…`, `+964 770…` or `00964…`.
 
-### A. One time at Meta (about 30 minutes, plus approval)
+There are three ways to send. The first one whose secrets are set is used. The owner chose the free one (2026-12-13).
+
+### Way 0 (in use): the company's own WhatsApp number, on our free WAHA server
+
+Free, no chat limit. Steps: `deploy/whatsapp-server/README.md`. Secrets: `WAHA_URL`, `WAHA_KEY` (optional `WAHA_SESSION`, default `default`).
+
+### Way 1 (not used, paid): the same through Green-API
+
+Green-API links a normal WhatsApp account by QR code, like WhatsApp Web, and lets the app send from it. No Meta account and no template are needed.
+
+**Risk:** WhatsApp's rules don't allow unofficial tools like this, so WhatsApp can block the number. Keep the messages few and only to staff. If the number matters a lot, link a spare one.
+
+1. Sign up at <https://green-api.com> and open the **console**. Create an **instance**, and check its current plans and prices there.
+2. In the instance, click **Scan QR code**. On the phone with the company WhatsApp: **WhatsApp → Settings → Linked devices → Link a device**, and scan. The phone stays linked like WhatsApp Web; keep it charged and online now and then.
+3. From the instance page, copy **idInstance**, **apiTokenInstance** and **apiUrl** (for example `https://7105.api.greenapi.com`).
+4. Supabase → **Edge Functions → Secrets**: add `GREENAPI_INSTANCE` = idInstance, `GREENAPI_TOKEN` = apiTokenInstance, `GREENAPI_URL` = apiUrl. Never commit them.
+5. Run `supabase/migrations/0032_whatsapp.sql` once, if not done yet.
+6. Redeploy `send-push` with the current `supabase/functions/send-push/index.ts`.
+
+The message reads:
+
+```
+مرحباً رضا،
+محمود كلّفك بمهمة جديدة:
+«مخطط الطابق الأول»
+موعد التسليم: الاثنين، ١٤ كانون الأول في ٤:٠٠ م
+فتح المهمة: https://cvi-task-manager.pages.dev/?task=…
+```
+
+Optional secret `SITE_URL` changes the link's site (default `https://cvi-task-manager.pages.dev`).
+
+### Way 2 (not used): Meta's official WhatsApp Cloud API
+
+From a WhatsApp Business number registered with Meta, with an approved template. No ban risk, but it needs the Meta setup below. It's used only when the `GREENAPI_*` secrets are not set.
+
+#### A. One time at Meta (about 30 minutes, plus approval)
 
 1. Get a SIM number for the company that is **not** on WhatsApp or WhatsApp Business already. If it is, delete that WhatsApp account first. It only needs to receive one SMS or call for the code.
 2. Go to <https://business.facebook.com>, create the business account (CVI Arch), and verify it when Meta asks.
@@ -82,7 +117,7 @@ The person gets it only if the People page has their phone number. Iraqi numbers
 6. **Business settings → Users → System users** → add an admin system user → **Assign assets**: the app (full control) and the WhatsApp account (full control) → **Generate token** with `whatsapp_business_messaging` and `whatsapp_business_management`, expiry **Never**. Copy the token. Never commit it.
 7. **WhatsApp → Payment settings**: add a card. Meta charges per message delivered; see the current rate for Iraq on Meta's pricing page.
 
-### B. Supabase
+#### B. Supabase
 
 1. Run `supabase/migrations/0032_whatsapp.sql` in the SQL editor.
 2. **Edge Functions → Secrets**: add
@@ -100,4 +135,8 @@ select created_at, kind, whatsapp from public.notifications
  where kind in ('assigned','tagged') order by created_at desc limit 5;
 ```
 
-`sent` means Meta took it. `no phone` means the People page has no number for them. `error 401` means the token is wrong or has expired. `error 400 … template` means the template name or language is wrong, or the template isn't approved yet.
+- `sent`: the message went out.
+- `no phone`: the People page has no number for them.
+- Empty: the secrets aren't set, or `send-push` wasn't redeployed.
+- Green-API `error 401` or `403`: the instance id or token is wrong. `error 466` or a message about authorization: the phone isn't linked any more; scan the QR code again.
+- Meta `error 401`: the token is wrong or has expired. Meta `error 400 … template`: the template name or language is wrong, or it isn't approved yet.

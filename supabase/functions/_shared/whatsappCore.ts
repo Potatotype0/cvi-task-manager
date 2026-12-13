@@ -33,6 +33,19 @@ export function actionText(kind: WaKind, giver: string | null | undefined): stri
   return kind === 'assigned' ? `${g} كلّفك بمهمة جديدة` : `${g} أضافك إلى مهمة`
 }
 
+/** The whole message as plain text, for a linked WhatsApp number (Green-API). */
+export function plainMessage(o: {
+  name: string | null; kind: WaKind; giver: string | null; title: string | null; dueAt: string | null; taskId: string; site: string
+}): string {
+  return [
+    `مرحباً ${cleanParam(o.name, 60)}،`,
+    `${actionText(o.kind, o.giver)}:`,
+    `«${cleanParam(o.title, 300)}»`,
+    `موعد التسليم: ${deadlineText(o.dueAt)}`,
+    `فتح المهمة: ${o.site.replace(/\/+$/, '')}/?task=${o.taskId}`,
+  ].join('\n')
+}
+
 /**
  * The Cloud API body for the approved template. Body values, in order:
  * {{1}} name, {{2}} who did what, {{3}} task title, {{4}} deadline.

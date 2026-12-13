@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionText, cleanParam, deadlineText, templateMessage, toWhatsAppNumber } from '../../supabase/functions/_shared/whatsappCore'
+import { actionText, cleanParam, deadlineText, plainMessage, templateMessage, toWhatsAppNumber } from '../../supabase/functions/_shared/whatsappCore'
 import { hashLinkFromQuery } from '@/app/deepLink'
 
 describe('WhatsApp numbers', () => {
@@ -32,6 +32,19 @@ describe('WhatsApp message', () => {
     expect(deadlineText(null)).toBe('بدون موعد محدد')
     // 13:00 UTC is 4 pm in Baghdad.
     expect(deadlineText('2026-12-14T13:00:00Z')).toMatch(/4[:٫]00|٤[:٫]٠٠/)
+  })
+  it('writes one plain message with a link to the task', () => {
+    const text = plainMessage({
+      name: 'Reda', kind: 'assigned', giver: 'Mahmood', title: 'Site visit\nfloor 2', dueAt: null,
+      taskId: '11111111-2222-3333-4444-555555555555', site: 'https://cvi-task-manager.pages.dev/',
+    })
+    expect(text).toBe([
+      'مرحباً Reda،',
+      'Mahmood كلّفك بمهمة جديدة:',
+      '«Site visit floor 2»',
+      'موعد التسليم: بدون موعد محدد',
+      'فتح المهمة: https://cvi-task-manager.pages.dev/?task=11111111-2222-3333-4444-555555555555',
+    ].join('\n'))
   })
   it('builds the template body with four values and the task button', () => {
     const m = templateMessage({

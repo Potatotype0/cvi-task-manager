@@ -4,8 +4,13 @@
 // needs no login and reveals nothing if called from outside.
 //
 // A task given to someone ('assigned') or someone added to a task ('tagged') also goes
-// to their WhatsApp, through Meta's WhatsApp Cloud API, when the WHATSAPP_* secrets are
-// set and the person has a phone number. The outcome is kept in notifications.whatsapp.
+// to their WhatsApp when the person has a phone number. Three ways to send, by secrets,
+// first one set wins:
+//   WAHA_*      — the company's own WhatsApp number, linked by QR code to our free WAHA
+//                 server (deploy/whatsapp-server). This is the one in use.
+//   GREENAPI_*  — the same through the paid green-api.com service
+//   WHATSAPP_*  — Meta's official WhatsApp Cloud API with an approved template
+// The outcome is kept in notifications.whatsapp.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -43,6 +48,19 @@ export function actionText(kind: WaKind, giver: string | null | undefined): stri
   const g = cleanParam(giver, 60)
   if (!giver) return kind === 'assigned' ? 'كُلّفت بمهمة جديدة' : 'أُضفت إلى مهمة'
   return kind === 'assigned' ? `${g} كلّفك بمهمة جديدة` : `${g} أضافك إلى مهمة`
+}
+
+/** The whole message as plain text, for a linked WhatsApp number (Green-API). */
+export function plainMessage(o: {
+  name: string | null; kind: WaKind; giver: string | null; title: string | null; dueAt: string | null; taskId: string; site: string
+}): string {
+  return [
+    `مرحباً ${cleanParam(o.name, 60)}،`,
+    `${actionText(o.kind, o.giver)}:`,
+    `«${cleanParam(o.title, 300)}»`,
+    `موعد التسليم: ${deadlineText(o.dueAt)}`,
+    `فتح المهمة: ${o.site.replace(/\/+$/, '')}/?task=${o.taskId}`,
+  ].join('\n')
 }
 
 /**
@@ -142,9 +160,15 @@ const textFor = (language: Language, kind: string, detail: string | null) => {
 
 /** WhatsApp for a task given or a person added. Returns what happened, for notifications.whatsapp. */
 async function sendWhatsApp(note: { user_id: string; task_id: string | null; kind: string }): Promise<string> {
+  const wahaUrl = Deno.env.get('WAHA_URL')
+  const wahaKey = Deno.env.get('WAHA_KEY')
+  const greenId = Deno.env.get('GREENAPI_INSTANCE')
+  const greenToken = Deno.env.get('GREENAPI_TOKEN')
   const token = Deno.env.get('WHATSAPP_TOKEN')
   const phoneId = Deno.env.get('WHATSAPP_PHONE_ID')
-  if (!token || !phoneId) return 'off'
+  const useWaha = !!(wahaUrl && wahaKey)
+  const useGreen = !useWaha && !!(greenId && greenToken)
+  if (!useWaha && !useGreen && !(token && phoneId)) return 'off'
   if (!note.task_id) return 'no task'
 
   const { data: person } = await db.from('profiles').select('full_name, phone').eq('id', note.user_id).maybeSingle()
@@ -162,6 +186,57 @@ async function sendWhatsApp(note: { user_id: string; task_id: string | null; kin
   const { data: giver } = giverId
     ? await db.from('profiles').select('full_name').eq('id', giverId).maybeSingle()
     : { data: null }
+
+  if (useWaha) {
+    // WAHA on the company's own free server: plain text from the linked WhatsApp number.
+    const res = await fetch(`${wahaUrl!.replace(/\/+$/, '')}/api/sendText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': wahaKey! },
+      body: JSON.stringify({
+        session: Deno.env.get('WAHA_SESSION') || 'default',
+        chatId: `${to}@c.us`,
+        text: plainMessage({
+          name: person?.full_name ?? null,
+          kind: note.kind as WaKind,
+          giver: giver?.full_name ?? null,
+          title: task.title,
+          dueAt: task.due_at,
+          taskId: note.task_id,
+          site: Deno.env.get('SITE_URL') || 'https://cvi-task-manager.pages.dev',
+        }),
+      }),
+    })
+    if (res.ok) return 'sent'
+    const reason = (await res.text().catch(() => '')) || res.statusText
+    console.error('waha failed', res.status, reason)
+    return `error ${res.status}: ${reason.slice(0, 200)}`
+  }
+
+  if (useGreen) {
+    // Green-API: plain text from the linked number. The instance's own host is on its
+    // green-api.com page (for example https://7105.api.greenapi.com); the general one also works.
+    const host = (Deno.env.get('GREENAPI_URL') || 'https://api.green-api.com').replace(/\/+$/, '')
+    const res = await fetch(`${host}/waInstance${greenId}/sendMessage/${greenToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chatId: `${to}@c.us`,
+        message: plainMessage({
+          name: person?.full_name ?? null,
+          kind: note.kind as WaKind,
+          giver: giver?.full_name ?? null,
+          title: task.title,
+          dueAt: task.due_at,
+          taskId: note.task_id,
+          site: Deno.env.get('SITE_URL') || 'https://cvi-task-manager.pages.dev',
+        }),
+      }),
+    })
+    if (res.ok) return 'sent'
+    const reason = (await res.text().catch(() => '')) || res.statusText
+    console.error('green-api failed', res.status, reason)
+    return `error ${res.status}: ${reason.slice(0, 200)}`
+  }
 
   const version = Deno.env.get('WHATSAPP_API_VERSION') || 'v23.0'
   const res = await fetch(`https://graph.facebook.com/${version}/${phoneId}/messages`, {
