@@ -1,11 +1,37 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
---  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0038_close_public_functions.sql.
---  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
+--  !!! WIPES EVERY PROJECT, TASK AND PERSON, then creates everything from
+--  migrations 0001_core.sql … 0038_close_public_functions.sql.
+--  ONLY FOR A NEW, EMPTY DATABASE. It refuses to run on one with data.
+--  For a database in use, run only the new migrations/00xx_*.sql files.
 -- =====================================================================
 
 -- ===== reset-live.sql =====
+
+-- =====================================================================
+--  !!! THIS DELETES EVERY PROJECT, TASK AND PERSON IN THE APP !!!
+--  Only for an EMPTY database. To add new features to a database in use,
+--  run the new migrations/00xx_*.sql files one by one instead.
+--
+--  Safety lock (added 2026-12-14 after staging was wiped by mistake): if the
+--  database has any project or task, this stops with an error and NOTHING is
+--  deleted. To wipe on purpose, put this line first and run again:
+--    select set_config('cvi.allow_wipe', 'yes', false);
+-- =====================================================================
+do $$
+declare v_has boolean := false;
+begin
+  if coalesce(current_setting('cvi.allow_wipe', true), '') = 'yes' then return; end if;
+  if to_regclass('public.tasks') is not null then
+    execute 'select exists (select 1 from public.tasks)' into v_has;
+  end if;
+  if not v_has and to_regclass('public.projects') is not null then
+    execute 'select exists (select 1 from public.projects)' into v_has;
+  end if;
+  if v_has then
+    raise exception 'STOPPED: this database has projects or tasks, and this file would delete them all. Nothing was changed. Run the new migrations one by one instead.';
+  end if;
+end $$;
 
 -- CVI Tasks v0.1 — wipe the live database's app tables before a clean start.
 --

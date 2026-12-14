@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url'
 export function buildSetupAll(reset, migrations) {
   const head = `-- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
---  Wipes the app's tables, then creates everything from migrations
---  ${migrations[0][0]} … ${migrations[migrations.length - 1][0]}.
---  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
+--  !!! WIPES EVERY PROJECT, TASK AND PERSON, then creates everything from
+--  migrations ${migrations[0][0]} … ${migrations[migrations.length - 1][0]}.
+--  ONLY FOR A NEW, EMPTY DATABASE. It refuses to run on one with data.
+--  For a database in use, run only the new migrations/00xx_*.sql files.
 -- =====================================================================
 `
   // Ends with a result row, so a successful run is visible in the SQL editor.
