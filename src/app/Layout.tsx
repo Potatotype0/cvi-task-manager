@@ -78,7 +78,6 @@ export function Layout() {
   // The five things people use every day.
   const links = [
     ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, tone: 'info' as const, hint: t('daily.toApprove') }] : []),
-    ...(!isMgr ? [{ to: '/', label: t('nav.home'), icon: <Sunrise />, end: true }] : []),
     { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
       tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
@@ -138,7 +137,8 @@ export function Layout() {
         ))}
       </nav>
 
-      {(pinned.length > 0 || isMgr) && (
+      {/* Members get just their tasks and the Projects link; the project list is for managers. */}
+      {isMgr && (
         <div className="flex min-h-0 flex-col gap-0.5">
           {!collapsed && <div className="px-2.5 pb-1 text-xs text-muted">{t('nav.pinned')}</div>}
           <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">

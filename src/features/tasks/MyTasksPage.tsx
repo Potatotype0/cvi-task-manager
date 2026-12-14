@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn'
 import { dueBucket, TIME_ZONE, todayISO, type DueBucket } from '@/lib/dates'
 import { changesRequested, taskKey, type Project, type Task } from '@/lib/types'
 import { useTasks } from './api'
+import { FocusPanel } from './HomePage'
 import { WaitingOnOthers, WeekStrip } from './MyTasksSide'
 import { QuickAdd } from './QuickAdd'
 import { buildViews, VIEWS, type View } from './myTasksViews'
@@ -92,6 +93,9 @@ export function MyTasksPage() {
       </header>
 
       <QuickAdd ref={quickRef} />
+
+      {/* A member sees first what to do now: the task to start with, and what waits on them. */}
+      {!mgr && <div className="w-full max-w-[720px]"><FocusPanel /></div>}
 
       <div role="tablist" aria-label={t('myTasks.views')} className="flex flex-wrap items-center gap-2">
         {VIEWS.filter((v) => !(mgr && v === 'review')).map((v) => (

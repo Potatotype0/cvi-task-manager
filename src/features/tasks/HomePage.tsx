@@ -1,16 +1,14 @@
 /**
- * An employee's first screen in the morning: what to do now, and nothing else.
- *   one dark card "Start with this"  the most urgent task (late first, then today)
- *   Late · Today · Waiting on you (sent back for edits, mentioned in a chat) · Rest of the week
- * The full list stays on My tasks (/my).
+ * The top of My tasks for a member: what to do now.
+ *   one dark card "Start with this"  the most urgent task (late first, then today, then sent back)
+ *   Waiting on you: tasks sent back for edits and chats that mention you
+ * The grouped list below it is the rest of My tasks.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { DoneArt, Skeleton } from '@/components/ui/bits'
+import { Skeleton } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
-import { FreeButton } from '@/features/people/FreeButton'
 import { usePeople } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
@@ -38,7 +36,7 @@ function useMyMentions(meId: string) {
   })
 }
 
-export function HomePage() {
+export function FocusPanel() {
   const { t, locale } = useT()
   const me = useMe()
   const qc = useQueryClient()
@@ -65,9 +63,6 @@ export function HomePage() {
   }, [tasks, me.id, now, today])
 
   const focus = g.late[0] ?? g.todayList[0] ?? g.sentBack[0] ?? g.week[0]
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(new Date()))
-  const firstName = me.full_name.split(/\s+/)[0]
-  const dateLine = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE }).format(new Date())
   const clock = (iso: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE }).format(new Date(iso))
   const lateBy = (x: Task) => Math.max(1, daysBetween(x.due_date ?? today, today))
   const giver = (x: Task) => (x.given_by && x.given_by !== me.id ? byId.get(x.given_by)?.full_name : null)
@@ -80,18 +75,11 @@ export function HomePage() {
     qc.invalidateQueries({ queryKey: ['mentions', me.id] })
   }
 
+  if (isLoading) return <Skeleton className="h-32 rounded-2xl" />
+  // Nothing to point at: My tasks shows its own empty state.
+  if (!focus && !mentions.length) return null
   return (
-    <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-4 pb-14 pt-6 sm:px-6">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-[13px] text-muted">{dateLine}</p>
-          <h1 className="mt-1 text-[28px] font-semibold leading-tight">{t(hour < 12 ? 'myTasks.morning' : 'myTasks.evening', { name: firstName })}</h1>
-        </div>
-        <Link to="/my" className="flex shrink-0 items-center gap-1 text-[13px] text-muted hover:text-fg">{t('nav.myTasks')} <Go className="size-3.5" /></Link>
-      </header>
-
-      {isLoading ? <><Skeleton className="h-32 rounded-2xl" /><Skeleton className="h-40 rounded-xl" /></> : (
-        <>
+    <div className="flex flex-col gap-5">
           {focus ? (
             <button type="button" onClick={() => panel.open(focus.id)}
               className="press flex flex-col gap-1 rounded-2xl bg-fg px-5 py-4 text-start text-bg shadow-sm">
@@ -106,31 +94,7 @@ export function HomePage() {
               </span>
               <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg bg-bg px-3 py-1.5 text-[13px] font-medium text-fg">{t('home.openTask')} <Go className="size-3.5" /></span>
             </button>
-          ) : (
-            <section className="card flex flex-col items-center px-6 py-10 text-center">
-              <DoneArt />
-              <p className="mt-3 max-w-sm text-sm leading-6 text-muted">{g.mine.length ? t('home.allClear') : t('home.nothing')}</p>
-              {!g.mine.length && <div className="mt-3"><FreeButton /></div>}
-            </section>
-          )}
-
-          {g.late.length > 0 && (
-            <Group title={t('home.late')} count={g.late.length} tone="red">
-              {g.late.map((x) => (
-                <Item key={x.id} bar="red" onClick={() => panel.open(x.id)} title={x.title}
-                  sub={[proj(x), t('home.lateDays', { count: lateBy(x) }), giver(x) && t('home.from', { name: giver(x) })]} />
-              ))}
-            </Group>
-          )}
-
-          {g.todayList.length > 0 && (
-            <Group title={t('home.today')} count={g.todayList.length}>
-              {g.todayList.map((x) => (
-                <Item key={x.id} bar="ink" onClick={() => panel.open(x.id)} title={x.title}
-                  sub={[proj(x), x.due_at && t('home.before', { time: clock(x.due_at) })]} />
-              ))}
-            </Group>
-          )}
+          ) : null}
 
           {(g.sentBack.length > 0 || mentions.length > 0) && (
             <Group title={t('home.waitingOnYou')} count={g.sentBack.length + mentions.length} tone="blue">
@@ -143,26 +107,6 @@ export function HomePage() {
               })}
             </Group>
           )}
-
-          {g.week.length > 0 && (
-            <Group title={t('home.restOfWeek')} count={g.week.length}>
-              {g.week.map((x) => (
-                <Item key={x.id} onClick={() => panel.open(x.id)} title={x.title} sub={[proj(x), x.due_date && dueLabel(x.due_date, locale, today)]} />
-              ))}
-            </Group>
-          )}
-
-          {/* Later: the next few, so a quiet week still shows what is coming. */}
-          {g.later.length > 0 && (
-            <Group title={t('home.later')} count={g.later.length}>
-              {g.later.slice(0, 3).map((x) => (
-                <Item key={x.id} onClick={() => panel.open(x.id)} title={x.title} sub={[proj(x), x.due_date && dueLabel(x.due_date, locale, today)]} />
-              ))}
-              {g.later.length > 3 && <Link to="/my" className="px-1 text-[13px] text-muted hover:text-fg">{t('weekly.showAll', { count: g.later.length })} · {t('nav.myTasks')}</Link>}
-            </Group>
-          )}
-        </>
-      )}
     </div>
   )
 }

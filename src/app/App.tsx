@@ -11,16 +11,15 @@ import { TrashPage } from '@/features/projects/TrashPage'
 import { isManagerRole } from '@/lib/permissions'
 import { DailyPage } from '@/features/summary/DailyPage'
 import { WeeklyPage } from '@/features/summary/WeeklyPage'
-import { HomePage } from '@/features/tasks/HomePage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { useT } from '@/i18n'
 import { Intro } from './Intro'
 import { Layout } from './Layout'
 
 /** Keeps ?task=… so shared task links still open the task. */
-function ToToday() {
+function Landing({ to }: { to: string }) {
   const { search } = useLocation()
-  return <Navigate to={{ pathname: '/daily', search }} replace />
+  return <Navigate to={{ pathname: to, search }} replace />
 }
 
 export function App() {
@@ -46,7 +45,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             {/* Managers start the day on Today; members on their own tasks. */}
-            <Route index element={isManagerRole(me) ? <ToToday /> : <HomePage />} />
+            <Route index element={<Landing to={isManagerRole(me) ? '/daily' : '/my'} />} />
             <Route path="my" element={<MyTasksPage />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />
