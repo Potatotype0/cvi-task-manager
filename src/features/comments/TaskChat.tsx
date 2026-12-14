@@ -11,7 +11,7 @@ import { AtSign, Camera, CornerUpLeft, FileText, Hash, ImagePlus, Loader2, Paper
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/ui/bits'
-import { DropOverlay, useFileDrop } from '@/components/ui/drop'
+import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { Popover } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
@@ -354,7 +354,7 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
     })
   }
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-  const addFiles = (list: FileList | null) => { const f = [...(list ?? [])]; if (f.length) setPending((p) => [...p, ...f]) }
+  const addFiles = (list: FileList | null) => { const f = uploadable([...(list ?? [])]); if (f.length) setPending((p) => [...p, ...f]) }
 
   return (
     <div className="sticky bottom-0 z-[1] -mx-1 mt-3 bg-surface/95 px-1 pb-1 pt-2 backdrop-blur">
@@ -405,7 +405,7 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
         </div>
         <textarea ref={ref} value={text} rows={1} dir="auto" placeholder={t('chat.placeholder')}
           onChange={(e) => onChange(e.target.value)}
-          onPaste={(e) => { const got = [...e.clipboardData.files]; if (got.length) { e.preventDefault(); setPending((p) => [...p, ...got]) } }}
+          onPaste={(e) => { const all = [...e.clipboardData.files]; if (all.length) { e.preventDefault(); const got = uploadable(all); if (got.length) setPending((p) => [...p, ...got]) } }}
           onKeyDown={(e) => {
             if (suggestions.length) {
               if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % suggestions.length); return }

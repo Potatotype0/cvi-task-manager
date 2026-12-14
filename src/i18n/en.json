@@ -26,7 +26,10 @@
     "allProjects": "All projects",
     "pin": "Pin to sidebar",
     "unpin": "Unpin",
-    "home": "My day"
+    "home": "My day",
+    "done": "Finished",
+    "companies": "Companies",
+    "drafts": "Drafts"
   },
   "auth": {
     "title": "Sign in",
@@ -326,7 +329,9 @@
     "otherDate": "Set a different date",
     "otherDateLabel": "Your date:",
     "otherDateSave": "Use this date",
-    "workingOnLabel": "Working on it"
+    "workingOnLabel": "Working on it",
+    "madeBy": "Made by",
+    "madeByShort": "by {{name}}"
   },
   "activity": {
     "created": "created the task",
@@ -441,7 +446,10 @@
     "cannotAssign": "You can't give a task to this person",
     "leadMustBeManager": "The project lead must be a manager",
     "lostAccess": "You no longer have access to this task",
-    "fileTooBig": "The file is over 10 MB. Add a link to it instead"
+    "fileTooBig": "The file is over 10 MB. Add a link to it instead",
+    "storageFull": "File storage is almost full (1 GB). Delete old files from the trash or link from pCloud instead.",
+    "fileTooBigNamed": "Over 10 MB, not uploaded: {{names}}. Link it from pCloud instead.",
+    "storageWarn": "File storage: {{used}} of {{limit}} used. Clear the trash before it fills up."
   },
   "quick": {
     "label": "Quick add a task",
@@ -898,5 +906,91 @@
     "newTask": "Drop files to attach them to the task",
     "uploading": "Uploading {{count}} file(s)…",
     "uploaded": "{{count}} file(s) uploaded"
+  },
+  "done": {
+    "everyone": "Everyone",
+    "allProjects": "All projects",
+    "empty": "No finished tasks yet.",
+    "show_active": "Active",
+    "show_done": "Finished",
+    "show_all": "All"
+  },
+  "companies": {
+    "title": "Companies",
+    "new": "New company",
+    "edit": "Edit company",
+    "name": "Company name",
+    "phone": "Phone",
+    "notes": "Notes",
+    "hint": "The companies we always work with. A company's tasks are its projects' tasks plus tasks linked to it directly (a brochure, a portfolio…).",
+    "empty": "No companies yet.",
+    "emptyHint": "Add the companies the office always works with.",
+    "projects_one": "1 project",
+    "projects_other": "{{count}} projects",
+    "projects_zero": "No projects",
+    "archived": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "showArchived": "Show archived",
+    "hideArchived": "Hide archived",
+    "notFound": "This company was not found.",
+    "addTask": "Task for this company",
+    "noneActive": "No active tasks for this company.",
+    "noneDone": "No finished tasks for this company yet.",
+    "field": "Company",
+    "none": "No company",
+    "fromProject": "From the project: {{name}}"
+  },
+  "drafts": {
+    "title": "Drafts",
+    "hint": "Tasks you prepare quietly: nobody else sees them and nobody is told. Pick what you want, then publish it to the people and deadline you choose.",
+    "addPlaceholder": "Add a draft… (Enter)",
+    "empty": "No drafts.",
+    "emptyHint": "Type a task here, save one from \"New task\" as a draft, or apply a preset to a project.",
+    "loose": "No project",
+    "who": "Who?",
+    "picked_one": "1 draft picked",
+    "picked_other": "{{count}} drafts picked",
+    "publish": "Publish",
+    "publishTitle": "Publish {{count}} drafts",
+    "publishHint": "They become real tasks and their people are told. Anything left empty here stays as set in each draft.",
+    "keepOwn": "Leave empty to keep each draft's own.",
+    "keepOwnShort": "As in each draft",
+    "owners": "In charge",
+    "ownersHint": "Who reviews and approves. Empty means you.",
+    "meByDefault": "You",
+    "noOne": "{{count}} have nobody on them and will be published unassigned.",
+    "needDue": "{{count}} are for someone else with no deadline. Set one here or in the draft.",
+    "published_one": "1 task published",
+    "published_other": "{{count}} tasks published",
+    "deleteConfirm": "Delete {{count}} drafts? This cannot be undone.",
+    "save": "Save as draft",
+    "saveHint": "Keep it to yourself and publish later",
+    "saved": "Saved to drafts",
+    "noFiles": "Drafts do not keep files. Create the task, or remove the files first."
+  },
+  "presets": {
+    "manage": "Presets",
+    "apply": "Apply a preset",
+    "which": "Preset",
+    "forWhat": "For",
+    "applyN": "Add {{count}} drafts",
+    "applyHint": "Every line of the preset is added as a draft for you. Check them, set deadlines, then publish.",
+    "applied": "{{count}} drafts added",
+    "none": "No presets yet. A manager adds them under \"Presets\".",
+    "new": "New preset",
+    "newOne": "New preset…",
+    "name": "Preset name",
+    "section": "Section",
+    "sub": "Sub-section",
+    "work": "Work",
+    "who": "Who works on it",
+    "addLine": "New line",
+    "deleteConfirm": "Delete this preset?"
+  },
+  "avatar": {
+    "change": "Change picture",
+    "remove": "Remove picture",
+    "saved": "Picture saved"
   }
 }

@@ -27,10 +27,10 @@ create function extensions.gen_salt(text) returns text language sql as $$ select
 create function extensions.crypt(p text, s text) returns text language sql as $$ select md5(p || s) $$;
 
 create schema storage;
-create table storage.buckets (id text primary key, name text, public boolean);
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
-  bucket_id text, name text, owner uuid
+  bucket_id text, name text, owner uuid, metadata jsonb
 );
 create function storage.foldername(name text) returns text[] language sql immutable as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]

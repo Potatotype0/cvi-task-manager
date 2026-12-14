@@ -15,6 +15,7 @@ import { Board } from '@/features/tasks/Board'
 import { NewTaskDialog, type NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
 import { TaskTable } from '@/features/tasks/TaskTable'
 import { useT } from '@/i18n'
+import { useCompanies } from '@/features/companies/api'
 import { cn } from '@/lib/cn'
 import { managesProject } from '@/lib/permissions'
 import { STATUSES, type TaskStatus } from '@/lib/types'
@@ -30,7 +31,11 @@ export function ProjectPage() {
   const me = useMe()
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'list' ? 'list' : 'board'
+  // Active, finished or all of the project's tasks.
+  const show = (['active', 'done'] as const).find((s) => s === params.get('show')) ?? 'all'
   const { data: project, isLoading } = useProject(id)
+  const { data: companies = [] } = useCompanies()
+  const company = companies.find((c) => c.id === project?.company_id)
   const { data: tasks = [] } = useTasks(id)
   const { data: phases = [] } = usePhases(id)
   const { data: columns = [] } = useColumns(id)
@@ -44,7 +49,9 @@ export function ProjectPage() {
   const round = roundPick ?? rounds[rounds.length - 1]?.id ?? null
   const roundClosed = !!rounds.find((r) => r.id === round)?.closed_at
 
-  const visible = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
+  const inRound = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
+  const visible = useMemo(() => inRound.filter((x) => show === 'all' || (show === 'done') === (x.status === 'done')), [inRound, show])
+  const showCount = { all: inRound.length, done: inRound.filter((x) => x.status === 'done').length, active: inRound.filter((x) => x.status !== 'done').length }
   const pins = usePins()
   const { byId } = usePeople()
   const team = useMemo(() => {
@@ -60,7 +67,7 @@ export function ProjectPage() {
   if (!project) return <EmptyState title={t('errors.notAllowed')} />
 
   const manage = managesProject(me, project) || project.created_by === me.id
-  const done = visible.filter((x) => x.status === 'done').length
+  const done = showCount.done
   const setView = (v: string) => setParams((p) => { p.set('view', v); return p })
 
   return (
@@ -80,9 +87,10 @@ export function ProjectPage() {
               <span className="rounded-md border border-line px-2 py-0.5">{t(`projectType.${project.type}`)}</span>
               {project.location && <span className="bidi rounded-md border border-line px-2 py-0.5">{project.location}</span>}
               {project.client_name && <span className="bidi rounded-md border border-line px-2 py-0.5">{project.client_name}</span>}
+              {company && <Link to={`/companies/${company.id}`} className="bidi rounded-md border border-line px-2 py-0.5 hover:bg-raised">{company.name}</Link>}
               <span className="flex items-center gap-2 ps-2 text-muted">
-                <span className="h-1.5 w-24 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${visible.length ? (100 * done) / visible.length : 0}%` }} /></span>
-                <span>{t('projects.progress', { done, total: visible.length })}</span>
+                <span className="h-1.5 w-24 overflow-hidden rounded-full bg-chip"><span className="block h-full bg-fg" style={{ width: `${inRound.length ? (100 * done) / inRound.length : 0}%` }} /></span>
+                <span>{t('projects.progress', { done, total: inRound.length })}</span>
               </span>
             </div>
             {/* Who is working on this project, with how many open tasks each has here. */}
@@ -117,6 +125,14 @@ export function ProjectPage() {
               <button key={v} onClick={() => setView(v)}
                 className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
+              </button>
+            ))}
+          </div>
+          <div className="flex rounded-[9px] bg-chip p-[3px]">
+            {(['active', 'done', 'all'] as const).map((s) => (
+              <button key={s} onClick={() => setParams((p) => { if (s === 'all') p.delete('show'); else p.set('show', s); return p })}
+                className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3 text-[13px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                {t(`done.show_${s}`)}<span className="font-num text-xs opacity-70">{showCount[s]}</span>
               </button>
             ))}
           </div>

@@ -12,6 +12,10 @@ import { isManagerRole } from '@/lib/permissions'
 import { DailyPage } from '@/features/summary/DailyPage'
 import { WeeklyPage } from '@/features/summary/WeeklyPage'
 import { MyTasksPage } from '@/features/tasks/MyTasksPage'
+import { DonePage } from '@/features/tasks/DonePage'
+import { CompaniesPage } from '@/features/companies/CompaniesPage'
+import { CompanyPage } from '@/features/companies/CompanyPage'
+import { DraftsPage } from '@/features/drafts/DraftsPage'
 import { useT } from '@/i18n'
 import { Intro } from './Intro'
 import { Layout } from './Layout'
@@ -50,6 +54,10 @@ export function App() {
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />
             <Route path="archive" element={<ArchivePage />} />
+            <Route path="done" element={<DonePage />} />
+            <Route path="companies" element={<CompaniesPage />} />
+            <Route path="companies/:id" element={<CompanyPage />} />
+            <Route path="drafts" element={<DraftsPage />} />
             {isManagerRole(me) && <Route path="summary" element={<Navigate to="/daily" replace />} />}
             {isManagerRole(me) && <Route path="daily" element={<DailyPage />} />}
             {isManagerRole(me) && <Route path="weekly" element={<WeeklyPage />} />}

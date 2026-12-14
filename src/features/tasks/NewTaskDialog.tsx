@@ -1,7 +1,7 @@
-import { ChevronDown, FileText, Upload, X } from 'lucide-react'
+import { ChevronDown, EyeOff, FileText, Upload, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { DropOverlay, useFileDrop } from '@/components/ui/drop'
+import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { errorKey } from '@/lib/supabase'
 import { InfoTip } from '@/components/ui/bits'
 import { assigneeIds } from '@/lib/types'
@@ -12,11 +12,13 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
+import { useCompanies } from '@/features/companies/api'
+import { useAddDrafts } from '@/features/drafts/api'
 import { useT } from '@/i18n'
 import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
 import { usePeople } from '@/features/people/api'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignOthers, canAssignTo, canBeReviewer, managesProject } from '@/lib/permissions'
+import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
 import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips } from './pickers'
@@ -27,7 +29,7 @@ import type { DeliverableKind } from './workApi'
 import { cn } from '@/lib/cn'
 import { useTaskPanel } from './TaskPanel'
 
-export interface NewTaskDefaults { projectId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null; assignees?: string[] }
+export interface NewTaskDefaults { projectId?: string | null; companyId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null; assignees?: string[] }
 
 export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults }) {
   const { t, locale } = useT()
@@ -38,6 +40,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const { data: projects = [] } = useProjects()
   const [title, setTitle] = useState('')
   const [projectId, setProjectId] = useState<string | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
+  const { data: companies = [] } = useCompanies()
   // The pCloud folder starts as the project's folder until the giver types their own.
   const [folder, setFolder] = useState('')
   const [folderId, setFolderId] = useState<number | null>(null)
@@ -46,7 +50,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // Files from the computer (dropped on the form or picked); uploaded to the task once it exists.
   const [local, setLocal] = useState<File[]>([])
   const localInput = useRef<HTMLInputElement>(null)
-  const addLocal = (list: FileList | File[] | null) => { const f = [...(list ?? [])]; if (f.length) setLocal((old) => [...old, ...f]) }
+  const addLocal = (list: FileList | File[] | null) => { const f = uploadable([...(list ?? [])]); if (f.length) setLocal((old) => [...old, ...f]) }
   const { over, dropProps } = useFileDrop(addLocal)
   const qc = useQueryClient()
   const [assignees, setAssignees] = useState<string[]>([])
@@ -76,13 +80,14 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     }
     return m
   }, [allTasks])
-  const doers = active.filter((p) => p.role !== 'admin' && canAssignTo(me, p))
+  const doers = active.filter((p) => canBeDoer(p) && canAssignTo(me, p))
     .sort((a, b) => (load.get(a.id)?.open ?? 0) - (load.get(b.id)?.open ?? 0))
 
   useEffect(() => {
     if (!open) return
     setTitle('')
     setProjectId(defaults.projectId ?? null)
+    setCompanyId(defaults.companyId ?? null)
     setFolder(projects.find((p) => p.id === defaults.projectId)?.folder_path ?? '')
     setFolderId(projects.find((p) => p.id === defaults.projectId)?.folder_id ?? null)
     setFolderTyped(false)
@@ -102,15 +107,26 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // Members add tasks only to projects they can see; managers to projects they manage or see.
   const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === defaults.projectId))
 
+  const projectCompany = companies.find((c) => c.id === projects.find((p) => p.id === projectId)?.company_id)
+
   // A task given to someone else must have a deadline (the database refuses it too).
   const forOther = assignees.some((id) => id !== me.id)
   const missingDue = forOther && !due
   const missingAssignee = !assignees[0]
 
+  const addDraft = useAddDrafts()
+  const saveDraft = () => {
+    if (!title.trim()) return
+    addDraft.mutate([{
+      title: title.trim(), project_id: projectId, company_id: companyId, doers: assignees, owners, due_at: due, priority,
+      approval_required: approval, required_deliverables: needs,
+    }], { onSuccess: () => { toast.success(t('drafts.saved')); onOpenChange(false) } })
+  }
+
   const submit = () => {
     if (!title.trim() || missingDue || missingAssignee) return
     create.mutate({
-      title: title.trim(), project_id: projectId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
+      title: title.trim(), project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
       folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
@@ -137,6 +153,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
       footer={<>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+        {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
+        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0}
+          title={local.length || files.length ? t('drafts.noFiles') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
         <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="relative" {...dropProps}>
@@ -165,6 +184,14 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             {usable.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
           </Select>
         </Field>
+        {companies.length > 0 && (
+          <Field label={t('companies.field')}>
+            <Select value={companyId ?? ''} onChange={(e) => setCompanyId(e.target.value || null)}>
+              <option value="">{projectCompany ? t('companies.fromProject', { name: projectCompany.name }) : t('companies.none')}</option>
+              {companies.filter((c) => !c.archived_at || c.id === companyId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label={t('folder.label')}>
           <FolderField value={{ path: folder, id: folderId }} placeholder={t('folder.placeholder')}
             onChange={(v) => { setFolder(v.path); setFolderId(v.id); setFolderTyped(true) }}

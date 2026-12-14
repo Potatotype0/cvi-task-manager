@@ -1,5 +1,5 @@
 import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
-import { Code, PeopleNames, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
+import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -23,6 +23,20 @@ export function DueChip({ due, done, className }: { due: string | null; done?: b
   )
 }
 
+/** Who made the task: a small face and "من محمود". */
+export function MadeBy({ task, className }: { task: Pick<Task, 'created_by'>; className?: string }) {
+  const { t } = useT()
+  const { byId } = usePeople()
+  const p = byId.get(task.created_by ?? '')
+  if (!p) return null
+  return (
+    <span className={cn('inline-flex min-w-0 items-center gap-1 text-xs text-muted', className)} title={t('task.createdBy', { name: p.full_name })}>
+      <Avatar person={p} size={16} />
+      <span className="bidi truncate">{t('task.madeByShort', { name: p.full_name.split(/\s+/)[0] })}</span>
+    </span>
+  )
+}
+
 /** Checklist, comment and file counts under a title. */
 export function TaskMeta({ task, project, showProject = true }: { task: Task; project?: Project; showProject?: boolean }) {
   const comments = countOf(task.comments)
@@ -36,6 +50,7 @@ export function TaskMeta({ task, project, showProject = true }: { task: Task; pr
         </span>
       )}
       <Code>{taskKey(task)}</Code>
+      <MadeBy task={task} />
       {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num font-semibold">{comments}</span></span>}
       {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num font-semibold">{files}</span></span>}
     </span>
@@ -95,6 +110,7 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
         dragging && 'rotate-1 shadow-pop ring-1 ring-fg/20')}>
       <div className="flex items-center gap-2 text-[11px] text-muted">
         <Code>{taskKey(task)}</Code>
+        <MadeBy task={task} className="text-[11px]" />
         <span className="flex-1" />
         {task.priority === 'urgent' || task.priority === 'high'
           ? <span className={cn('rounded px-1.5 py-px font-medium', task.priority === 'urgent' ? 'bg-accent-soft text-accent-ink' : 'border border-fg/70 text-fg')}>{t(`priority.${task.priority}`)}</span>

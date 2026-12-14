@@ -1,4 +1,4 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, CheckCheck, Briefcase, EyeOff, Camera, ImageOff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
@@ -14,6 +14,10 @@ import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
 import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
+import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
+import { useDrafts } from '@/features/drafts/api'
+import { pickImage, useSetAvatar } from '@/features/people/avatar'
+import { usePeople } from '@/features/people/api'
 import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { assigneeIds, ownerIds } from '@/lib/types'
@@ -26,6 +30,8 @@ const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 
 export function Layout() {
   const me = useMe()
+  const { byId } = usePeople()
+  const setAvatar = useSetAvatar()
   const { signOut } = useAuth()
   const { t, locale } = useT()
   const { data: projects = [] } = useProjects()
@@ -73,6 +79,8 @@ export function Layout() {
   }
 
   const isMgr = isManagerRole(me)
+  const { data: drafts = [] } = useDrafts()
+  const draftCount = drafts.length
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
   // The five things people use every day.
@@ -81,10 +89,14 @@ export function Layout() {
     { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
       tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
+    { to: '/companies', label: t('nav.companies'), icon: <Briefcase /> },
+    ...(isMgr ? [{ to: '/drafts', label: t('nav.drafts'), icon: <EyeOff />, count: draftCount }] : []),
     ...(isMgr ? [{ to: '/weekly', label: t('nav.weekly'), icon: <CalendarRange /> }] : []),
   ]
   // Used now and then: folded under "More" (open while you are on one of them).
   const moreLinks = [
+    ...(!isMgr ? [{ to: '/drafts', label: t('nav.drafts'), icon: <EyeOff /> }] : []),
+    { to: '/done', label: t('nav.done'), icon: <CheckCheck /> },
     { to: '/archive', label: t('nav.archive'), icon: <Archive /> },
     ...(isMgr ? [{ to: '/trash', label: t('nav.trash'), icon: <Trash2 /> }] : []),
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
@@ -171,7 +183,7 @@ export function Layout() {
         </button>
         <Menu align="start" trigger={
           <button className={cn('flex items-center gap-2.5 rounded-[10px] border border-border bg-surface p-2 text-start hover:bg-raised', collapsed && 'justify-center border-0 bg-transparent')}>
-            <Avatar person={me} size={32} />
+            <Avatar person={byId.get(me.id) ?? me} size={32} />
             {!collapsed && (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold">{me.full_name}</span>
@@ -180,6 +192,9 @@ export function Layout() {
             )}
           </button>
         }>
+          <MenuItem onSelect={() => pickImage((file) => setAvatar.mutate({ userId: me.id, file, old: byId.get(me.id)?.avatar_path }))}><Camera /> {t('avatar.change')}</MenuItem>
+          {byId.get(me.id)?.avatar_path && <MenuItem onSelect={() => setAvatar.mutate({ userId: me.id, file: null, old: byId.get(me.id)?.avatar_path })}><ImageOff /> {t('avatar.remove')}</MenuItem>}
+          <MenuSeparator />
           <MenuItem onSelect={toggleLocale}><Languages /> {t('nav.language')}</MenuItem>
           <MenuItem onSelect={toggleTheme}>{dark ? <Sun /> : <Moon />} {dark ? t('nav.themeLight') : t('nav.themeDark')}</MenuItem>
           <MenuSeparator />
@@ -208,6 +223,7 @@ export function Layout() {
 
         <OfflineBadge />
         <PushBar />
+        {isMgr && <StorageBar />}
         <main className="scrollbar-thin min-h-0 flex-1 overflow-auto">
           <Outlet />
         </main>
@@ -216,6 +232,18 @@ export function Layout() {
       <NewTaskDialog open={newTask} onOpenChange={setNewTask} defaults={newDefaults} />
       <InstallGuide />
       <NotifyPrompt />
+    </div>
+  )
+}
+
+/** Managers: a thin warning once the 1 GB of files is 80 % full, before uploads have to stop. */
+function StorageBar() {
+  const { t } = useT()
+  const { data } = useStorageUsage()
+  if (!data || data.used < data.limit * WARN_AT) return null
+  return (
+    <div className="border-b border-accent/30 bg-accent-soft px-4 py-2 text-[13px] text-accent-ink">
+      {t('errors.storageWarn', { used: mb(data.used), limit: mb(data.limit) })}
     </div>
   )
 }

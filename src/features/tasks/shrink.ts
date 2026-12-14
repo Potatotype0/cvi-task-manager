@@ -32,3 +32,13 @@ export async function prepareUpload(file: File): Promise<File> {
   if (ready.size > MAX_UPLOAD_BYTES) throw new Error('FILE_TOO_BIG')
   return ready
 }
+
+/**
+ * Keep the files that can be uploaded; name the others right away instead of failing later.
+ * Photos are let through (they are shrunk first); anything else over 10 MB is refused.
+ */
+export function keepUploadable(files: File[], onRefused: (names: string[]) => void): File[] {
+  const big = files.filter((f) => !f.type.startsWith('image/') && f.size > MAX_UPLOAD_BYTES)
+  if (big.length) onRefused(big.map((f) => f.name))
+  return files.filter((f) => !big.includes(f))
+}

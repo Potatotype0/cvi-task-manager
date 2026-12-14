@@ -3,7 +3,7 @@ import { Camera, Check, Clock, FileUp, Folder, Link2, PenLine, Trash2 } from 'lu
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/bits'
-import { DropOverlay, useFileDrop } from '@/components/ui/drop'
+import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -187,7 +187,7 @@ export function Deliverables({ task }: { task: Task }) {
     : d.pcloud_id != null ? (d.pcloud_is_folder || fileMatches(d.name ?? d.path ?? '', ft))
     : !!d.link))
   const bigFiles = types.some((ft) => BIG_FILE_TYPES.includes(ft))
-  const onFiles = (files?: FileList | null) => { for (const f of Array.from(files ?? [])) add.mutate({ kind: 'file', file: f }) }
+  const onFiles = (files?: FileList | null) => { for (const f of uploadable(Array.from(files ?? []))) add.mutate({ kind: 'file', file: f }) }
 
   return (
     <section className={cn(box, 'relative')} {...dropProps}>

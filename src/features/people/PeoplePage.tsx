@@ -1,4 +1,4 @@
-import { Copy, Eye, EyeOff, KeyRound, ListPlus, Search, Shuffle, UserPlus } from 'lucide-react'
+import { Camera, Copy, Eye, EyeOff, KeyRound, ListPlus, Search, Shuffle, UserPlus } from 'lucide-react'
 import { LabelsAdmin, TeamChips } from './LabelsAdmin'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { makePassword } from '@/lib/supabase'
 import { ROLES, type Profile, type Role } from '@/lib/types'
 import { parseStaffList, useCreateAccounts, usePasswords, usePeople, useSetPassword, useUpdateProfile, type NewPerson } from './api'
+import { pickImage, useSetAvatar } from './avatar'
 
 type Result = { name: string; username?: string; password?: string; error?: string }
 
@@ -20,6 +21,7 @@ export function PeoplePage() {
   const { profiles, departments } = usePeople()
   const { data: passwords = [] } = usePasswords(true)
   const update = useUpdateProfile()
+  const setAvatar = useSetAvatar()
   const setPw = useSetPassword()
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
@@ -69,7 +71,12 @@ export function PeoplePage() {
                 <tr key={p.id} className={cn('h-12 border-b border-border/60 last:border-0 hover:bg-raised', !p.active && 'opacity-50')}>
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-2.5">
-                      <Avatar person={p} size={28} />
+                      {/* The admin can set anyone's picture. */}
+                      <button title={t('avatar.change')} onClick={() => pickImage((file) => setAvatar.mutate({ userId: p.id, file, old: p.avatar_path }))}
+                        className="group relative shrink-0 rounded-full">
+                        <Avatar person={p} size={32} />
+                        <span className="absolute inset-0 hidden items-center justify-center rounded-full bg-black/45 text-white group-hover:flex"><Camera className="size-3.5" /></span>
+                      </button>
                       <div>
                         <div className="font-medium">{p.full_name} {!p.active && <Tag>{t('people.removed')}</Tag>}</div>
                         <div className="text-start font-num text-[11px] text-muted" dir="ltr">{p.username}</div>

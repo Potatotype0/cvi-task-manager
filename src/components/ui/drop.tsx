@@ -6,7 +6,14 @@
  */
 import { Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
+import { toast } from 'sonner'
+import { keepUploadable } from '@/features/tasks/shrink'
+import i18n from '@/i18n'
 import { cn } from '@/lib/cn'
+
+/** Too-big files are named in one message and left out. */
+export const uploadable = (files: File[]) =>
+  keepUploadable(files, (names) => toast.error(i18n.t('errors.fileTooBigNamed', { names: names.join('، ') })))
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
 
@@ -26,7 +33,7 @@ export function useFileDrop(onFiles: (files: File[]) => void, enabled = true) {
         if (!hasFiles(e)) return
         e.preventDefault(); e.stopPropagation()
         depth.current = 0; setOver(false)
-        const files = Array.from(e.dataTransfer.files)
+        const files = uploadable(Array.from(e.dataTransfer.files))
         if (files.length) onFiles(files)
       },
     },

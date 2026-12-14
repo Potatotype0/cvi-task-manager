@@ -58,7 +58,24 @@ export interface Project {
   deleted_at: string | null
   created_by: string | null
   created_at: string
+  /** The company this project is for (0035). */
+  company_id?: string | null
 }
+
+/** A company the office works with (0035). */
+export interface Company { id: string; name: string; phone: string | null; notes: string | null; archived_at: string | null; created_at: string }
+
+/** An unlisted task, seen only by its maker until published (0036). */
+export interface TaskDraft {
+  id: string; created_by: string; title: string; notes: string | null
+  project_id: string | null; company_id: string | null; section: string | null; sub_section: string | null
+  position: number; doers: string[]; owners: string[]; due_at: string | null; priority: Priority
+  approval_required: boolean; required_deliverables: ('file' | 'link' | 'answer')[]; created_at: string
+}
+
+/** One line of a preset: section, sub-section, what, and who usually does it. */
+export interface PresetItem { section: string; sub: string; title: string; doers: string[] }
+export interface TaskPreset { id: string; name: string; items: PresetItem[]; created_by: string | null; created_at: string; updated_at: string }
 
 export interface Round { id: string; project_id: string; number: number; started_at: string; closed_at: string | null; closed_by: string | null; close_note: string | null }
 
@@ -103,6 +120,8 @@ export interface Task {
   updated_at: string
   completed_at: string | null
   deleted_at: string | null
+  /** The task's own company; else its project's (0035). */
+  company_id?: string | null
   task_people?: { user_id: string }[]
   /** المكلَّفون (doer) and المسؤولون (owner), from task_team. */
   task_team?: { user_id: string; role: 'doer' | 'owner' }[]

@@ -40,6 +40,9 @@ export function canAssignTo(me: Me, target: Pick<Profile, 'id' | 'role'>) {
   return target.id === me.id
 }
 
+/** Who can be given work (المنفّذ): not the admin account and not the head of section (Mahmood). */
+export const canBeDoer = (p: Pick<Profile, 'role'>) => p.role !== 'admin' && p.role !== 'top_manager'
+
 export const canAssignOthers = (me: Me) => isManagerRole(me)
 
 export const canTagPeople = (me: Me) => isManagerRole(me)

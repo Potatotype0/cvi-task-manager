@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
+import { avatarUrl } from '@/features/people/avatar'
 import type { Priority, Profile, TaskStatus } from '@/lib/types'
 
 // Grey and ink avatars: colour is kept for meaning (late, waiting).
@@ -9,8 +10,15 @@ const AVATAR_TONES = [
   'bg-[#E9E8E4] text-[#0A0A0A]', 'bg-[#5E5A53] text-white', 'bg-[#DCDAD5] text-[#0A0A0A]',
 ]
 
-export function Avatar({ person, size = 24, className }: { person?: Pick<Profile, 'full_name' | 'username'> | null; size?: number; className?: string }) {
+export function Avatar({ person, size = 24, className }: { person?: (Pick<Profile, 'full_name' | 'username'> & { avatar_path?: string | null }) | null; size?: number; className?: string }) {
   const name = person?.full_name ?? '?'
+  const src = avatarUrl(person?.avatar_path)
+  if (src) {
+    return (
+      <img src={src} alt={name} title={name} loading="lazy" width={size} height={size} style={{ width: size, height: size }}
+        className={cn('inline-block shrink-0 rounded-full object-cover ring-2 ring-surface', className)} />
+    )
+  }
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('')
   const tone = AVATAR_TONES[[...(person?.username ?? name)].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length]
   return (

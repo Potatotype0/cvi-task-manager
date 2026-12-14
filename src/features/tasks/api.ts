@@ -4,6 +4,7 @@ import i18n from '@/i18n'
 import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
 import { prepareUpload } from './shrink'
+import { assertRoom } from './storageUsage'
 import { runOrQueue } from '@/features/offline/sync'
 import { addPcloudFiles, type PickedFile } from './pcloudFilesApi'
 import { placeRow, recentSince } from '@/features/realtime/rowPatch'
@@ -33,6 +34,15 @@ export function useTasks(projectId?: string) {
   })
 }
 
+/** Finished tasks I may see, newest first (the "Finished" page). */
+export function useDoneTasks() {
+  return useQuery({
+    queryKey: ['tasks-done'], staleTime: 60_000,
+    queryFn: async () => ok(await supabase.from('tasks').select(LIST_SELECT).is('deleted_at', null).eq('status', 'done')
+      .order('completed_at', { ascending: false, nullsFirst: false }).limit(1000)) as Task[],
+  })
+}
+
 /** One task as a list row (with counts), for updating cached lists when only it changed. */
 export async function fetchListRow(id: string) {
   return ok(await supabase.from('tasks').select(LIST_SELECT).eq('id', id).maybeSingle()) as Task | null
@@ -41,6 +51,8 @@ export async function fetchListRow(id: string) {
 /** Re-read one task and swap it into every cached list; if that fails, re-read the lists. */
 export async function refreshTask(qc: QueryClient, id: string) {
   qc.invalidateQueries({ queryKey: ['task', id] })
+  qc.invalidateQueries({ queryKey: ['tasks-done'] })
+  qc.invalidateQueries({ queryKey: ['company-tasks'] })
   let row: Task | null
   try { row = await fetchListRow(id) } catch { qc.invalidateQueries({ queryKey: ['tasks'] }); return }
   for (const [key, list] of qc.getQueriesData<Task[]>({ queryKey: ['tasks'] })) {
@@ -77,7 +89,10 @@ function patchCaches(qc: ReturnType<typeof useQueryClient>, id: string, patch: P
 const refreshTasks = (qc: ReturnType<typeof useQueryClient>, ids?: (string | undefined)[]) => {
   const known = (ids ?? []).filter((x): x is string => !!x)
   if (known.length && known.length <= 15) known.forEach((id) => void refreshTask(qc, id))
-  else { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['task'] }) }
+  else {
+    qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['task'] })
+    qc.invalidateQueries({ queryKey: ['tasks-done'] }); qc.invalidateQueries({ queryKey: ['company-tasks'] })
+  }
   qc.invalidateQueries({ queryKey: ['subtasks'] })
   qc.invalidateQueries({ queryKey: ['activity'] })
 }
@@ -126,6 +141,8 @@ export interface NewTask {
   /** pCloud files chosen in the New task window (saved after the task exists). */
   pcloud_files?: PickedFile[]
   project_id?: string | null
+  /** For work that is not a project (a brochure, a portfolio): the company it is for. */
+  company_id?: string | null
   phase_id?: string | null
   parent_id?: string | null
   column_id?: string | null
@@ -284,6 +301,7 @@ const safeName = (name: string) => name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slic
 
 /** Upload to task-files/<taskId>/<time>-<name>; returns the storage path. */
 export async function uploadFile(taskId: string, file: File) {
+  await assertRoom(file.size)
   const path = `${taskId}/${Date.now()}-${safeName(file.name)}`
   const { error } = await supabase.storage.from(FILES_BUCKET).upload(path, file, { contentType: file.type || undefined })
   if (error) throw error

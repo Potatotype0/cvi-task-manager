@@ -11,11 +11,12 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { TaskChat } from '@/features/comments/TaskChat'
 import { usePeople } from '@/features/people/api'
 import { usePhases, useProject, useProjects } from '@/features/projects/api'
+import { useCompanies } from '@/features/companies/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue } from '@/lib/dates'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignOthers, canAssignTo, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Activity, type Profile, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
@@ -198,6 +199,12 @@ function TaskPanel({ id }: { id: string }) {
 
         {/* Properties column */}
         <aside className="shrink-0 border-t border-border bg-side px-5 py-3 md:w-[340px] md:overflow-y-auto md:border-t-0 md:border-s md:py-4">
+          <Prop label={t('task.madeBy')}>
+            <span className="inline-flex items-center gap-2 px-1.5 text-sm">
+              <span className="bidi truncate">{byId.get(task.created_by ?? '')?.full_name ?? '—'}</span>
+              <Avatar person={byId.get(task.created_by ?? '')} size={24} />
+            </span>
+          </Prop>
           <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
             const before = task.status
             if (s !== 'done') return patch({ status: s })
@@ -212,10 +219,11 @@ function TaskPanel({ id }: { id: string }) {
           )}
           <Prop label={t('task.assignees')}>
             <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, reviewers)} disabled={!manage}
-              filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} />
+              filter={(p) => canBeDoer(p) && canAssignTo(me, p)} />
           </Prop>
           <Prop label={t('task.deadline')}><DueInput compact value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
           <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
+          <CompanyProp task={task} disabled={!manage} onChange={patch} />
 
           {/* Rarely changed: one tap away */}
           <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
@@ -413,7 +421,7 @@ function ManagerBar({ task, onReassign }: { task: Task; onReassign: (ids: string
           target="_blank" rel="noreferrer"
           className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm hover:bg-raised"><MessageCircle className="size-4" />{t('task.remind')}</a>
       )}
-      <PeoplePicker value={doers} onChange={(ids) => ids.length && onReassign(ids)} filter={(p) => p.role !== 'admin' && canAssignTo(me, p)}>
+      <PeoplePicker value={doers} onChange={(ids) => ids.length && onReassign(ids)} filter={(p) => canBeDoer(p) && canAssignTo(me, p)}>
         <span className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm hover:bg-raised"><UserRoundPen className="size-4" />{t('task.reassign')}</span>
       </PeoplePicker>
       <Button variant="primary" disabled={update.isPending} onClick={() => {
@@ -427,6 +435,23 @@ function ManagerBar({ task, onReassign }: { task: Task; onReassign: (ids: string
 }
 
 const selectCls ='h-8 max-w-[170px] truncate rounded-sm border border-transparent bg-transparent px-1 text-end text-sm hover:border-line disabled:opacity-80'
+
+/** The company a task is for: its own, or else its project's (shown as "from the project"). */
+function CompanyProp({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
+  const { t } = useT()
+  const { data: companies = [] } = useCompanies()
+  const { data: project } = useProject(task.project_id ?? undefined)
+  if (!companies.length && !task.company_id) return null
+  const fromProject = companies.find((c) => c.id === project?.company_id)
+  return (
+    <Prop label={t('companies.field')}>
+      <select value={task.company_id ?? ''} disabled={disabled} className={selectCls} onChange={(e) => onChange({ company_id: e.target.value || null })}>
+        <option value="">{fromProject ? t('companies.fromProject', { name: fromProject.name }) : t('companies.none')}</option>
+        {companies.filter((c) => !c.archived_at || c.id === task.company_id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+    </Prop>
+  )
+}
 
 function ProjectField({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
   const { t } = useT()
@@ -485,7 +510,7 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
             <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-subtle line-through')}>{s.title}</button>
             <PeoplePicker value={assigneeIds(s)} disabled={!canManageTask(me, s)}
               onChange={(ids) => setTeam.mutate({ taskId: s.id, doers: ids, owners: [] })}
-              filter={(p) => p.role !== 'admin' && canAssignTo(me, p)} placeholder={t('task.subtaskGive')} />
+              filter={(p) => canBeDoer(p) && canAssignTo(me, p)} placeholder={t('task.subtaskGive')} />
           </li>
         ))}
       </ul>

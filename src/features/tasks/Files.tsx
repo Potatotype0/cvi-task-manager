@@ -1,6 +1,6 @@
 import { FileText, Loader2, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { DropOverlay, useFileDrop } from '@/components/ui/drop'
+import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
@@ -19,7 +19,7 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
   // Drawing on a picture saves a new file next to it ("… - marked.jpg"); the original stays.
   const [marking, setMarking] = useState<MarkupSource | null>(null)
 
-  const send = (list: FileList | File[] | null) => list && list.length && upload.mutate([...list])
+  const send = (list: FileList | File[] | null) => { const ok = uploadable([...(list ?? [])]); if (ok.length) upload.mutate(ok) }
   // The whole files section takes dropped files, not only the small button.
   const { over, dropProps } = useFileDrop(send)
 

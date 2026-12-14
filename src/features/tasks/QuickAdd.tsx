@@ -9,7 +9,7 @@ import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
-import { canAssignOthers } from '@/lib/permissions'
+import { canAssignOthers, canBeDoer } from '@/lib/permissions'
 import { PRIORITIES, type Priority } from '@/lib/types'
 import { useCreateTask, type NewTask } from './api'
 import { DuePicker } from './DuePicker'
@@ -86,7 +86,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
   const assignOthers = canAssignOthers(me)
   const groups = usePeopleGroups()
   // My team (or, for the top manager, the managers) come first in the @ list.
-  const people = useMemo(() => groups(assignOthers ? active : active.filter((p) => p.id === me.id)).flatMap((g) => g.people),
+  const people = useMemo(() => groups(assignOthers ? active.filter((p) => p.id === me.id || canBeDoer(p)) : active.filter((p) => p.id === me.id)).flatMap((g) => g.people),
     [active, assignOthers, me.id, groups])
   const usable = useMemo(() => projects.filter((p) => !p.archived_at), [projects])
   const parse = (s: string, sp = spoken) => parseQuickAdd(s, people, usable, today, { spoken: sp })
