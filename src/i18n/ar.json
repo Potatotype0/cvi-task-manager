@@ -335,7 +335,10 @@
     "otherDateSave": "اعتمد هذا الموعد",
     "workingOnLabel": "يعمل عليها",
     "madeBy": "أنشأها",
-    "madeByShort": "من {{name}}"
+    "madeByShort": "من {{name}}",
+    "subject": "الموضوع",
+    "subjectHint": "كلمات قليلة تظهر في جدول \"من يعمل على ماذا\". إن تركته فارغاً يظهر العنوان.",
+    "subjectPlaceholder": "مثلاً: واجهة بيت ياسر"
   },
   "activity": {
     "created": "أنشأ المهمة",

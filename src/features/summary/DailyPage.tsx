@@ -3,8 +3,8 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { CheckCircle2, ChevronLeft, ChevronRight, MessageCircle, Plus, Undo2 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, InfoTip, PRIORITY_COLOR, Skeleton } from '@/components/ui/bits'
 import { undoable } from '@/components/UndoToast'
@@ -41,36 +41,44 @@ export function DailyPage() {
   const panel = useTaskPanel()
   const today = todayISO()
   const { data: allTasks = [] } = useTasks()
-  // Which week the grid shows: 0 = this week, 1 = next week, -1 = last week…
-  const [weekOffset, setWeekOffset] = useState(0)
-  const thisWeek = weekStartOf(today)
-  const weekStart = addDays(thisWeek, weekOffset * 7)
-  const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart])
-
-  // Open tasks per person per day of the shown week (Sat–Thu; a Friday deadline sits on Thursday).
-  // On this week, older late tasks sit on Saturday. Tasks after the shown week are counted per person.
-  const { grid, later } = useMemo(() => {
-    const m = new Map<string, { id: string; title: string; late: boolean; priority: Priority }[][]>()
-    const after = new Map<string, number>()
-    const friday = addDays(weekStart, 6)
+  // One long timeline you scroll sideways: from this week's Saturday to the furthest deadline
+  // (at least 6 weeks), working days only; a Friday deadline sits on Thursday, older late work on the first day.
+  const weekStart = weekStartOf(today)
+  const { days, grid } = useMemo(() => {
+    const dueOf = (x: (typeof allTasks)[number]) => (x.due_at ? baghdadDay(x.due_at) : x.due_date)
+    let last = addDays(weekStart, 6 * 7 - 1)
+    for (const x of allTasks) { const d = dueOf(x); if (x.status !== 'done' && d && d > last) last = d }
+    const cap = addDays(weekStart, 26 * 7)
+    if (last > cap) last = cap
+    const list: string[] = []
+    for (let d = weekStart; d <= last; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 5) list.push(d)
+    const m = new Map<string, { id: string; label: string; title: string; late: boolean; priority: Priority }[][]>()
     for (const x of allTasks) {
       if (x.status === 'done' || x.parent_id) continue
-      const due = x.due_at ? baghdadDay(x.due_at) : x.due_date
+      const due = dueOf(x)
       if (!due) continue
-      if (due > friday) {
-        for (const pid of assigneeIds(x)) after.set(pid, (after.get(pid) ?? 0) + 1)
-        continue
-      }
-      const col = due < weekStart ? (weekOffset === 0 ? 0 : -1) : due === friday ? 5 : weekDays.indexOf(due)
+      let d = due < weekStart ? weekStart : due > last ? last : due
+      if (new Date(`${d}T00:00:00Z`).getUTCDay() === 5) d = addDays(d, -1)
+      const col = list.indexOf(d)
       if (col < 0) continue
       for (const pid of assigneeIds(x)) {
-        const row = m.get(pid) ?? weekDays.map(() => [])
-        row[col].push({ id: x.id, title: x.title, late: due < today, priority: x.priority })
+        const row = m.get(pid) ?? list.map(() => [])
+        row[col].push({ id: x.id, label: x.subject?.trim() || x.title, title: x.title, late: due < today, priority: x.priority })
         m.set(pid, row)
       }
     }
-    return { grid: m, later: after }
-  }, [allTasks, weekDays, weekStart, weekOffset, today])
+    return { days: list, grid: m }
+  }, [allTasks, weekStart, today])
+  const scroller = useRef<HTMLDivElement>(null)
+  // Open on today: scroll so today's column sits just after the names.
+  useEffect(() => {
+    const el = scroller.current?.querySelector<HTMLElement>('[data-today]')
+    const box = scroller.current
+    if (!el || !box) return
+    const e = el.getBoundingClientRect(), r = box.getBoundingClientRect()
+    // 362 px = the fixed name + open + late columns.
+    box.scrollLeft += document.dir === 'rtl' ? e.right - (r.right - 362) : e.left - (r.left + 362)
+  }, [days.length, isLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
@@ -140,43 +148,32 @@ export function DailyPage() {
 
       <section id="daily-free" aria-label={t('daily.workload')} className="scroll-mt-4 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h2 className="text-lg font-semibold">{weekOffset === 0 ? t('daily.weekTitle') : t('daily.weekOf', { from: `${dayNum(weekDays[0])}/${Number(weekDays[0].slice(5, 7))}`, to: `${dayNum(weekDays[5])}/${Number(weekDays[5].slice(5, 7))}` })}</h2>
+          <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
           <InfoTip text={t('daily.weekHint')} />
-          <span className="flex-1" />
-          <div className="flex items-center gap-1">
-            <button onClick={() => setWeekOffset((w) => w - 1)} title={t('weekly.prev')} className="press flex size-8 items-center justify-center rounded-md border border-line hover:bg-raised">
-              <ChevronRight className="size-4 ltr:rotate-180" />
-            </button>
-            {weekOffset !== 0 && (
-              <button onClick={() => setWeekOffset(0)} className="press h-8 rounded-md border border-line px-3 text-[13px] hover:bg-raised">{t('daily.thisWeek')}</button>
-            )}
-            <button onClick={() => setWeekOffset((w) => w + 1)} title={t('weekly.next')} className="press flex h-8 items-center gap-1 rounded-md border border-line px-2.5 text-[13px] hover:bg-raised">
-              {t('weekly.next')}<ChevronLeft className="size-4 ltr:rotate-180" />
-            </button>
-          </div>
         </div>
         {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
-          <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
-            <div className="min-w-[1100px]">
-              <div className="grid grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px_64px] border-b border-border bg-raised text-xs text-muted">
-                <span className="px-3.5 py-2.5">{t('daily.person')}</span>
-                {weekDays.map((d) => (
-                  <span key={d} className={cn('px-2 py-2.5', d === today && 'bg-info-soft font-semibold text-info')}>
-                    {dayFmt.format(new Date(`${d}T00:00:00Z`))}{d === today ? ` · ${t('daily.todayShort')}` : ''} <span className="font-num">{dayNum(d)}</span>
+          <div ref={scroller} className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
+            <div className="grid w-max" style={{ gridTemplateColumns: `250px 56px 56px repeat(${days.length}, 132px)` }}>
+              <span className="sticky start-0 z-20 border-b border-border bg-raised px-3.5 py-2.5 text-xs text-muted">{t('daily.person')}</span>
+              <span className="sticky start-[250px] z-20 border-b border-border bg-raised px-1 py-2.5 text-center text-xs text-muted">{t('daily.open')}</span>
+              <span className="sticky start-[306px] z-20 border-b border-e border-border bg-raised px-1 py-2.5 text-center text-xs text-muted">{t('daily.late')}</span>
+              {days.map((d) => {
+                const sat = new Date(`${d}T00:00:00Z`).getUTCDay() === 6
+                return (
+                  <span key={d} data-today={d === today ? '' : undefined}
+                    className={cn('border-b border-border bg-raised px-2 py-2.5 text-xs text-muted', sat && 'border-s border-s-line', d === today && 'bg-info-soft font-semibold text-info')}>
+                    {dayFmt.format(new Date(`${d}T00:00:00Z`))}{d === today ? ` · ${t('daily.todayShort')}` : ''} <span className="font-num">{dayNum(d)}/{Number(d.slice(5, 7))}</span>
                   </span>
-                ))}
-                <span className="px-2 py-2.5 text-center" title={t('daily.laterHint')}>{t('daily.later')}</span>
-                <span className="px-2 py-2.5 text-center">{t('daily.open')}</span>
-                <span className="px-2 py-2.5 text-center">{t('daily.late')}</span>
-              </div>
+                )
+              })}
               {people.map((p) => {
-                const row = grid.get(p.profile_id) ?? weekDays.map(() => [])
+                const row = grid.get(p.profile_id) ?? days.map(() => [])
                 const idle = p.asked || p.open === 0
                 const person = byId.get(p.profile_id)
+                const rowBg = idle ? 'bg-[hsl(var(--info-soft))]' : 'bg-surface'
                 return (
-                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px_64px] border-b border-border/70 transition-opacity last:border-0', idle && 'bg-info-soft/60',
-                    focus === 'free' && !idle && 'opacity-35')}>
-                    <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-1.5">
+                  <div key={p.profile_id} className={cn('contents', focus === 'free' && !idle && '[&>*]:opacity-35')}>
+                    <div className={cn('sticky start-0 z-10 flex min-h-[48px] min-w-0 items-center gap-2.5 border-b border-border/70 px-3.5 py-1.5', rowBg)}>
                       <Avatar person={person} size={28} />
                       <span className="flex min-w-0 flex-1 flex-col leading-tight">
                         <span className="truncate text-[13px] font-medium">{name(p.profile_id)}</span>
@@ -190,24 +187,23 @@ export function DailyPage() {
                         </button>
                       )}
                     </div>
+                    <span className={cn('sticky start-[250px] z-10 flex items-center justify-center border-b border-border/70 font-num text-[13px]', rowBg)}>{p.open || '·'}</span>
+                    <span className={cn('sticky start-[306px] z-10 flex items-center justify-center border-b border-e border-border/70 font-num text-[13px] font-semibold', rowBg, p.late ? 'text-accent-ink' : 'text-subtle')}>{p.late || '·'}</span>
                     {row.map((cell, i) => (
-                      <div key={i} className={cn('flex min-w-0 flex-col gap-1 p-1.5', weekDays[i] === today && !idle && 'bg-info-soft/40')}>
+                      <div key={days[i]} className={cn('flex min-w-0 flex-col gap-1 border-b border-border/70 p-1.5', idle && 'bg-info-soft/60',
+                        new Date(`${days[i]}T00:00:00Z`).getUTCDay() === 6 && 'border-s border-s-line', days[i] === today && !idle && 'bg-info-soft/40')}>
                         {cell.slice(0, 3).map((x) => (
                           <button key={x.id} onClick={() => panel.open(x.id)} title={x.title}
                             style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
                             className={cn('bidi block truncate rounded-md border-s-[3px] px-2 py-[3px] text-start text-xs leading-snug transition-opacity', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line',
                               focus === 'late' && !x.late && 'opacity-30', focus === 'late' && x.late && 'ring-2 ring-accent',
-                              focus === 'today' && weekDays[i] !== today && 'opacity-30')}>
-                            {x.title}
+                              focus === 'today' && days[i] !== today && 'opacity-30')}>
+                            {x.label}
                           </button>
                         ))}
                         {cell.length > 3 && <span className="px-2 font-num text-[11px] text-muted">+{cell.length - 3}</span>}
                       </div>
                     ))}
-                    <button onClick={() => setWeekOffset((w) => w + 1)} disabled={!later.get(p.profile_id)} title={t('daily.laterHint')}
-                      className="flex items-center justify-center font-num text-[13px] text-info enabled:hover:underline disabled:text-subtle">{later.get(p.profile_id) || '·'}</button>
-                    <span className="flex items-center justify-center font-num text-[13px]">{p.open || '·'}</span>
-                    <span className={cn('flex items-center justify-center font-num text-[13px] font-semibold', p.late ? 'text-accent-ink' : 'text-subtle')}>{p.late || '·'}</span>
                   </div>
                 )
               })}

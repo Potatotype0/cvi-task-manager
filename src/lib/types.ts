@@ -87,6 +87,8 @@ export interface Task {
   id: string
   number: number
   title: string
+  /** Few words for the week grid (0039); empty = the title. */
+  subject?: string | null
   description: unknown | null
   status: TaskStatus
   column_id: string | null

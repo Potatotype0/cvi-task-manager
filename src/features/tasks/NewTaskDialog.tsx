@@ -39,6 +39,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const panel = useTaskPanel()
   const { data: projects = [] } = useProjects()
   const [title, setTitle] = useState('')
+  const [subject, setSubject] = useState('')
   const [projectId, setProjectId] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const { data: companies = [] } = useCompanies()
@@ -86,6 +87,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   useEffect(() => {
     if (!open) return
     setTitle('')
+    setSubject('')
     setProjectId(defaults.projectId ?? null)
     setCompanyId(defaults.companyId ?? null)
     setFolder(projects.find((p) => p.id === defaults.projectId)?.folder_path ?? '')
@@ -126,7 +128,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const submit = () => {
     if (!title.trim() || missingDue || missingAssignee) return
     create.mutate({
-      title: title.trim(), project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
+      title: title.trim(), subject: subject.trim() || null, project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
       folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
@@ -163,6 +165,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
         <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
           value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <Field label={t('task.subject')} hint={t('task.subjectHint')}>
+          <Input dir="auto" className="bidi" maxLength={60} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t('task.subjectPlaceholder')} />
+        </Field>
         <Field label={t('task.assignees')}>
           <PeopleChips people={doers} value={assignees} onChange={setAssignees}
             meta={assignOthers ? (id) => {

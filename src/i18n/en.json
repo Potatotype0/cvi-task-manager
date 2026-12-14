@@ -331,7 +331,10 @@
     "otherDateSave": "Use this date",
     "workingOnLabel": "Working on it",
     "madeBy": "Made by",
-    "madeByShort": "by {{name}}"
+    "madeByShort": "by {{name}}",
+    "subject": "Subject",
+    "subjectHint": "A few words shown on the \"who is on what\" grid. Empty shows the title.",
+    "subjectPlaceholder": "e.g. Yasser house facade"
   },
   "activity": {
     "created": "created the task",

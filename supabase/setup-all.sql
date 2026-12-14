@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  FOR A BRAND-NEW, EMPTY SUPABASE PROJECT ONLY. Builds everything from
---  migrations 0001_core.sql … 0038_close_public_functions.sql.
+--  migrations 0001_core.sql … 0039_task_subject.sql.
 --  It deletes nothing. On a database that already has the app it stops at
 --  the first line and changes nothing. For a database in use, run only the
 --  new migrations/00xx_*.sql files, one by one.
@@ -4868,6 +4868,19 @@ revoke execute on function public.project_task_counts()  from public, anon;
 grant execute on function public.can_delete_forever()   to authenticated;
 grant execute on function public.overtime_day_ok(date)  to authenticated;
 grant execute on function public.project_task_counts()  to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0039_task_subject.sql =====
+-- 0039: a short subject for each task (owner's call, 2026-12-14).
+--
+-- The title can be long; the subject is the few words shown on the "who is on what" grid
+-- (e.g. "واجهة بيت ياسر"). Empty subject: the grid shows the title as before.
+-- Adds one column, changes no data. Safe to run again.
+
+alter table public.tasks add column if not exists subject text
+  check (subject is null or length(trim(subject)) between 1 and 60);
 
 notify pgrst, 'reload schema';
 

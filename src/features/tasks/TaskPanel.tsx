@@ -205,6 +205,12 @@ function TaskPanel({ id }: { id: string }) {
               <Avatar person={byId.get(task.created_by ?? '')} size={24} />
             </span>
           </Prop>
+          <Prop label={t('task.subject')}>
+            <input key={task.subject ?? ''} defaultValue={task.subject ?? ''} disabled={!manage} dir="auto" maxLength={60} placeholder={t('task.subjectPlaceholder')}
+              onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (task.subject ?? null)) patch({ subject: v }) }}
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              className="bidi h-8 w-[170px] rounded-sm border border-transparent bg-transparent px-1 text-end text-sm hover:border-line focus:border-line focus:outline-none disabled:opacity-80" />
+          </Prop>
           <Prop label={t('task.status')}><StatusPicker value={task.status} disabled={!canWork} onChange={(s) => {
             const before = task.status
             if (s !== 'done') return patch({ status: s })

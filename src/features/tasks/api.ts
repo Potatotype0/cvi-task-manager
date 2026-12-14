@@ -138,6 +138,7 @@ export function useBulkUpdate() {
 
 export interface NewTask {
   title: string
+  subject?: string | null
   /** pCloud files chosen in the New task window (saved after the task exists). */
   pcloud_files?: PickedFile[]
   project_id?: string | null
