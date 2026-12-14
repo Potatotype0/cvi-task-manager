@@ -138,7 +138,8 @@ function TaskPanel({ id }: { id: string }) {
         {manage && (
           <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
             <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),
-              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => {}),
+              // Deleted: close the panel and go back to the tasks window.
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => { close() }),
               () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))}>
               <Trash2 /> {t('common.moveToTrash')}
             </MenuItem>

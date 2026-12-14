@@ -4,7 +4,6 @@ import { Toaster } from 'sonner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { PeoplePage } from '@/features/people/PeoplePage'
-import { TeamPage } from '@/features/people/TeamPage'
 import { ProjectPage } from '@/features/projects/ProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { ArchivePage } from '@/features/projects/ArchivePage'
@@ -57,7 +56,6 @@ export function App() {
             {isManagerRole(me) && <Route path="weekly" element={<WeeklyPage />} />}
             {isManagerRole(me) && <Route path="trash" element={<TrashPage />} />}
             {me.role === 'admin' && <Route path="people" element={<PeoplePage />} />}
-            {isManagerRole(me) && <Route path="team" element={<TeamPage />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
