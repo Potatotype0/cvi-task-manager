@@ -115,7 +115,7 @@ function TaskPanel({ id }: { id: string }) {
       {/* Header */}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4 sm:px-6">
         <SheetClose asChild>
-          <button className="press -ms-1 me-1 inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm font-medium hover:bg-raised [&_svg]:size-4">
+          <button className="press -ms-1 me-2 inline-flex h-11 items-center gap-2 rounded-lg bg-[#DC2626] px-4 text-base font-semibold text-white shadow-sm hover:bg-[#B91C1C] [&_svg]:size-5 [&_svg]:stroke-[2.5]">
             {locale === 'ar' ? <ArrowRight /> : <ArrowLeft />}{t('common.back')}
           </button>
         </SheetClose>
