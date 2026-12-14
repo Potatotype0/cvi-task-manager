@@ -1,5 +1,5 @@
 import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
-import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, projectTint, StatusIcon } from '@/components/ui/bits'
+import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, PRIORITY_STYLE, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -112,9 +112,9 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
         <Code>{taskKey(task)}</Code>
         <MadeBy task={task} className="text-[11px]" />
         <span className="flex-1" />
-        {task.priority === 'urgent' || task.priority === 'high'
-          ? <span className={cn('rounded px-1.5 py-px font-medium', task.priority === 'urgent' ? 'bg-accent-soft text-accent-ink' : 'border border-fg/70 text-fg')}>{t(`priority.${task.priority}`)}</span>
-          : <PriorityIcon priority={task.priority} />}
+        <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-px font-medium', PRIORITY_STYLE[task.priority])}>
+          <PriorityIcon priority={task.priority} />{t(`priority.${task.priority}`)}
+        </span>
       </div>
       <p className={cn('bidi line-clamp-3 text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</p>
       {items.length > 0 && (

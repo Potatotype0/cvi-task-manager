@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { errorKey } from '@/lib/supabase'
-import { InfoTip } from '@/components/ui/bits'
+import { InfoTip, PRIORITY_STYLE } from '@/components/ui/bits'
 import { assigneeIds } from '@/lib/types'
 import { useTasks } from './api'
 import { toast } from 'sonner'
@@ -238,7 +238,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
           <div className="space-y-4 rounded-xl bg-raised/60 p-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <Field label={t('task.priority')}>
-                <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+                <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={cn('font-medium', PRIORITY_STYLE[priority])}>
                   {PRIORITIES.map((p) => <option key={p} value={p}>{t(`priority.${p}`)}</option>)}
                 </Select>
               </Field>

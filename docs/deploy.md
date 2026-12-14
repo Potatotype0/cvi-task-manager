@@ -11,8 +11,9 @@ The old GitHub Pages site stops updating once the repo is private on the free pl
 ## 1. Test first on the staging database (`cviarch-staging`)
 
 1. Supabase → project **cviarch-staging** → SQL editor.
-2. Paste all of `supabase/setup-all.sql` and click **Run**. It is the reset plus every migration in order, in one file (rebuild it with `node scripts/build-setup-all.mjs` after changing a migration).
-3. New query: paste `supabase/seed/staging-seed.sql`, Run.
+2. **A database already in use (staging or live): run only the new `supabase/migrations/00xx_*.sql` files, one by one, in number order. Never anything else.**
+   `supabase/setup-all.sql` is only for a brand-new, empty Supabase project: it builds everything in one paste and deletes nothing. On a database that already has the app it stops at the first line and changes nothing (rule since 2026-12-14, when the old reset file wiped staging). Rebuild it with `node scripts/build-setup-all.mjs` after changing a migration.
+3. Brand-new project only: new query, paste `supabase/seed/staging-seed.sql`, Run.
    The seed creates demo people (password `demo1234`), 5 projects (one paused, one closed) and 67 tasks.
 4. Follow `supabase/README-functions.md` on staging: the send-push function, the webhook and the cron.
 5. Put the staging address and anon key in `.env.development.local` (gitignored). The keys go in `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`.

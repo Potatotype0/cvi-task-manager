@@ -3,10 +3,10 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, MessageCircle, Plus, Undo2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, InfoTip, Skeleton } from '@/components/ui/bits'
+import { Avatar, InfoTip, PRIORITY_COLOR, Skeleton } from '@/components/ui/bits'
 import { undoable } from '@/components/UndoToast'
 import { useReview, useUpdateTask } from '@/features/tasks/api'
 import { openNewTask } from '@/features/tasks/newTaskBus'
@@ -18,7 +18,7 @@ import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, formatDue, todayISO, weekStartOf } from '@/lib/dates'
-import { assigneeIds } from '@/lib/types'
+import { assigneeIds, type Priority } from '@/lib/types'
 import { useSummary, type OfficeSummary, type SummaryTask } from './api'
 
 const baghdadDay = (iso: string) => new Date(new Date(iso).getTime() + 3 * 3600_000).toISOString().slice(0, 10)
@@ -41,26 +41,36 @@ export function DailyPage() {
   const panel = useTaskPanel()
   const today = todayISO()
   const { data: allTasks = [] } = useTasks()
-  const weekStart = weekStartOf(today)
+  // Which week the grid shows: 0 = this week, 1 = next week, -1 = last week…
+  const [weekOffset, setWeekOffset] = useState(0)
+  const thisWeek = weekStartOf(today)
+  const weekStart = addDays(thisWeek, weekOffset * 7)
   const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart])
 
-  // Open tasks per person per day of this week (Sat–Thu). Older late tasks sit on Saturday.
-  const grid = useMemo(() => {
-    const m = new Map<string, { id: string; title: string; late: boolean }[][]>()
+  // Open tasks per person per day of the shown week (Sat–Thu; a Friday deadline sits on Thursday).
+  // On this week, older late tasks sit on Saturday. Tasks after the shown week are counted per person.
+  const { grid, later } = useMemo(() => {
+    const m = new Map<string, { id: string; title: string; late: boolean; priority: Priority }[][]>()
+    const after = new Map<string, number>()
+    const friday = addDays(weekStart, 6)
     for (const x of allTasks) {
       if (x.status === 'done' || x.parent_id) continue
       const due = x.due_at ? baghdadDay(x.due_at) : x.due_date
-      if (!due || due > weekDays[5]) continue
-      const col = due < weekStart ? 0 : weekDays.indexOf(due)
+      if (!due) continue
+      if (due > friday) {
+        for (const pid of assigneeIds(x)) after.set(pid, (after.get(pid) ?? 0) + 1)
+        continue
+      }
+      const col = due < weekStart ? (weekOffset === 0 ? 0 : -1) : due === friday ? 5 : weekDays.indexOf(due)
       if (col < 0) continue
       for (const pid of assigneeIds(x)) {
         const row = m.get(pid) ?? weekDays.map(() => [])
-        row[col].push({ id: x.id, title: x.title, late: due < today })
+        row[col].push({ id: x.id, title: x.title, late: due < today, priority: x.priority })
         m.set(pid, row)
       }
     }
-    return m
-  }, [allTasks, weekDays, weekStart, today])
+    return { grid: m, later: after }
+  }, [allTasks, weekDays, weekStart, weekOffset, today])
 
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
@@ -130,19 +140,32 @@ export function DailyPage() {
 
       <section id="daily-free" aria-label={t('daily.workload')} className="scroll-mt-4 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
+          <h2 className="text-lg font-semibold">{weekOffset === 0 ? t('daily.weekTitle') : t('daily.weekOf', { from: `${dayNum(weekDays[0])}/${Number(weekDays[0].slice(5, 7))}`, to: `${dayNum(weekDays[5])}/${Number(weekDays[5].slice(5, 7))}` })}</h2>
           <InfoTip text={t('daily.weekHint')} />
+          <span className="flex-1" />
+          <div className="flex items-center gap-1">
+            <button onClick={() => setWeekOffset((w) => w - 1)} title={t('weekly.prev')} className="press flex size-8 items-center justify-center rounded-md border border-line hover:bg-raised">
+              <ChevronRight className="size-4 ltr:rotate-180" />
+            </button>
+            {weekOffset !== 0 && (
+              <button onClick={() => setWeekOffset(0)} className="press h-8 rounded-md border border-line px-3 text-[13px] hover:bg-raised">{t('daily.thisWeek')}</button>
+            )}
+            <button onClick={() => setWeekOffset((w) => w + 1)} title={t('weekly.next')} className="press flex h-8 items-center gap-1 rounded-md border border-line px-2.5 text-[13px] hover:bg-raised">
+              {t('weekly.next')}<ChevronLeft className="size-4 ltr:rotate-180" />
+            </button>
+          </div>
         </div>
         {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
           <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
-            <div className="min-w-[1030px]">
-              <div className="grid grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border bg-raised text-xs text-muted">
+            <div className="min-w-[1100px]">
+              <div className="grid grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px_64px] border-b border-border bg-raised text-xs text-muted">
                 <span className="px-3.5 py-2.5">{t('daily.person')}</span>
                 {weekDays.map((d) => (
                   <span key={d} className={cn('px-2 py-2.5', d === today && 'bg-info-soft font-semibold text-info')}>
                     {dayFmt.format(new Date(`${d}T00:00:00Z`))}{d === today ? ` · ${t('daily.todayShort')}` : ''} <span className="font-num">{dayNum(d)}</span>
                   </span>
                 ))}
+                <span className="px-2 py-2.5 text-center" title={t('daily.laterHint')}>{t('daily.later')}</span>
                 <span className="px-2 py-2.5 text-center">{t('daily.open')}</span>
                 <span className="px-2 py-2.5 text-center">{t('daily.late')}</span>
               </div>
@@ -151,7 +174,7 @@ export function DailyPage() {
                 const idle = p.asked || p.open === 0
                 const person = byId.get(p.profile_id)
                 return (
-                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px] border-b border-border/70 transition-opacity last:border-0', idle && 'bg-info-soft/60',
+                  <div key={p.profile_id} className={cn('grid min-h-[48px] grid-cols-[250px_repeat(6,minmax(0,1fr))_64px_64px_64px] border-b border-border/70 transition-opacity last:border-0', idle && 'bg-info-soft/60',
                     focus === 'free' && !idle && 'opacity-35')}>
                     <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-1.5">
                       <Avatar person={person} size={28} />
@@ -171,7 +194,8 @@ export function DailyPage() {
                       <div key={i} className={cn('flex min-w-0 flex-col gap-1 p-1.5', weekDays[i] === today && !idle && 'bg-info-soft/40')}>
                         {cell.slice(0, 3).map((x) => (
                           <button key={x.id} onClick={() => panel.open(x.id)} title={x.title}
-                            className={cn('bidi block truncate rounded-md px-2 py-[3px] text-start text-xs leading-snug transition-opacity', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line',
+                            style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
+                            className={cn('bidi block truncate rounded-md border-s-[3px] px-2 py-[3px] text-start text-xs leading-snug transition-opacity', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line',
                               focus === 'late' && !x.late && 'opacity-30', focus === 'late' && x.late && 'ring-2 ring-accent',
                               focus === 'today' && weekDays[i] !== today && 'opacity-30')}>
                             {x.title}
@@ -180,6 +204,8 @@ export function DailyPage() {
                         {cell.length > 3 && <span className="px-2 font-num text-[11px] text-muted">+{cell.length - 3}</span>}
                       </div>
                     ))}
+                    <button onClick={() => setWeekOffset((w) => w + 1)} disabled={!later.get(p.profile_id)} title={t('daily.laterHint')}
+                      className="flex items-center justify-center font-num text-[13px] text-info enabled:hover:underline disabled:text-subtle">{later.get(p.profile_id) || '·'}</button>
                     <span className="flex items-center justify-center font-num text-[13px]">{p.open || '·'}</span>
                     <span className={cn('flex items-center justify-center font-num text-[13px] font-semibold', p.late ? 'text-accent-ink' : 'text-subtle')}>{p.late || '·'}</span>
                   </div>

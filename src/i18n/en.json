@@ -660,7 +660,11 @@
     "noneToApprove": "Nothing waiting for approval",
     "allProjects": "All projects",
     "giveTask": "Give task",
-    "jumpTo": "Go to the list"
+    "jumpTo": "Go to the list",
+    "weekOf": "Who is on what · {{from}} – {{to}}",
+    "thisWeek": "This week",
+    "later": "Later",
+    "laterHint": "Tasks due after this week. Click for the next week."
   },
   "weekly": {
     "title": "Weekly report",

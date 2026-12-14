@@ -1,1 +1,1 @@
-export function buildSetupAll(reset: string, migrations: [string, string][]): string
+export function buildSetupAll(head: string, migrations: [string, string][]): string

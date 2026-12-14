@@ -96,35 +96,39 @@ export function StatusPill({ status }: { status: TaskStatus }) {
   )
 }
 
+/** One colour per priority (owner's call 2026-12-14): urgent red, high orange, medium blue, low green. */
 export const PRIORITY_STYLE: Record<Priority, string> = {
-  urgent: 'bg-accent-soft text-accent-ink border-accent/20',
-  high: 'bg-surface text-fg border-fg/70',
-  medium: 'bg-chip text-medium border-chip',
-  low: 'bg-surface text-low border-line',
+  urgent: 'bg-[#FDE8E7] text-[#B42318] border-[#F4B4AE] dark:bg-[#3B1513] dark:text-[#FF9A8F] dark:border-[#6B2620]',
+  high: 'bg-[#FFF0DF] text-[#B54708] border-[#F7C88E] dark:bg-[#3A250F] dark:text-[#FFB866] dark:border-[#6B4318]',
+  medium: 'bg-[#E7F0FF] text-[#1D4ED8] border-[#B5CBF6] dark:bg-[#14264A] dark:text-[#93B8FF] dark:border-[#26437A]',
+  low: 'bg-[#E6F4EC] text-[#067647] border-[#A7DCBF] dark:bg-[#0F2E20] dark:text-[#7FD8AA] dark:border-[#1C4F37]',
 }
+/** The same colours as a solid mark (dots, bars, the edge of a chip). */
+export const PRIORITY_COLOR: Record<Priority, string> = { urgent: '#D92D20', high: '#F79009', medium: '#2E6BE6', low: '#12B76A' }
 
 export function PriorityPill({ priority, className }: { priority: Priority; className?: string }) {
   const { t } = useT()
   return (
-    <span className={cn('inline-flex h-6 items-center rounded-md border px-2 text-xs font-medium', PRIORITY_STYLE[priority], className)}>
+    <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs font-medium', PRIORITY_STYLE[priority], className)}>
+      <span className="size-1.5 rounded-full" style={{ background: PRIORITY_COLOR[priority] }} />
       {t(`priority.${priority}`)}
     </span>
   )
 }
 
-/** Small signal bars for tight spaces (board cards). */
+/** Small signal bars for tight spaces (board cards), in the priority's colour. */
 export function PriorityIcon({ priority }: { priority: Priority }) {
   const { t } = useT()
   if (priority === 'urgent') {
     return (
       <svg role="img" aria-label={t('priority.urgent')} width="16" height="16" viewBox="0 0 20 20">
-        <rect x="2" y="2" width="16" height="16" rx="5" fill="hsl(var(--accent))" />
+        <rect x="2" y="2" width="16" height="16" rx="5" fill={PRIORITY_COLOR.urgent} />
         <path d="M10 5.5v5.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" /><circle cx="10" cy="14.2" r="1.2" fill="#fff" />
       </svg>
     )
   }
   const on = { high: 3, medium: 2, low: 1 }[priority]
-  const fill = (i: number) => (i < on ? (priority === 'low' ? 'hsl(var(--subtle))' : 'hsl(var(--fg))') : 'hsl(var(--line))')
+  const fill = (i: number) => (i < on ? PRIORITY_COLOR[priority] : 'hsl(var(--line))')
   return (
     <svg role="img" aria-label={t(`priority.${priority}`)} width="16" height="16" viewBox="0 0 20 20">
       <rect x="3" y="11" width="3" height="6" rx="1" fill={fill(0)} />
