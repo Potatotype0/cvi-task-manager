@@ -98,6 +98,12 @@ const messages: Record<Language, Record<string, string>> = {
     appName: 'مهام CVI',
     assigned: 'كُلّفت بمهمة جديدة',
     tagged: 'أُضفت إلى مهمة',
+    assigned_by: '{0} كلّفك بمهمة جديدة',
+    tagged_by: '{0} أضافك إلى مهمة',
+    due: 'التسليم: {0}',
+    no_due: 'بدون موعد محدد',
+    prio_urgent: '🔴 عاجلة',
+    prio_high: '🟠 مهمة',
     mentioned: '{0} ذكرك في محادثة: {1}',
     day_before: 'موعد التسليم غداً',
     hour_before: 'بقيت ساعة على موعد التسليم',
@@ -122,6 +128,12 @@ const messages: Record<Language, Record<string, string>> = {
     appName: 'CVI Tasks',
     assigned: 'You were given a new task',
     tagged: 'You were tagged on a task',
+    assigned_by: '{0} gave you a new task',
+    tagged_by: '{0} added you to a task',
+    due: 'Due: {0}',
+    no_due: 'No deadline',
+    prio_urgent: '🔴 Urgent',
+    prio_high: '🟠 High',
     mentioned: '{0} mentioned you in: {1}',
     day_before: 'Due tomorrow',
     hour_before: 'Due in one hour',
@@ -156,6 +168,34 @@ const textFor = (language: Language, kind: string, detail: string | null) => {
   const parts = (detail || '').split('|')
   const template = messages[language][kind] || messages[language].appName
   return template.replace(/\{(\d)\}/g, (_, i) => parts[Number(i)] ?? '')
+}
+
+/** Deadline in Baghdad time, in the device's language. */
+const dueFor = (language: Language, dueAt: string | null) => {
+  if (!dueAt) return messages[language].no_due
+  const d = new Date(dueAt)
+  if (Number.isNaN(d.getTime())) return messages[language].no_due
+  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'ar-IQ', {
+    timeZone: 'Asia/Baghdad', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+  }).format(d)
+}
+
+/**
+ * Body of a "new task" notification:
+ *   subject · title
+ *   🔴 عاجلة · التسليم: الخميس ١٧ كانون الأول ٤:٠٠ م
+ *   project name
+ */
+function newWorkBody(
+  language: Language,
+  task: { title: string; subject: string | null; priority: string | null; due_at: string | null },
+  projectName: string | null,
+): string {
+  const m = messages[language]
+  const head = task.subject?.trim() ? `${task.subject.trim()} · ${task.title}` : task.title
+  const prio = task.priority === 'urgent' ? m.prio_urgent : task.priority === 'high' ? m.prio_high : null
+  const due = m.due.replace('{0}', dueFor(language, task.due_at))
+  return [head, prio ? `${prio} · ${due}` : due, projectName].filter(Boolean).join('\n')
 }
 
 /** WhatsApp for a task given or a person added. Returns what happened, for notifications.whatsapp. */
@@ -282,16 +322,39 @@ Deno.serve(async (req) => {
   if (!devices?.length) return new Response('no devices')
 
   const { data: task } = note.task_id
-    ? await db.from('tasks').select('title').eq('id', note.task_id).maybeSingle()
+    ? await db.from('tasks').select('title, subject, priority, due_at, given_by, project_id').eq('id', note.task_id).maybeSingle()
     : { data: null }
   const url = note.url ?? (note.task_id ? `/?task=${note.task_id}` : '/')
 
+  // A new task (or being added to one): say who gave it, and the details that matter at a glance.
+  const isNewWork = !!task && (note.kind === 'assigned' || note.kind === 'tagged')
+  let giverName: string | null = null
+  let projectName: string | null = null
+  if (isNewWork && task) {
+    let giverId: string | null = task.given_by
+    if (note.kind === 'tagged') {
+      const { data: link } = await db.from('task_people').select('added_by')
+        .eq('task_id', note.task_id).eq('user_id', note.user_id).maybeSingle()
+      giverId = link?.added_by ?? giverId
+    }
+    if (giverId && giverId !== note.user_id) {
+      const { data: g } = await db.from('profiles').select('full_name').eq('id', giverId).maybeSingle()
+      giverName = g?.full_name?.trim() || null
+    }
+    if (task.project_id) {
+      const { data: p } = await db.from('projects').select('name').eq('id', task.project_id).maybeSingle()
+      projectName = p?.name?.trim() || null
+    }
+  }
+
   await Promise.all(devices.map(async (device) => {
     const language: Language = device.language === 'en' ? 'en' : 'ar'
-    const text = textFor(language, note.kind, note.detail)
+    const text = isNewWork && giverName
+      ? textFor(language, `${note.kind}_by`, giverName)
+      : textFor(language, note.kind, note.detail)
     const payload = JSON.stringify({
       title: task ? text : messages[language].appName,
-      body: task ? task.title : text,
+      body: task ? (isNewWork ? newWorkBody(language, task, projectName) : task.title) : text,
       url,
       tag: note.task_id ?? note.kind,
     })
