@@ -999,5 +999,31 @@
     "change": "Change picture",
     "remove": "Remove picture",
     "saved": "Picture saved"
+  },
+  "notify": {
+    "title": "Notifications",
+    "on": "Notifications on",
+    "off": "Notifications off",
+    "onShort": "On",
+    "offShort": "Off",
+    "turnOn": "Turn on notifications",
+    "turnOff": "Turn off on this device",
+    "isOn": "Notifications are on for this device.",
+    "isOff": "Notifications are off for this device.",
+    "isBlocked": "Notifications are blocked for this site in the browser.",
+    "needsInstall": "On iPhone, notifications only work from the Home Screen app:",
+    "unsupported": "This browser does not support notifications. Try Chrome or Edge.",
+    "why": "You get a notification as soon as a task is given to you, before deadlines, and when someone replies.",
+    "onHint": "Each device (phone or computer) is turned on separately. Turn it on on every device you use.",
+    "test": "Send a test notification",
+    "testBody": "This is a test. Notifications work ✓",
+    "nowOn": "Notifications turned on",
+    "nowOff": "Notifications turned off on this device",
+    "denied": "The device did not allow it. Open the site settings and allow notifications.",
+    "unblockPc1": "Click the lock or settings icon next to the site address at the top of the browser.",
+    "unblockPc2": "Set \"Notifications\" to \"Allow\".",
+    "unblockPhone1": "Open the phone Settings → Apps → your browser (or the CVI app) → Notifications.",
+    "unblockPhone2": "Allow notifications for this site.",
+    "unblockReload": "Reopen the app, then press this button again."
   }
 }

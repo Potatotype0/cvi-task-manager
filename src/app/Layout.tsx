@@ -14,6 +14,7 @@ import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
 import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
+import { NotifyButton } from '@/features/pwa/NotifyButton'
 import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
 import { useDrafts } from '@/features/drafts/api'
 import { pickImage, useSetAvatar } from '@/features/people/avatar'
@@ -175,6 +176,7 @@ export function Layout() {
       )}
 
       <div className="mt-auto flex flex-col gap-2">
+        {!collapsed && <div className="hidden md:block"><NotifyButton variant="row" /></div>}
         {!collapsed && <div className="hidden md:block [&>button]:w-full"><FreeButton /></div>}
         <button onClick={() => setCollapsed((c) => !c)} title={t('nav.collapse')}
           className={cn('hidden h-8 items-center gap-2 rounded-md px-2.5 text-xs text-muted hover:text-fg md:flex', collapsed && 'justify-center px-0')}>
@@ -215,6 +217,8 @@ export function Layout() {
         {/* Phone: top bar + slide-down menu */}
         <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
           <img src={logo} alt="CVI Arch" className="h-5 w-auto dark:invert" />
+          <span className="flex-1" />
+          <NotifyButton variant="icon" />
           <button onClick={() => setOpen(!open)} aria-label={t('nav.menu')} className="rounded-md p-2 hover:bg-raised">
             {open ? <X className="size-5" /> : <MenuIcon className="size-5" />}
           </button>
