@@ -3,9 +3,9 @@
  * its tasks, active and finished. A task can belong to a company directly (a brochure,
  * a portfolio) or through its project.
  */
-import { Briefcase, Pencil, Plus, Search } from 'lucide-react'
+import { Briefcase, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState, Skeleton } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -15,7 +15,7 @@ import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { isManagerRole } from '@/lib/permissions'
 import type { Company } from '@/lib/types'
-import { useCompanies, useSaveCompany } from './api'
+import { useCompanies, useDeleteCompany, useSaveCompany } from './api'
 
 export function CompaniesPage() {
   const { t } = useT()
@@ -26,6 +26,7 @@ export function CompaniesPage() {
   const [editing, setEditing] = useState<Company | 'new' | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const mgr = isManagerRole(me)
+  const del = useDeleteCompany()
 
   const projectCount = useMemo(() => {
     const m = new Map<string, number>()
@@ -64,9 +65,15 @@ export function CompaniesPage() {
                 </span>
               </Link>
               {mgr && (
-                <button onClick={() => setEditing(c)} title={t('common.edit')} className="relative z-10 rounded-md p-1.5 text-muted opacity-0 hover:bg-raised hover:text-fg group-hover:opacity-100 focus:opacity-100">
-                  <Pencil className="size-4" />
-                </button>
+                <span className="relative z-10 flex items-center gap-0.5">
+                  <button onClick={() => setEditing(c)} title={t('common.edit')} className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-fg">
+                    <Pencil className="size-4" />
+                  </button>
+                  <button onClick={() => confirm(t('companies.confirmDelete', { name: c.name })) && del.mutate(c.id)} disabled={del.isPending}
+                    title={t('companies.delete')} className="rounded-md p-1.5 text-[#DC2626] hover:bg-[#FEE2E2]">
+                    <Trash2 className="size-4" />
+                  </button>
+                </span>
               )}
             </div>
           ))}
@@ -85,6 +92,10 @@ export function CompaniesPage() {
 export function CompanyDialog({ company, open, onOpenChange }: { company: Company | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useT()
   const save = useSaveCompany()
+  const del = useDeleteCompany()
+  const navigate = useNavigate()
+  const remove = () => company && confirm(t('companies.confirmDelete', { name: company.name })) &&
+    del.mutate(company.id, { onSuccess: () => { onOpenChange(false); navigate('/companies') } })
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [notes, setNotes] = useState('')
@@ -103,9 +114,14 @@ export function CompanyDialog({ company, open, onOpenChange }: { company: Compan
     <Dialog open={open} onOpenChange={onOpenChange} title={company ? t('companies.edit') : t('companies.new')} className="max-w-md"
       footer={<>
         {company && (
-          <Button variant="ghost" className="me-auto" onClick={() => submit(company.archived_at ? null : new Date().toISOString())}>
-            {company.archived_at ? t('companies.restore') : t('companies.archive')}
-          </Button>
+          <span className="me-auto flex gap-1">
+            <Button variant="ghost" className="text-[#DC2626] hover:bg-[#FEE2E2]" onClick={remove} disabled={del.isPending}>
+              <Trash2 className="size-4" /> {t('companies.delete')}
+            </Button>
+            <Button variant="ghost" onClick={() => submit(company.archived_at ? null : new Date().toISOString())}>
+              {company.archived_at ? t('companies.restore') : t('companies.archive')}
+            </Button>
+          </span>
         )}
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
         <Button variant="primary" onClick={() => submit()} disabled={!name.trim() || save.isPending}>{company ? t('common.save') : t('common.create')}</Button>

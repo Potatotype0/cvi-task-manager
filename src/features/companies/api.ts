@@ -29,6 +29,20 @@ export function useSaveCompany() {
 }
 
 /**
+ * Delete a company. Its projects, tasks and drafts stay; they only lose the company
+ * (the database sets their company to none, 0035/0036).
+ */
+export function useDeleteCompany() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => { ok(await supabase.from('companies').delete().eq('id', id)) },
+    onError: (e) => toast.error(i18n.t(errorKey(e))),
+    onSuccess: () => toast.success(i18n.t('companies.deleted')),
+    onSettled: () => Promise.all(['companies', 'projects', 'tasks', 'company-tasks', 'drafts'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
+
+/**
  * Every task for a company: tasks set to it directly, and tasks of its projects
  * (unless the task names another company itself). Active and finished, newest first.
  */
