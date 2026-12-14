@@ -1,4 +1,4 @@
-import { Camera, Copy, Eye, EyeOff, KeyRound, ListPlus, Search, Shuffle, UserPlus } from 'lucide-react'
+import { Camera, Copy, Eye, EyeOff, KeyRound, ListPlus, Pencil, Search, Shuffle, UserPlus } from 'lucide-react'
 import { LabelsAdmin, TeamChips } from './LabelsAdmin'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -13,6 +13,7 @@ import { makePassword } from '@/lib/supabase'
 import { ROLES, type Profile, type Role } from '@/lib/types'
 import { parseStaffList, useCreateAccounts, usePasswords, usePeople, useSetPassword, useUpdateProfile, type NewPerson } from './api'
 import { pickImage, useSetAvatar } from './avatar'
+import { PersonDialog } from './PersonDialog'
 
 type Result = { name: string; username?: string; password?: string; error?: string }
 
@@ -36,6 +37,8 @@ export function PeoplePage() {
   })
 
   const [pwFor, setPwFor] = useState<Profile | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const editPerson = profiles.find((p) => p.id === editing)
   const savePassword = (p: Profile, password: string) =>
     setPw.mutate({ id: p.id, password }, { onSuccess: () => { setPwFor(null); setShown((s) => new Set(s).add(p.username)); toast.success(`${p.full_name}: ${password}`) } })
 
@@ -74,13 +77,13 @@ export function PeoplePage() {
                       {/* The admin can set anyone's picture. */}
                       <button title={t('avatar.change')} onClick={() => pickImage((file) => setAvatar.mutate({ userId: p.id, file, old: p.avatar_path }))}
                         className="group relative shrink-0 rounded-full">
-                        <Avatar person={p} size={32} />
+                        <Avatar person={p} size={40} />
                         <span className="absolute inset-0 hidden items-center justify-center rounded-full bg-black/45 text-white group-hover:flex"><Camera className="size-3.5" /></span>
                       </button>
-                      <div>
+                      <button className="text-start hover:underline" onClick={() => setEditing(p.id)} title={t('profile.edit')}>
                         <div className="font-medium">{p.full_name} {!p.active && <Tag>{t('people.removed')}</Tag>}</div>
                         <div className="text-start font-num text-[11px] text-muted" dir="ltr">{p.username}</div>
-                      </div>
+                      </button>
                     </div>
                   </td>
                   <td className="px-2">
@@ -109,6 +112,7 @@ export function PeoplePage() {
                   </td>
                   <td className="px-2">
                     <Menu trigger={<Button variant="ghost" size="icon"><KeyRound /></Button>}>
+                      <MenuItem onSelect={() => setEditing(p.id)}><Pencil /> {t('profile.edit')}</MenuItem>
                       <MenuItem onSelect={() => setPwFor(p)}><KeyRound /> {t('people.resetPassword')}</MenuItem>
                       {p.active
                         ? <MenuItem danger onSelect={() => confirm(t('people.confirmDeactivate', { name: p.full_name })) && update.mutate({ id: p.id, active: false })}>{t('people.deactivate')}</MenuItem>
@@ -127,6 +131,7 @@ export function PeoplePage() {
       <AddPersonDialog open={adding} onOpenChange={setAdding} onDone={setResults} />
       <ImportDialog open={importing} onOpenChange={setImporting} onDone={setResults} departments={departments} />
       <ResultsDialog results={results} onClose={() => setResults(null)} />
+      {editPerson && <PersonDialog person={editPerson} isAdmin onClose={() => setEditing(null)} />}
       {pwFor && <PasswordDialog person={pwFor} saving={setPw.isPending} onClose={() => setPwFor(null)} onSave={(pw) => savePassword(pwFor, pw)} />}
     </div>
   )

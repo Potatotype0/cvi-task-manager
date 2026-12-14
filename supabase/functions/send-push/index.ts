@@ -158,8 +158,10 @@ const messages: Record<Language, Record<string, string>> = {
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
+// Apple's push server refuses a made-up sender such as mailto:…@….local (403 BadJwtToken),
+// while Android and PC accept it; so sign as the app's real https address.
 webpush.setVapidDetails(
-  'mailto:admin@cvi-tasks.local',
+  Deno.env.get('VAPID_SUBJECT') || Deno.env.get('SITE_URL') || 'https://cvi-task-manager.pages.dev',
   Deno.env.get('VAPID_PUBLIC_KEY')!,
   Deno.env.get('VAPID_PRIVATE_KEY')!,
 )
@@ -362,7 +364,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
         payload,
-        { TTL: 86400 },
+        { TTL: 86400, urgency: 'high' },
       )
     } catch (error) {
       // The device turned notifications off or removed the app.
@@ -370,7 +372,8 @@ Deno.serve(async (req) => {
       if (status === 404 || status === 410) {
         await db.from('push_subscriptions').delete().eq('endpoint', device.endpoint)
       } else {
-        console.error('push failed', status, (error as Error).message)
+        const reply = (error as { body?: string }).body ?? ''
+        console.error('push failed', status, (error as Error).message, reply, device.endpoint.slice(0, 40))
       }
     }
   }))

@@ -4,13 +4,13 @@ import i18n from '@/i18n'
 import { errorKey, supabase } from '@/lib/supabase'
 
 const BUCKET = 'avatars'
-const SIZE = 256
+const SIZE = 400 // sharp enough for the big picture in the profile window
 
 /** The picture's public address, or null for initials. */
 export const avatarUrl = (path: string | null | undefined) =>
   path ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : null
 
-/** Crop the middle square and shrink to 256 px JPEG (a few KB). */
+/** Crop the middle square and shrink to a 400 px JPEG (tens of KB). */
 async function square(file: File): Promise<Blob> {
   const img = await createImageBitmap(file)
   const side = Math.min(img.width, img.height)

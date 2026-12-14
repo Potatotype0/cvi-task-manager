@@ -432,6 +432,9 @@
     "clear": "Clear"
   },
   "errors": {
+    "usernameTaken": "That username is taken, pick another.",
+    "usernameBad": "Username: lowercase English letters, numbers, dot and dash only (2 to 32).",
+    "nameRequired": "Type the name.",
     "checklist": "Finish the required checklist items (with proof) first.",
     "needsApproval": "This task needs the reviewer's approval to close. Send it for review instead.",
     "commentRequired": "Write what needs to change.",
@@ -999,6 +1002,14 @@
     "change": "Change picture",
     "remove": "Remove picture",
     "saved": "Picture saved"
+  },
+  "profile": {
+    "mine": "My profile",
+    "edit": "Edit",
+    "editPerson": "Edit {{name}}",
+    "saved": "Saved",
+    "usernameHint": "Used to sign in. If you change it, tell the person their new username; the password stays the same.",
+    "nameLocked": "Only the system admin can change the name and username."
   },
   "notify": {
     "title": "Notifications",

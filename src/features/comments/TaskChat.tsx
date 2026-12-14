@@ -192,7 +192,7 @@ function Message({ m, task, mine, grouped, flash, parent, urls, locale, onReply,
 
   return (
     <div id={`msg-${m.id}`} className={cn('group flex gap-2 rounded-xl transition-colors', mine && 'flex-row-reverse', grouped ? 'mt-0.5' : 'mt-3', flash && 'bg-info-soft')}>
-      <div className="w-7 shrink-0">{!mine && !grouped && <Avatar person={author} size={28} />}</div>
+      <div className="w-9 shrink-0">{!mine && !grouped && <Avatar person={author} size={28} />}</div>
       <div className={cn('flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%]', mine ? 'items-end' : 'items-start')}>
         {!mine && !grouped && <span className="mb-0.5 px-1 text-xs font-medium text-muted">{author?.full_name ?? '—'}</span>}
         <div className={cn('min-w-0 max-w-full overflow-hidden rounded-2xl px-3 py-2',

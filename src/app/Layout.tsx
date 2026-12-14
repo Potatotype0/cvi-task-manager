@@ -1,4 +1,4 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, CheckCheck, Briefcase, EyeOff, Camera, ImageOff } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, CheckCheck, Briefcase, EyeOff, Camera, ImageOff, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
@@ -18,6 +18,7 @@ import { NotifyButton } from '@/features/pwa/NotifyButton'
 import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
 import { useDrafts } from '@/features/drafts/api'
 import { pickImage, useSetAvatar } from '@/features/people/avatar'
+import { PersonDialog } from '@/features/people/PersonDialog'
 import { usePeople } from '@/features/people/api'
 import { applyLocale, useT } from '@/i18n'
 import { cn } from '@/lib/cn'
@@ -43,6 +44,7 @@ export function Layout() {
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* private mode */ } }, [collapsed])
 
   const [newTask, setNewTask] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [newDefaults, setNewDefaults] = useState<NewTaskDefaults>({})
   // Other screens open the form with things filled in (e.g. Today's "Give task").
   useEffect(() => onOpenNewTask((d) => { setNewDefaults(d); setNewTask(true) }), [])
@@ -185,7 +187,7 @@ export function Layout() {
         </button>
         <Menu align="start" trigger={
           <button className={cn('flex items-center gap-2.5 rounded-[10px] border border-border bg-surface p-2 text-start hover:bg-raised', collapsed && 'justify-center border-0 bg-transparent')}>
-            <Avatar person={byId.get(me.id) ?? me} size={32} />
+            <Avatar person={byId.get(me.id) ?? me} size={36} />
             {!collapsed && (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold">{me.full_name}</span>
@@ -194,6 +196,7 @@ export function Layout() {
             )}
           </button>
         }>
+          <MenuItem onSelect={() => setProfileOpen(true)}><UserRound /> {t('profile.mine')}</MenuItem>
           <MenuItem onSelect={() => pickImage((file) => setAvatar.mutate({ userId: me.id, file, old: byId.get(me.id)?.avatar_path }))}><Camera /> {t('avatar.change')}</MenuItem>
           {byId.get(me.id)?.avatar_path && <MenuItem onSelect={() => setAvatar.mutate({ userId: me.id, file: null, old: byId.get(me.id)?.avatar_path })}><ImageOff /> {t('avatar.remove')}</MenuItem>}
           <MenuSeparator />
@@ -234,6 +237,9 @@ export function Layout() {
       </div>
       <TaskPanelHost />
       <NewTaskDialog open={newTask} onOpenChange={setNewTask} defaults={newDefaults} />
+      {profileOpen && byId.get(me.id) && (
+        <PersonDialog person={byId.get(me.id)!} isAdmin={me.role === 'admin'} onClose={() => setProfileOpen(false)} />
+      )}
       <InstallGuide />
       <NotifyPrompt />
     </div>

@@ -1,6 +1,9 @@
 /** Turn a database or network error into an i18n key the person can read. */
 export function errorKey(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e)
+  if (msg.includes('is already taken')) return 'errors.usernameTaken'
+  if (msg.includes('Username can only use')) return 'errors.usernameBad'
+  if (msg.includes('Name is required')) return 'errors.nameRequired'
   if (msg.includes('CHECKLIST_INCOMPLETE')) return 'errors.checklist'
   if (msg.includes('NEEDS_APPROVAL')) return 'errors.needsApproval'
   if (msg.includes('COMMENT_REQUIRED')) return 'errors.commentRequired'

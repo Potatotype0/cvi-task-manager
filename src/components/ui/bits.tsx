@@ -10,7 +10,11 @@ const AVATAR_TONES = [
   'bg-[#E9E8E4] text-[#0A0A0A]', 'bg-[#5E5A53] text-white', 'bg-[#DCDAD5] text-[#0A0A0A]',
 ]
 
-export function Avatar({ person, size = 24, className }: { person?: (Pick<Profile, 'full_name' | 'username'> & { avatar_path?: string | null }) | null; size?: number; className?: string }) {
+// Faces are drawn a quarter bigger than the size asked for, so pictures are easy to recognise.
+const AVATAR_SCALE = 1.25
+
+export function Avatar({ person, size: asked = 24, className }: { person?: (Pick<Profile, 'full_name' | 'username'> & { avatar_path?: string | null }) | null; size?: number; className?: string }) {
+  const size = Math.round(asked * AVATAR_SCALE)
   const name = person?.full_name ?? '?'
   const src = avatarUrl(person?.avatar_path)
   if (src) {
