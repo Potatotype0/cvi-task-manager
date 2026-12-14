@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  Wipes the app's tables, then creates everything from migrations
---  0001_core.sql … 0037_avatars.sql.
+--  0001_core.sql … 0038_close_public_functions.sql.
 --  Sign-in accounts are kept. Paste all of it into the SQL editor, click Run.
 -- =====================================================================
 
@@ -4856,6 +4856,22 @@ begin
 end $$;
 revoke all on function public.set_avatar(uuid, text) from public, anon;
 grant execute on function public.set_avatar(uuid, text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0038_close_public_functions.sql =====
+-- 0038: three helper functions were still callable without signing in (found 2026-12-14 by the
+-- setup check "open_to_outsiders"). Signed-in staff keep their own grant on each.
+-- Safe to run again.
+
+revoke execute on function public.can_delete_forever()   from public, anon;
+revoke execute on function public.overtime_day_ok(date)  from public, anon;
+revoke execute on function public.project_task_counts()  from public, anon;
+
+grant execute on function public.can_delete_forever()   to authenticated;
+grant execute on function public.overtime_day_ok(date)  to authenticated;
+grant execute on function public.project_task_counts()  to authenticated;
 
 notify pgrst, 'reload schema';
 
