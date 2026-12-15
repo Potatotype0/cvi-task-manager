@@ -18,6 +18,7 @@ import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { addDays, formatDue, todayISO, weekStartOf } from '@/lib/dates'
+import { TaskUnread } from '@/features/comments/unread'
 import { assigneeIds, type Priority } from '@/lib/types'
 import { useSummary, type OfficeSummary, type SummaryTask } from './api'
 
@@ -52,7 +53,9 @@ export function DailyPage() {
     if (last > cap) last = cap
     const list: string[] = []
     for (let d = weekStart; d <= last; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 5) list.push(d)
-    const m = new Map<string, { id: string; label: string; title: string; late: boolean; priority: Priority }[][]>()
+    // kind: one mark on the deadline day, or a bar from the start day (start, mid, end = the deadline day).
+    type Mark = { id: string; label: string; title: string; late: boolean; priority: Priority; kind: 'single' | 'start' | 'mid' | 'end' }
+    const m = new Map<string, Mark[][]>()
     for (const x of allTasks) {
       if (x.status === 'done' || x.parent_id) continue
       const due = dueOf(x)
@@ -61,9 +64,15 @@ export function DailyPage() {
       if (new Date(`${d}T00:00:00Z`).getUTCDay() === 5) d = addDays(d, -1)
       const col = list.indexOf(d)
       if (col < 0) continue
+      // The first column of the bar: the start day (never before this week), or the deadline day when there is no start.
+      const startDay = x.start_at ? baghdadDay(x.start_at) : null
+      const first = startDay && startDay < d ? Math.max(0, list.findIndex((day) => day >= startDay)) : col
       for (const pid of assigneeIds(x)) {
         const row = m.get(pid) ?? list.map(() => [])
-        row[col].push({ id: x.id, label: x.subject?.trim() || x.title, title: x.title, late: due < today, priority: x.priority })
+        for (let c = first; c <= col; c++) {
+          const kind = first === col ? 'single' : c === first ? 'start' : c === col ? 'end' : 'mid'
+          row[c].push({ id: x.id, label: x.subject?.trim() || x.title, title: x.title, late: due < today, priority: x.priority, kind })
+        }
         m.set(pid, row)
       }
     }
@@ -196,9 +205,13 @@ export function DailyPage() {
                           <button key={x.id} onClick={() => panel.open(x.id)} title={x.title}
                             style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
                             className={cn('bidi block truncate rounded-md border-s-[3px] px-2 py-[3px] text-start text-xs leading-snug transition-opacity', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip hover:bg-line',
+                              // A bar: the middle days are joined strips with no label; the deadline day closes it.
+                              x.kind === 'start' && '-me-1.5 rounded-e-none', x.kind === 'mid' && '-mx-1.5 h-[22px] rounded-none border-s-0 opacity-70',
+                              x.kind === 'end' && '-ms-1.5 rounded-s-none border-s-0 font-semibold',
                               focus === 'late' && !x.late && 'opacity-30', focus === 'late' && x.late && 'ring-2 ring-accent',
                               focus === 'today' && days[i] !== today && 'opacity-30')}>
-                            {x.label}
+                            {x.kind === 'mid' ? '' : x.label}
+                            {x.kind !== 'mid' && x.kind !== 'start' && <TaskUnread taskId={x.id} className="ms-1.5 h-4 min-w-4 px-1 text-[10px]" />}
                           </button>
                         ))}
                         {cell.length > 3 && <span className="px-2 font-num text-[11px] text-muted">+{cell.length - 3}</span>}

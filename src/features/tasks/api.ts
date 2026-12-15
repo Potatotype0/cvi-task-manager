@@ -154,6 +154,7 @@ export interface NewTask {
   required_deliverables?: ('file' | 'link' | 'answer')[]
   required_file_types?: Task['required_file_types']
   start_date?: string | null
+  start_at?: string | null
   reviewer_id?: string | null
   approval_required?: boolean
   folder_path?: string | null

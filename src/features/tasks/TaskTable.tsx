@@ -11,6 +11,7 @@ import { assigneeIds, PRIORITIES, STATUSES, taskKey, type Phase, type Priority, 
 import { useBulkUpdate, useUpdateTask } from './api'
 import { DateInput, PriorityPicker, StatusPicker } from './pickers'
 import { useTaskPanel } from './TaskPanel'
+import { TaskUnread } from '@/features/comments/unread'
 import { DueChip } from './TaskRow'
 
 type SortKey = 'number' | 'title' | 'status' | 'priority' | 'due_date' | 'phase'
@@ -82,7 +83,10 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
                   <td className="px-3"><input type="checkbox" checked={selected.has(x.id)} onChange={() => toggle(x.id)} className="accent-[hsl(var(--gold))]" /></td>
                   <td className="px-2 font-num text-[11px] font-semibold text-subtle" dir="ltr">{taskKey(x)}</td>
                   <td className="px-2">
-                    <button onClick={() => panel.open(x.id)} className={cn('bidi line-clamp-1 text-start hover:underline', x.status === 'done' && 'text-muted line-through')}>{x.title}</button>
+                    <span className="flex items-center gap-2">
+                      <TaskUnread taskId={x.id} />
+                      <button onClick={() => panel.open(x.id)} className={cn('bidi line-clamp-1 text-start hover:underline', x.status === 'done' && 'text-muted line-through')}>{x.title}</button>
+                    </span>
                   </td>
                   <td className="px-1"><StatusPicker value={x.status} disabled={!can && !isMine} onChange={(s) => update.mutate({ id: x.id, patch: { status: s } })} /></td>
                   <td className="px-1"><PriorityPicker value={x.priority} disabled={!can} onChange={(p) => update.mutate({ id: x.id, patch: { priority: p } })} /></td>

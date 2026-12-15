@@ -106,6 +106,8 @@ export interface Task {
   handin_note?: string | null
   handed_in_at?: string | null
   start_date: string | null
+  /** When the work starts, Baghdad day + hour (0041). Empty = when it is given. */
+  start_at?: string | null
   due_date: string | null
   due_at: string | null
   assignee_id: string | null

@@ -1,6 +1,7 @@
 import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
 import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, PRIORITY_STYLE, projectTint, StatusIcon } from '@/components/ui/bits'
 import { useMe } from '@/features/auth/AuthProvider'
+import { TaskUnread } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
@@ -79,7 +80,10 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
         <StatusIcon status={task.status} size={20} />
       </button>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={cn('bidi truncate text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <TaskUnread taskId={task.id} />
+          <span className={cn('bidi truncate text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
+        </span>
         <span className="flex items-center gap-3">
           <TaskMeta task={task} project={project} />
           {parent && <span className="bidi inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted"><CornerDownRight className="size-3.5 shrink-0 rtl:-scale-x-100" />{t('task.partOf', { name: parent.title })}</span>}
@@ -105,9 +109,10 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
   const checked = items.filter((c) => c.done).length
   return (
     <div onClick={onOpen}
-      className={cn('flex cursor-pointer select-none flex-col gap-2 rounded-[10px] border bg-surface p-3 transition-colors hover:border-line',
+      className={cn('relative flex cursor-pointer select-none flex-col gap-2 rounded-[10px] border bg-surface p-3 transition-colors hover:border-line',
         late ? 'border-accent/30' : 'border-border',
         dragging && 'rotate-1 shadow-pop ring-1 ring-fg/20')}>
+      <TaskUnread taskId={task.id} className="absolute -top-2 end-2 z-10 h-6 min-w-6 text-xs" />
       <div className="flex items-center gap-2 text-[11px] text-muted">
         <Code>{taskKey(task)}</Code>
         <MadeBy task={task} className="text-[11px]" />

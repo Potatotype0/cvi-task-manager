@@ -101,6 +101,9 @@ const messages: Record<Language, Record<string, string>> = {
     assigned_by: '{0} كلّفك بمهمة جديدة',
     tagged_by: '{0} أضافك إلى مهمة',
     due: 'التسليم: {0}',
+    chat: '{0} كتب في: {1}',
+    starts: 'تبدأ: {0}',
+    start_today: 'مهمتك تبدأ اليوم',
     no_due: 'بدون موعد محدد',
     prio_urgent: '🔴 عاجلة',
     prio_high: '🟠 مهمة',
@@ -131,6 +134,9 @@ const messages: Record<Language, Record<string, string>> = {
     assigned_by: '{0} gave you a new task',
     tagged_by: '{0} added you to a task',
     due: 'Due: {0}',
+    chat: '{0} wrote in: {1}',
+    starts: 'Starts: {0}',
+    start_today: 'Your task starts today',
     no_due: 'No deadline',
     prio_urgent: '🔴 Urgent',
     prio_high: '🟠 High',
@@ -190,14 +196,16 @@ const dueFor = (language: Language, dueAt: string | null) => {
  */
 function newWorkBody(
   language: Language,
-  task: { title: string; subject: string | null; priority: string | null; due_at: string | null },
+  task: { title: string; subject: string | null; priority: string | null; due_at: string | null; start_at?: string | null },
   projectName: string | null,
 ): string {
   const m = messages[language]
   const head = task.subject?.trim() ? `${task.subject.trim()} · ${task.title}` : task.title
   const prio = task.priority === 'urgent' ? m.prio_urgent : task.priority === 'high' ? m.prio_high : null
   const due = m.due.replace('{0}', dueFor(language, task.due_at))
-  return [head, prio ? `${prio} · ${due}` : due, projectName].filter(Boolean).join('\n')
+  // A start that is still ahead is worth saying; one already passed is just "now".
+  const starts = task.start_at && new Date(task.start_at).getTime() > Date.now() ? m.starts.replace('{0}', dueFor(language, task.start_at)) : null
+  return [head, starts, prio ? `${prio} · ${due}` : due, projectName].filter(Boolean).join('\n')
 }
 
 /** WhatsApp for a task given or a person added. Returns what happened, for notifications.whatsapp. */
@@ -324,7 +332,7 @@ Deno.serve(async (req) => {
   if (!devices?.length) return new Response('no devices')
 
   const { data: task } = note.task_id
-    ? await db.from('tasks').select('title, subject, priority, due_at, given_by, project_id').eq('id', note.task_id).maybeSingle()
+    ? await db.from('tasks').select('title, subject, priority, due_at, start_at, given_by, project_id').eq('id', note.task_id).maybeSingle()
     : { data: null }
   const url = note.url ?? (note.task_id ? `/?task=${note.task_id}` : '/')
 
@@ -356,7 +364,12 @@ Deno.serve(async (req) => {
       : textFor(language, note.kind, note.detail)
     const payload = JSON.stringify({
       title: task ? text : messages[language].appName,
-      body: task ? (isNewWork ? newWorkBody(language, task, projectName) : task.title) : text,
+      body: task
+        ? (isNewWork ? newWorkBody(language, task, projectName)
+          // A chat message: the start of what was written ("sender|task|message").
+          : note.kind === 'chat' ? ((note.detail || '').split('|')[2] || task.title) : task.title)
+        : text,
+      kind: note.kind,
       url,
       tag: note.task_id ?? note.kind,
     })

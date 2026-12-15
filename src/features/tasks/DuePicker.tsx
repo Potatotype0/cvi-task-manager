@@ -34,8 +34,12 @@ const shiftMonth = (month: string, n: number) => {
   return d.toISOString().slice(0, 7)
 }
 
-export function DuePicker({ value, onChange, disabled }: {
+export function DuePicker({ value, onChange, disabled, defaultTime = DEFAULT_DUE_TIME, placeholder }: {
   value: string | null; onChange: (dueAt: string | null) => void; disabled?: boolean
+  /** The hour a day picked alone gets (the deadline: 4 PM; the start: 8 AM). */
+  defaultTime?: string
+  /** Shown when empty, instead of "pick a deadline". */
+  placeholder?: string
   /** Kept for older callers; the picker is always one field now. */
   compact?: boolean
 }) {
@@ -44,7 +48,7 @@ export function DuePicker({ value, onChange, disabled }: {
   const today = todayISO()
   const parts = value ? baghdadParts(value) : null
   const [date, setDate] = useState<string | null>(parts?.date ?? null)
-  const time = parts?.time ?? DEFAULT_DUE_TIME
+  const time = parts?.time ?? defaultTime
   const [month, setMonth] = useState((parts?.date ?? today).slice(0, 7))
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -85,7 +89,7 @@ export function DuePicker({ value, onChange, disabled }: {
       {value && parts ? <>
         <span className="min-w-0 flex-1 truncate font-num">{new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${parts.date}T00:00:00Z`))}</span>
         <span className="shrink-0 font-num font-semibold">{clock(curMin)}</span>
-      </> : <span className="flex-1 text-muted">{t('due.pick')}</span>}
+      </> : <span className="flex-1 text-muted">{placeholder ?? t('due.pick')}</span>}
     </button>
   )
 

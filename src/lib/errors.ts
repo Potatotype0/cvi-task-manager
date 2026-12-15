@@ -7,6 +7,7 @@ export function errorKey(e: unknown): string {
   if (msg.includes('CHECKLIST_INCOMPLETE')) return 'errors.checklist'
   if (msg.includes('NEEDS_APPROVAL')) return 'errors.needsApproval'
   if (msg.includes('COMMENT_REQUIRED')) return 'errors.commentRequired'
+  if (msg.includes('START_AFTER_DEADLINE')) return 'errors.startAfterDeadline'
   if (msg.includes('DEADLINE_REQUIRED')) return 'errors.deadlineRequired'
   if (msg.includes('ask for an extension')) return 'errors.askExtension'
   if (msg.includes('missing: link')) return 'errors.missingLink'

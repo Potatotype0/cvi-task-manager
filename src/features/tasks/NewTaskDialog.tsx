@@ -58,6 +58,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [owners, setOwners] = useState<string[]>([])
   const [priority, setPriority] = useState<Priority>('medium')
   const [due, setDue] = useState<string | null>(null)
+  const [start, setStart] = useState<string | null>(null)
   const [approval, setApproval] = useState(true)
   const [needs, setNeeds] = useState<DeliverableKind[]>([])
   const [fileTypes, setFileTypes] = useState<FileType[]>([])
@@ -100,6 +101,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setOwners(canBeReviewer(me) ? [me.id] : [])
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
+    setStart(null)
     setApproval(assignOthers) // a personal to-do doesn't need approval
     setNeeds([])
     setFileTypes([])
@@ -114,6 +116,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // A task given to someone else must have a deadline (the database refuses it too).
   const forOther = assignees.some((id) => id !== me.id)
   const missingDue = forOther && !due
+  const startLate = !!start && !!due && start > due
   const missingAssignee = !assignees[0]
 
   const addDraft = useAddDrafts()
@@ -126,9 +129,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   }
 
   const submit = () => {
-    if (!title.trim() || missingDue || missingAssignee) return
+    if (!title.trim() || missingDue || missingAssignee || startLate) return
     create.mutate({
-      title: title.trim(), subject: subject.trim() || null, project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due,
+      title: title.trim(), subject: subject.trim() || null, project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due, start_at: start,
       folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
@@ -158,7 +161,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
         {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
         <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0}
           title={local.length || files.length ? t('drafts.noFiles') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
-        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || create.isPending}>{t('common.create')}</Button>
+        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || startLate || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="relative" {...dropProps}>
       <DropOverlay show={over} label={t('drop.newTask')} />
@@ -224,10 +227,16 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             <Upload className="size-4" />{t('task.dropHint')}
           </button>
         </Field>
-        <Field label={t('task.deadline')}>
-          <DueInput compact value={due} onChange={setDue} />
-          {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
-        </Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label={<span className="inline-flex items-center gap-1">{t('task.start')}<InfoTip text={t('task.startHint')} /></span>}>
+            <DueInput compact value={start} onChange={setStart} defaultTime="08:00" placeholder={t('task.startPick')} />
+          </Field>
+          <Field label={t('task.deadline')}>
+            <DueInput compact value={due} onChange={setDue} />
+            {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
+          </Field>
+        </div>
+        {startLate && <span className="-mt-2 block text-xs text-accent-ink">{t('errors.startAfterDeadline')}</span>}
         {managers.length > 0 && (
           <Field label={<span className="inline-flex items-center gap-1">{t('task.owners')}{owners.length > 1 && <InfoTip text={t('task.ownersHint')} />}</span>}>
             <PeopleChips people={managers} value={owners} onChange={setOwners} />

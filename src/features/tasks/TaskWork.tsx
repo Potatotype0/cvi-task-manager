@@ -22,7 +22,7 @@ const box = 'rounded-[10px] bg-surface p-4 shadow-[0_0_0_1px_hsl(var(--line))]'
 
 /** Baghdad date + optional time → due_at. Empty date gives null. */
 /** Deadline: one-tap choices, work days (no Fridays) and time. */
-export function DueInput(props: { value: string | null; onChange: (dueAt: string | null) => void; disabled?: boolean; compact?: boolean }) {
+export function DueInput(props: { value: string | null; onChange: (dueAt: string | null) => void; disabled?: boolean; compact?: boolean; defaultTime?: string; placeholder?: string }) {
   return <DuePicker {...props} />
 }
 

@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose } from '@/components/ui/dialog'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
+import { useQueryClient } from '@tanstack/react-query'
 import { TaskChat } from '@/features/comments/TaskChat'
+import { markChatRead } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
 import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useCompanies } from '@/features/companies/api'
@@ -45,7 +47,10 @@ export function TaskPanelHost() {
   const { t } = useT()
   // Keep showing the last task while the page eases out.
   const [last, setLast] = useState<string | null>(null)
+  const qc = useQueryClient()
   useEffect(() => { if (openId) setLast(openId) }, [openId])
+  // Opening a task reads its chat: the red number on it goes away.
+  useEffect(() => { if (openId) void markChatRead(qc, openId) }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = openId ?? last
   return (
     <Sheet open={!!openId} onOpenChange={(o) => !o && close()} title={t('task.title')}>
@@ -227,6 +232,7 @@ function TaskPanel({ id }: { id: string }) {
             <PeoplePicker value={assignees} onChange={(ids) => changeTeam(ids, reviewers)} disabled={!manage}
               filter={(p) => canBeDoer(p) && canAssignTo(me, p)} />
           </Prop>
+          <Prop label={t('task.start')}><DueInput compact value={task.start_at ?? null} onChange={(v) => patch({ start_at: v })} disabled={!manage} defaultTime="08:00" placeholder={t('task.startPick')} /></Prop>
           <Prop label={t('task.deadline')}><DueInput compact value={task.due_at} onChange={(v) => patch({ due_at: v })} disabled={!manage} /></Prop>
           <Prop label={t('task.project')}><ProjectField task={task} disabled={!manage} onChange={patch} /></Prop>
           <CompanyProp task={task} disabled={!manage} onChange={patch} />

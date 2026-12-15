@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  FOR A BRAND-NEW, EMPTY SUPABASE PROJECT ONLY. Builds everything from
---  migrations 0001_core.sql … 0040_admin_edit_account.sql.
+--  migrations 0001_core.sql … 0042_chat_notifications.sql.
 --  It deletes nothing. On a database that already has the app it stops at
 --  the first line and changes nothing. For a database in use, run only the
 --  new migrations/00xx_*.sql files, one by one.
@@ -4927,6 +4927,202 @@ end $$;
 
 revoke execute on function public.admin_update_account(uuid, text, text) from public, anon;
 grant execute on function public.admin_update_account(uuid, text, text) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0041_task_start.sql =====
+-- =====================================================================
+--  0041 — When a task starts  (2026-12-14)
+--
+--  Tasks get a start time (start_at, day + hour, Baghdad time), set when
+--  the task is created and changed from the task panel, like the deadline.
+--  Empty means "starts when it is given".
+--
+--  * start_date (an old day-only column nobody used) follows start_at, so
+--    the existing detail lock (only the giver or a manager edits details)
+--    covers the start time too.
+--  * A start after the deadline is refused.
+--  * On the start day at 08:00 the doers get "your task starts today",
+--    unless the task was given that same day or is already done.
+--    Friday is off, like the other reminders.
+--
+--  Adds only. Nothing is deleted. Safe to run again.
+-- =====================================================================
+
+alter table public.tasks add column if not exists start_at timestamptz;
+
+-- Old day-only starts become 08:00 that day.
+update public.tasks set start_at = (start_date + time '08:00') at time zone 'Asia/Baghdad'
+ where start_at is null and start_date is not null;
+
+-- Keep start_date in step, and the start before the deadline.
+-- Runs early (tasks_0_… sorts before tasks_a_… and tasks_before_write).
+create or replace function public.task_start_sync()
+returns trigger language plpgsql as $$
+begin
+  new.start_date := (new.start_at at time zone 'Asia/Baghdad')::date;
+  if new.start_at is not null and new.due_at is not null and new.start_at > new.due_at then
+    raise exception 'START_AFTER_DEADLINE';
+  end if;
+  return new;
+end $$;
+drop trigger if exists tasks_0_start on public.tasks;
+create trigger tasks_0_start before insert or update on public.tasks
+  for each row execute function public.task_start_sync();
+
+-- ---------------------------------------------------------------------
+--  "Your task starts today", 08:00 Baghdad on the start day
+-- ---------------------------------------------------------------------
+create or replace function public.queue_start_reminders(p_at timestamptz default now())
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_d date := (p_at at time zone 'Asia/Baghdad')::date;
+  v_n int := 0;
+  r record;
+begin
+  if auth.uid() is not null and not public.is_admin() then raise exception 'Admin only'; end if;
+  if extract(dow from v_d) = 5 or (p_at at time zone 'Asia/Baghdad')::time < time '08:00' then return 0; end if;
+
+  for r in
+    select distinct u.user_id, x.id as task_id
+      from public.tasks x,
+           lateral (select x.assignee_id as user_id
+                    union select m.user_id from public.task_team m where m.task_id = x.id and m.role = 'doer') u
+     where x.deleted_at is null and x.status <> 'done' and x.start_at is not null
+       and (x.start_at at time zone 'Asia/Baghdad')::date = v_d
+       and (x.created_at at time zone 'Asia/Baghdad')::date < v_d
+       and not public.in_closed_round(x.round_id)
+       and u.user_id is not null
+  loop
+    insert into public.reminders_sent (user_id, kind, ref) values (r.user_id, 'start_today', r.task_id::text || '@' || v_d::text)
+      on conflict do nothing;
+    if found then perform public.notify(r.user_id, 'start_today', r.task_id); v_n := v_n + 1; end if;
+  end loop;
+  return v_n;
+end $$;
+
+revoke execute on function public.queue_start_reminders(timestamptz) from public, anon, authenticated;
+
+-- Every 15 minutes, next to the other reminders (only where pg_cron is on, as on Supabase).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('cvi-start', '*/15 * * * *', 'select public.queue_start_reminders(now())');
+  end if;
+end $$;
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0042_chat_notifications.sql =====
+-- =====================================================================
+--  0042 — Everyone on a task hears about every chat message  (2026-12-15)
+--
+--  When someone writes in a task's chat, everyone on that task gets a
+--  notification (a window in the open app, and a push on phone and PC):
+--  the person who made it, who gave it, the doers, the people in charge,
+--  the reviewer, anyone tagged, and the project lead when they are a
+--  manager. Never the writer. Anyone @mentioned keeps their own
+--  "mentioned" notification instead of getting two.
+--
+--  The red number on a task is the count of notifications of this kind
+--  (chat and mentions) not yet read; opening the task reads them.
+--
+--  Adds only. Nothing is deleted. Safe to run again.
+-- =====================================================================
+
+-- Who is on a task (people who can open it, plus a manager who leads its project).
+create or replace function public.task_audience(p_task uuid)
+returns table (user_id uuid)
+language sql stable security definer set search_path = public as $$
+  select distinct x.u from (
+    select t.created_by as u from public.tasks t where t.id = p_task
+    union select t.given_by    from public.tasks t where t.id = p_task
+    union select t.assignee_id from public.tasks t where t.id = p_task
+    union select t.reviewer_id from public.tasks t where t.id = p_task
+    union select m.user_id from public.task_team m where m.task_id = p_task
+    union select p.user_id from public.task_people p where p.task_id = p_task
+    union select pr.lead_id
+            from public.tasks t
+            join public.projects pr on pr.id = t.project_id
+            join public.profiles l on l.id = pr.lead_id and l.role::text in ('admin', 'top_manager', 'manager')
+           where t.id = p_task
+  ) x where x.u is not null
+$$;
+revoke all on function public.task_audience(uuid) from public, anon, authenticated;
+
+-- send_message as before (0026), plus the notification to everyone on the task.
+create or replace function public.send_message(p_task uuid, p_body text, p_reply_to uuid default null,
+  p_mentions uuid[] default '{}', p_file_refs jsonb default '[]'::jsonb, p_images uuid[] default '{}')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare c_id uuid; who uuid; body text := coalesce(p_body, ''); sender text; title text; snippet text;
+begin
+  if auth.uid() is null or not public.can_see_task(p_task) then raise exception 'Task not found'; end if;
+  if not public.task_is_live(p_task) then raise exception 'TASK_CLOSED'; end if;
+  if trim(body) = '' and coalesce(array_length(p_images, 1), 0) = 0 then raise exception 'EMPTY_MESSAGE'; end if;
+  if p_reply_to is not null and not exists (select 1 from public.comments where id = p_reply_to and task_id = p_task) then
+    raise exception 'Reply not found';
+  end if;
+
+  insert into public.comments (task_id, author_id, body, parent_id, file_refs)
+  values (p_task, auth.uid(), body, p_reply_to,
+          case when jsonb_typeof(p_file_refs) = 'array' then p_file_refs else '[]'::jsonb end)
+  returning id into c_id;
+
+  -- Only pictures the sender uploaded to this task and not yet sent.
+  update public.attachments set comment_id = c_id
+   where id = any(coalesce(p_images, '{}')) and task_id = p_task and uploaded_by = auth.uid() and comment_id is null;
+
+  select full_name into sender from public.profiles where id = auth.uid();
+  select t.title into title from public.tasks t where t.id = p_task;
+  foreach who in array coalesce(p_mentions, '{}') loop
+    if who = auth.uid() or not exists (select 1 from public.profiles where id = who and active) then continue; end if;
+    if public.on_task(p_task, who) then
+      insert into public.comment_mentions (comment_id, user_id, task_id) values (c_id, who, p_task) on conflict do nothing;
+      perform public.notify(who, 'mentioned', p_task, coalesce(sender, '') || '|' || coalesce(title, ''));
+    elsif public.is_manager_any() then
+      -- A manager's mention brings the person into the task (they are told they were added).
+      perform public.tag_person(p_task, who);
+      insert into public.comment_mentions (comment_id, user_id, task_id) values (c_id, who, p_task) on conflict do nothing;
+    end if;
+    -- A member's mention of someone outside the task reaches no one: they could not open it.
+  end loop;
+
+  -- Everyone else on the task: "<sender>|<task title>|<start of the message>".
+  snippet := left(regexp_replace(replace(body, '|', '/'), '\s+', ' ', 'g'), 140);
+  if trim(snippet) = '' then snippet := '📷'; end if;
+  for who in select a.user_id from public.task_audience(p_task) a loop
+    if who = auth.uid() or who = any(coalesce(p_mentions, '{}')) then continue; end if;
+    perform public.notify(who, 'chat', p_task,
+      coalesce(sender, '') || '|' || coalesce(replace(title, '|', '/'), '') || '|' || snippet);
+  end loop;
+  return c_id;
+end $$;
+
+revoke all on function public.send_message(uuid, text, uuid, uuid[], jsonb, uuid[]) from public, anon;
+grant execute on function public.send_message(uuid, text, uuid, uuid[], jsonb, uuid[]) to authenticated;
+
+-- The red numbers: my unread chat messages and mentions, per task.
+create or replace function public.unread_chat()
+returns table (task_id uuid, n int)
+language sql stable set search_path = public as $$
+  select x.task_id, count(*)::int
+    from public.notifications x
+   where x.user_id = auth.uid() and x.kind in ('chat', 'mentioned') and x.read_at is null and x.task_id is not null
+   group by x.task_id
+$$;
+revoke all on function public.unread_chat() from public, anon;
+grant execute on function public.unread_chat() to authenticated;
+
+-- Opening a task reads its chat notifications.
+create or replace function public.mark_chat_read(p_task uuid)
+returns void language sql set search_path = public as $$
+  update public.notifications set read_at = now()
+   where user_id = auth.uid() and task_id = p_task and kind in ('chat', 'mentioned') and read_at is null
+$$;
+revoke all on function public.mark_chat_read(uuid) from public, anon;
+grant execute on function public.mark_chat_read(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
 
