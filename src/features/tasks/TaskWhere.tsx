@@ -3,7 +3,7 @@
  * files are in pCloud. The folder is a path like  P:\Meow City\03 Design  or a pCloud share link.
  * The giver / a manager edits it; the person doing the task sees it with Copy (and Open for a link).
  */
-import { Building2, Copy, ExternalLink, FolderOpen, Paperclip } from 'lucide-react'
+import { Building2, Copy, FolderOpen, Paperclip } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -13,7 +13,7 @@ import { useUploadAttachments } from './api'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
 import { projectTint } from '@/components/ui/bits'
 import { useT } from '@/i18n'
-import { pcloudImage, webUrl } from '@/lib/pcloud'
+import { pcloudImage } from '@/lib/pcloud'
 import type { Phase, Project, Task } from '@/lib/types'
 
 export const isLink = (s: string) => /^https?:\/\//i.test(s.trim())
@@ -84,15 +84,9 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
         {folder && (
           <div className="flex shrink-0 items-center gap-1.5 pt-3.5">
             <button type="button" onClick={() => copyText(folder, t('folder.copied'))}
-              className="press inline-flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-xs font-medium hover:bg-chip [&_svg]:size-3.5">
+              className="press inline-flex h-8 items-center gap-1.5 rounded-md bg-fg px-2.5 text-xs font-medium text-bg hover:bg-fg/85 [&_svg]:size-3.5">
               <Copy />{t('folder.copy')}
             </button>
-            {(isLink(folder) || task.folder_id) && (
-              <a href={isLink(folder) ? folder : webUrl(task.folder_id!)} target="_blank" rel="noreferrer"
-                className="press inline-flex h-8 items-center gap-1.5 rounded-md bg-fg px-2.5 text-xs font-medium text-bg [&_svg]:size-3.5">
-                <ExternalLink />{t('folder.open')}
-              </a>
-            )}
           </div>
         )}
       </div>
