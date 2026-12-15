@@ -16,8 +16,8 @@ const links = [{ profile_id: 'zaid', label_id: 'office' }, { profile_id: 'hiba',
 const ids = (g: ReturnType<typeof groupPeople>) => g.map((x) => [x.key, x.people.map((p) => p.id)])
 
 describe('grouping people', () => {
-  it('the top manager sees the managers apart from everyone else', () => {
-    expect(ids(groupPeople(people[0], people, labels, links))).toEqual([['managers', ['adel', 'reda']], ['others', ['top', 'zaid', 'hiba']]])
+  it('the top manager sees the managers (himself included) apart from the staff', () => {
+    expect(ids(groupPeople(people[0], people, labels, links))).toEqual([['managers', ['top', 'adel', 'reda']], ['others', ['zaid', 'hiba']]])
   })
   it('a team manager sees their own team first', () => {
     expect(ids(groupPeople(people[1], people, labels, links))).toEqual([['myTeam', ['zaid']], ['others', ['top', 'adel', 'reda', 'hiba']]])

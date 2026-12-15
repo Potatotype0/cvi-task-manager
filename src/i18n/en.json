@@ -910,7 +910,7 @@
     "none": "You don't run a team. The admin sets each team's manager on the People page.",
     "group_managers": "Managers",
     "group_myTeam": "My team",
-    "group_others": "Everyone else",
+    "group_others": "Staff",
     "group_all": ""
   },
   "drop": {

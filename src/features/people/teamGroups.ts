@@ -22,7 +22,7 @@ export function groupPeople<P extends Pick<Profile, 'id' | 'role'>>(
     const b = people.filter((p) => !test(p))
     return [{ key, people: a }, { key: 'others' as const, people: b }].filter((g) => g.people.length)
   }
-  if (me.role === 'admin' || me.role === 'top_manager') return split('managers', (p) => p.role === 'manager')
+  if (me.role === 'admin' || me.role === 'top_manager') return split('managers', (p) => p.role === 'manager' || p.role === 'top_manager')
   const mine = new Set(teamsOf(me.id, labels).map((l) => l.id))
   if (me.role === 'manager' && mine.size) {
     const members = new Set(links.filter((l) => mine.has(l.label_id)).map((l) => l.profile_id))
