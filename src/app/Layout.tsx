@@ -15,6 +15,7 @@ import { TaskPanelHost } from '@/features/tasks/TaskPanel'
 import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
 import { NotifyButton } from '@/features/pwa/NotifyButton'
+import { StorageMeter } from '@/features/tasks/StorageMeter'
 import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
 import { useDrafts } from '@/features/drafts/api'
 import { pickImage, useSetAvatar } from '@/features/people/avatar'
@@ -178,6 +179,7 @@ export function Layout() {
       )}
 
       <div className="mt-auto flex flex-col gap-2">
+        {!collapsed && me.role === 'admin' && <StorageMeter />}
         {!collapsed && <div className="hidden md:block"><NotifyButton variant="row" /></div>}
         {!collapsed && <div className="hidden md:block [&>button]:w-full"><FreeButton /></div>}
         <button onClick={() => setCollapsed((c) => !c)} title={t('nav.collapse')}

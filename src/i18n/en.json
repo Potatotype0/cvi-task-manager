@@ -274,7 +274,6 @@
     "reviewNext": "When you are done, send it to {{name}} for review.",
     "noApprovalNeeded": "No approval needed. Mark it done when you finish.",
     "deadline": "Deadline",
-    "start": "Start",
     "startPick": "Starts when created",
     "startHint": "When work on it begins. Empty = starts now.",
     "deadlineTime": "Time (optional)",
@@ -1044,5 +1043,11 @@
     "unblockPhone1": "Open the phone Settings → Apps → your browser (or the CVI app) → Notifications.",
     "unblockPhone2": "Allow notifications for this site.",
     "unblockReload": "Reopen the app, then press this button again."
+  },
+  "storage": {
+    "title": "File storage",
+    "hint": "Files uploaded to the server, out of 1 GB. Uploads stop at 97%.",
+    "warn": "Over 80%. Delete what you don't need or link from pCloud.",
+    "full": "Almost full. Uploads will stop soon."
   }
 }

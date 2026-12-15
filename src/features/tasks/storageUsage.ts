@@ -8,6 +8,13 @@ import { supabase } from '@/lib/supabase'
 
 export const WARN_AT = 0.8
 export const STOP_AT = 0.97
+export const DANGER_AT = 0.95
+
+/** ok below 80 %, warn from 80 %, full from 95 % (uploads stop at 97 %). */
+export function storageLevel(used: number, limit: number): 'ok' | 'warn' | 'full' {
+  const share = limit > 0 ? used / limit : 0
+  return share >= DANGER_AT ? 'full' : share >= WARN_AT ? 'warn' : 'ok'
+}
 
 export interface Usage { used: number; limit: number }
 

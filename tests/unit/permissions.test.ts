@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAssignTo, canBeReviewer, canCreateProject, canDeleteForever, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
+import { canAssignTo, canBeDoer, canBeReviewer, canCreateProject, canDeleteForever, canManageTask, canReview, canSeeEverything, canTagPeople, managesProject } from '@/lib/permissions'
 
 const admin = { id: 'a', role: 'admin' as const, active: true }
 const top = { id: 't', role: 'top_manager' as const, active: true }
@@ -75,5 +75,14 @@ describe('delete for good (0033)', () => {
   it('every manager level, not members', () => {
     expect([admin, top, site, office].every(canDeleteForever)).toBe(true)
     expect(canDeleteForever(member)).toBe(false)
+  })
+})
+
+describe('who can be a doer', () => {
+  it('everyone but the admin account, the head of section included', () => {
+    expect(canBeDoer({ role: 'top_manager' })).toBe(true)
+    expect(canBeDoer({ role: 'manager' })).toBe(true)
+    expect(canBeDoer({ role: 'member' })).toBe(true)
+    expect(canBeDoer({ role: 'admin' })).toBe(false)
   })
 })
