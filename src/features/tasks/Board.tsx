@@ -97,7 +97,7 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
 function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: string; tasks: Task[]; onOpen: (id: string) => void; onAdd: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id })
   return (
-    <div className="flex w-[290px] shrink-0 flex-col rounded-xl bg-raised">
+    <div data-status={col.status} className="lane flex w-[290px] shrink-0 flex-col rounded-xl bg-raised">
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         {STATUS_ICON[col.status]}
         <span className="bidi text-[13px] font-semibold">{title}</span>

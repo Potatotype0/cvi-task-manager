@@ -23,8 +23,8 @@
   --gold-fg: 0 0% 100%;
   --accent: 5 75% 40%;       /* red #B3261A: late, stalled, urgent */
   --accent-fg: 0 0% 100%;
-  --accent-soft: 6 70% 95%;  /* #FCEBE9 */
-  --accent-ink: 5 75% 40%;
+  --accent-soft: 14 60% 93%; /* late = terracotta wash (look 1, 2026-12-15) */
+  --accent-ink: 12 58% 42%;  /* late text = terracotta */
   --info: 230 60% 35%;       /* blue #24368F: waiting, free, today */
   --info-soft: 229 45% 95%;  /* #EEF0F8 */
   --danger: 5 75% 40%;
@@ -32,6 +32,15 @@
   --p-high: 0 0% 4%;
   --p-medium: 40 3% 28%;
   --p-low: 38 5% 58%;
+  /* Earthy colours (look 1, owner's pick 2026-12-15). They carry meaning only:
+     status, late, team. Text, buttons and the logo stay ink. */
+  --e-grey: 30 6% 45%;
+  --e-ochre: 38 62% 42%;
+  --e-dusty: 213 28% 44%;
+  --e-teal: 178 38% 28%;
+  --e-terra: 12 58% 42%;
+  --e-olive: 70 26% 34%;  --e-olive-soft: 68 24% 91%;
+  --e-plum: 330 22% 36%;  --e-plum-soft: 330 20% 93%;
   color-scheme: light;
 }
 
@@ -94,6 +103,50 @@
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
 }
+
+/* ---- Colour and texture, look 1 (light). Dark mode keeps ink only until it gets its own pass. ---- */
+:root:not(.dark) {
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+/* Paper grain over the whole page, very faint. */
+:root:not(.dark) body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background-image: var(--grain); mix-blend-mode: multiply; opacity: .025;
+}
+/* Drafting grid on page headers. */
+:root:not(.dark) main header {
+  background-image:
+    linear-gradient(hsl(var(--fg) / .035) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--fg) / .035) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: -1px -1px;
+}
+/* Late = terracotta with hatching. */
+:root:not(.dark) .bg-accent-soft {
+  background-image: repeating-linear-gradient(135deg, hsl(var(--e-terra) / .08) 0 1.5px, transparent 1.5px 7px);
+}
+
+/* Status colour: set data-status on a column or card, then use --st. */
+:root:not(.dark) [data-status="todo"]        { --st: var(--e-grey); }
+:root:not(.dark) [data-status="in_progress"] { --st: var(--e-ochre); }
+:root:not(.dark) [data-status="in_review"]   { --st: var(--e-dusty); }
+:root:not(.dark) [data-status="done"]        { --st: var(--e-teal); }
+:root:not(.dark) .lane[data-status] { box-shadow: inset 0 3px 0 hsl(var(--st)); }
+:root:not(.dark) .card-st[data-status] { border-inline-start: 3px solid hsl(var(--st)); }
+:root:not(.dark) .card-st[data-late] { border-inline-start-color: hsl(var(--e-terra)); }
+
+/* Summary tiles: a coloured top edge. */
+:root:not(.dark) [data-tile] { border-top: 2px solid hsl(var(--tile)); }
+[data-tile="late"]   { --tile: var(--e-terra); }
+[data-tile="today"]  { --tile: var(--e-ochre); }
+[data-tile="review"] { --tile: var(--e-dusty); }
+[data-tile="free"]   { --tile: var(--e-teal); }
+
+/* Teams: Office olive, Site plum. A thin edge on timeline rows, and the team chips. */
+[data-team="0"] { --team: var(--e-olive); --team-soft: var(--e-olive-soft); }
+[data-team="1"] { --team: var(--e-plum);  --team-soft: var(--e-plum-soft); }
+:root:not(.dark) .team-edge[data-team] { box-shadow: inset 3px 0 0 hsl(var(--team)); }
+:root:not(.dark)[dir=rtl] .team-edge[data-team] { box-shadow: inset -3px 0 0 hsl(var(--team)); }
+:root:not(.dark) .team-chip[data-team] { background: hsl(var(--team-soft)); color: hsl(var(--team)); }
 
 /* Rich text inside task descriptions */
 .prose-task { @apply text-sm leading-7; }

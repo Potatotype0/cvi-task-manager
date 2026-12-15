@@ -12,6 +12,7 @@ import { useReview, useUpdateTask } from '@/features/tasks/api'
 import { openNewTask } from '@/features/tasks/newTaskBus'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
+import { useProfileLabels } from '@/features/people/teams'
 import { useTaskPanel } from '@/features/tasks/TaskPanel'
 import { useTasks } from '@/features/tasks/api'
 import { useLabels } from '@/features/tasks/workApi'
@@ -30,6 +31,13 @@ export function DailyPage() {
   const { byId } = usePeople()
   const { data: labels = [] } = useLabels()
   const teams = labels.filter((l) => l.kind === 'team')
+  // Team colour: first team olive, second plum (by the order teams are listed).
+  const { data: links = [] } = useProfileLabels()
+  const teamIndex = (labelId: string) => { const i = teams.findIndex((l) => l.id === labelId); return i >= 0 && i < 2 ? String(i) : undefined }
+  const teamOf = (profileId: string) => {
+    for (const x of links) if (x.profile_id === profileId) { const i = teamIndex(x.label_id); if (i) return i }
+    return undefined
+  }
   // Everyone opens on the whole office (owner's call 2026-12-09); Office / Site narrow it.
   const [team, setTeam] = useState<string | null>(null)
   // Clicking one of the four numbers lights its items and jumps to its list.
@@ -123,8 +131,8 @@ export function DailyPage() {
           {teams.length > 1 && (
             <div className="flex rounded-[9px] bg-chip p-[3px]">
               {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
-                <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)}
-                  className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
+                <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)} data-team={o.id ? teamIndex(o.id) : undefined}
+                  className={cn('team-chip h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
               ))}
             </div>
           )}
@@ -134,10 +142,10 @@ export function DailyPage() {
       </header>
 
       <section aria-label={t('daily.title')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Big n={s.late.length} label={t('daily.late')} on={focus === 'late'} onClick={() => jump('late')} sub={s.late.length ? t('daily.atPeople', { count: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
-        <Big n={dueToday.length} label={t('daily.today')} on={focus === 'today'} onClick={() => jump('today')} sub="" />
-        <Big n={s.to_review.length} label={t('daily.toApprove')} on={focus === 'approve'} onClick={() => jump('approve')} sub="" tone={s.to_review.length ? 'blue' : undefined} />
-        <Big n={asked.length} label={t('daily.free')} on={focus === 'free'} onClick={() => jump('free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />
+        <Big n={s.late.length} label={t('daily.late')} tile="late" on={focus === 'late'} onClick={() => jump('late')} sub={s.late.length ? t('daily.atPeople', { count: new Set(s.late.flatMap((x) => x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : [])).size }) : ''} tone={s.late.length ? 'red' : undefined} />
+        <Big n={dueToday.length} label={t('daily.today')} tile="today" on={focus === 'today'} onClick={() => jump('today')} sub="" />
+        <Big n={s.to_review.length} label={t('daily.toApprove')} tile="review" on={focus === 'approve'} onClick={() => jump('approve')} sub="" tone={s.to_review.length ? 'blue' : undefined} />
+        <Big n={asked.length} label={t('daily.free')} tile="free" on={focus === 'free'} onClick={() => jump('free')} sub={asked.join('، ')} tone={asked.length ? 'blue' : undefined} />
       </section>
 
       {/* The two lists a manager acts on first, right under the numbers. */}
@@ -182,7 +190,7 @@ export function DailyPage() {
                 const rowBg = idle ? 'bg-[hsl(var(--info-soft))]' : 'bg-surface'
                 return (
                   <div key={p.profile_id} className={cn('contents', focus === 'free' && !idle && '[&>*]:opacity-35')}>
-                    <div className={cn('sticky start-0 z-10 flex min-h-[48px] min-w-0 items-center gap-2.5 border-b border-border/70 px-3.5 py-1.5', rowBg)}>
+                    <div data-team={teamOf(p.profile_id)} className={cn('team-edge sticky start-0 z-10 flex min-h-[48px] min-w-0 items-center gap-2.5 border-b border-border/70 px-3.5 py-1.5', rowBg)}>
                       <Avatar person={person} size={28} />
                       <span className="flex min-w-0 flex-1 flex-col leading-tight">
                         <span className="truncate text-[13px] font-medium">{name(p.profile_id)}</span>
@@ -260,9 +268,9 @@ export function DailyPage() {
 
 type Focus = 'late' | 'today' | 'approve' | 'free' | null
 
-function Big({ n, label, sub, tone, on, onClick }: { n: number; label: string; sub: string; tone?: 'red' | 'blue'; on?: boolean; onClick: () => void }) {
+function Big({ n, label, sub, tone, tile, on, onClick }: { n: number; label: string; sub: string; tone?: 'red' | 'blue'; tile: 'late' | 'today' | 'review' | 'free'; on?: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on}
+    <button type="button" onClick={onClick} aria-pressed={on} data-tile={tile}
       className={cn('press flex flex-col items-start gap-1.5 rounded-xl border px-[18px] py-4 text-start transition-colors hover:bg-raised',
         on ? 'border-fg shadow-[inset_0_0_0_1px_hsl(var(--fg))]' : 'border-border')}>
       <span className={cn('font-num text-[32px] font-semibold leading-none', tone === 'red' && 'text-accent-ink', tone === 'blue' && 'text-info')}>{n}</span>

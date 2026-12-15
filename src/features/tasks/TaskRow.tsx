@@ -108,8 +108,8 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
   const items = task.checklist_items ?? []
   const checked = items.filter((c) => c.done).length
   return (
-    <div onClick={onOpen}
-      className={cn('relative flex cursor-pointer select-none flex-col gap-2 rounded-[10px] border bg-surface p-3 transition-colors hover:border-line',
+    <div onClick={onOpen} data-status={task.status} data-late={late || undefined}
+      className={cn('card-st relative flex cursor-pointer select-none flex-col gap-2 rounded-[10px] border bg-surface p-3 transition-colors hover:border-line',
         late ? 'border-accent/30' : 'border-border',
         dragging && 'rotate-1 shadow-pop ring-1 ring-fg/20')}>
       <TaskUnread taskId={task.id} className="absolute -top-2 end-2 z-10 h-6 min-w-6 text-xs" />

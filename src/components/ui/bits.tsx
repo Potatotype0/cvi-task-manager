@@ -67,19 +67,19 @@ export function PeopleNames({ people, size = 22, max = 2, className }: { people:
   )
 }
 
-/** Status as ink shapes: empty, half, dashed ring, solid tick. */
+/** Status as ink shapes: empty, half, dashed ring, solid tick. Inside a [data-status] box they take its colour (--st). */
 export function StatusIcon({ status, size = 20 }: { status: TaskStatus; size?: number }) {
   const { t } = useT()
   const common = { width: size, height: size, viewBox: '0 0 24 24', role: 'img', 'aria-label': t(`status.${status}`) }
   switch (status) {
     case 'todo':
-      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--subtle))" strokeWidth="1.8" /></svg>
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--st, var(--subtle)))" strokeWidth="1.8" /></svg>
     case 'in_progress':
-      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--fg))" strokeWidth="1.8" /><path d="M12 2.5a9.5 9.5 0 0 1 0 19z" fill="hsl(var(--fg))" /></svg>
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--st, var(--fg)))" strokeWidth="1.8" /><path d="M12 2.5a9.5 9.5 0 0 1 0 19z" fill="hsl(var(--st, var(--fg)))" /></svg>
     case 'in_review':
-      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--fg))" strokeWidth="1.8" strokeDasharray="4 3" /><circle cx="12" cy="12" r="3.2" fill="hsl(var(--fg))" /></svg>
+      return <svg {...common}><circle cx="12" cy="12" r="9.5" fill="none" stroke="hsl(var(--st, var(--fg)))" strokeWidth="1.8" strokeDasharray="4 3" /><circle cx="12" cy="12" r="3.2" fill="hsl(var(--st, var(--fg)))" /></svg>
     default:
-      return <svg {...common}><circle cx="12" cy="12" r="10" fill="hsl(var(--fg))" /><path d="m7.5 12.3 3 3 6-6.6" fill="none" stroke="hsl(var(--bg))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      return <svg {...common}><circle cx="12" cy="12" r="10" fill="hsl(var(--st, var(--fg)))" /><path d="m7.5 12.3 3 3 6-6.6" fill="none" stroke="hsl(var(--bg))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
   }
 }
 
