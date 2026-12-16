@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
 import { errorKey } from '@/lib/supabase'
-import { InfoTip, PRIORITY_STYLE } from '@/components/ui/bits'
+import { Avatar, InfoTip, PRIORITY_STYLE } from '@/components/ui/bits'
 import { assigneeIds } from '@/lib/types'
 import { useTasks } from './api'
 import { toast } from 'sonner'
@@ -22,6 +22,7 @@ import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, managesProject 
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
 import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips } from './pickers'
+import { cleanParts } from './partsLogic'
 import { FolderField, PcloudFileList } from './FolderField'
 import type { PickedFile } from './pcloudFilesApi'
 import { DueInput, NeedsPicker } from './TaskWork'
@@ -56,6 +57,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const qc = useQueryClient()
   const [assignees, setAssignees] = useState<string[]>([])
   const [owners, setOwners] = useState<string[]>([])
+  // Several doers: optionally give each his own part.
+  const [split, setSplit] = useState(false)
+  const [parts, setParts] = useState<Record<string, string>>({})
   const [priority, setPriority] = useState<Priority>('medium')
   const [due, setDue] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
@@ -99,6 +103,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     // Managers always choose who does it (it used to default to themselves); members do their own.
     setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
     setOwners(canBeReviewer(me) ? [me.id] : [])
+    setSplit(false)
+    setParts({})
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
     setStart(null)
@@ -136,6 +142,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
       assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
+      parts: split && assignees.length > 1 ? cleanParts(parts, assignees) : undefined,
     }, {
       onSuccess: (task) => {
         if (local.length) {
@@ -178,6 +185,27 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               if (!l?.open) return <span className="text-info">{t('task.loadFree')}</span>
               return <span className={cn('font-num', l.late && 'text-accent-ink')}>{l.late ? t('task.loadLate', { n: l.late }) : t('task.loadOpen', { n: l.open })}</span>
             } : undefined} />
+          {assignees.length > 1 && (
+            <div className="mt-2 rounded-lg bg-raised/60 p-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} className="accent-[hsl(var(--gold))]" />
+                {t('task.split')} <InfoTip text={t('task.splitHint')} />
+              </label>
+              {split && (
+                <ul className="mt-2.5 space-y-2">
+                  {assignees.map((id) => (
+                    <li key={id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium sm:w-40">
+                        <Avatar person={byId.get(id)} size={22} /><span className="truncate">{byId.get(id)?.full_name}</span>
+                      </span>
+                      <Input dir="auto" className="bidi h-9 flex-1" maxLength={500} value={parts[id] ?? ''}
+                        onChange={(e) => setParts((p) => ({ ...p, [id]: e.target.value }))} placeholder={t('task.partPlaceholder')} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </Field>
         <Field label={t('task.project')}>
           <Select value={projectId ?? ''} onChange={(e) => {

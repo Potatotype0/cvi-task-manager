@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { refreshTask } from '@/features/tasks/api'
 import { markChatRead, refreshUnreadChat } from '@/features/comments/unread'
+import { formatDue } from '@/lib/dates'
 import { changedTask, LIVE_TABLES, queriesFor } from './liveMap'
 
 interface LiveNote { kind: string; task_id: string | null; detail: string | null }
@@ -23,7 +24,35 @@ const openTaskId = () => new URLSearchParams(location.hash.split('?')[1] ?? '').
  * or a mention, with a button that opens the task's chat. Not shown for the task already open on screen:
  * that one is read at once.
  */
+const CHANGES = ['due_changed', 'priority_changed', 'team_added', 'part']
+
+/** "Sara moved the deadline" and the like: a window in the corner with a button to the task. */
+function showChange(n: LiveNote) {
+  const [who = '', title = '', value = ''] = (n.detail ?? '').split('|')
+  const lang = i18n.language === 'en' ? 'en' : 'ar'
+  const text = {
+    due_changed: i18n.t('notice.dueChanged', { name: who, task: title }),
+    priority_changed: i18n.t('notice.priorityChanged', { name: who, task: title }),
+    team_added: i18n.t('notice.teamAdded', { who: value, task: title }),
+    part: i18n.t('notice.part', { name: who, task: title }),
+  }[n.kind] ?? title
+  const description = n.kind === 'due_changed' && value ? formatDue(value, lang)
+    : n.kind === 'priority_changed' ? i18n.t(`priority.${value}`)
+    : n.kind === 'part' ? value : undefined
+  toast(text, {
+    description, duration: 12_000,
+    action: n.task_id ? {
+      label: i18n.t('chat.open'),
+      onClick: () => {
+        const [path] = location.hash.replace(/^#/, '').split('?')
+        location.hash = `${path || '/'}?task=${n.task_id}`
+      },
+    } : undefined,
+  })
+}
+
 export function showNote(n: LiveNote, qc?: QueryClient) {
+  if (CHANGES.includes(n.kind)) { showChange(n); if (qc && n.task_id) void refreshTask(qc, n.task_id); return }
   if (n.kind !== 'mentioned' && n.kind !== 'chat') return
   if (n.task_id && n.task_id === openTaskId()) {
     if (qc) void markChatRead(qc, n.task_id)

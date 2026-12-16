@@ -7,6 +7,7 @@ import { prepareUpload } from './shrink'
 import { assertRoom } from './storageUsage'
 import { runOrQueue } from '@/features/offline/sync'
 import { addPcloudFiles, type PickedFile } from './pcloudFilesApi'
+import { saveParts } from './partsApi'
 import { placeRow, recentSince } from '@/features/realtime/rowPatch'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -165,17 +166,21 @@ export interface NewTask {
   assignees?: string[]
   /** المسؤولون: managers in charge; the first one reviews. */
   owners?: string[]
+  /** A part for each doer (person id -> text), when the task is split between several. */
+  parts?: Record<string, string>
   checklist?: { text: string; required: boolean; needs_proof: boolean }[]
 }
 
 export function useCreateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ assignees = [], owners = [], checklist = [], pcloud_files = [], ...input }: NewTask) => {
+    mutationFn: async ({ assignees = [], owners = [], parts = {}, checklist = [], pcloud_files = [], ...input }: NewTask) => {
       const { data: u } = await supabase.auth.getUser()
       const task = ok(await supabase.from('tasks').insert({ ...input, assignee_id: assignees[0] ?? null, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
       // Several doers or people in charge: the whole team in one call.
       if (assignees.length > 1 || owners.length) ok(await supabase.rpc('set_task_team', { p_task: task.id, p_doers: assignees, p_owners: owners }))
+      // Each doer's own part (silent: they are told about the task itself). A missing 0043 must not lose the task.
+      if (Object.keys(parts).length) await saveParts(task.id, parts, false).catch(() => toast.error(i18n.t('task.partsFailed')))
       if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
       if (pcloud_files.length) await addPcloudFiles(task.id, pcloud_files)
       return task

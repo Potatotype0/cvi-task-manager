@@ -102,11 +102,18 @@ const messages: Record<Language, Record<string, string>> = {
     tagged_by: '{0} أضافك إلى مهمة',
     due: 'التسليم: {0}',
     chat: '{0} كتب في: {1}',
+    due_changed: '{0} غيّر موعد التسليم',
+    priority_changed: '{0} غيّر الأولوية',
+    team_added: 'أُضيف {2} إلى مهمتك',
+    part: '{0} حدّد جزءك في المهمة',
     starts: 'تبدأ: {0}',
     start_today: 'مهمتك تبدأ اليوم',
     no_due: 'بدون موعد محدد',
     prio_urgent: '🔴 عاجلة',
     prio_high: '🟠 مهمة',
+    prio_medium: 'متوسطة',
+    prio_low: 'منخفضة',
+    your_part: 'جزؤك: {0}',
     mentioned: '{0} ذكرك في محادثة: {1}',
     day_before: 'موعد التسليم غداً',
     hour_before: 'بقيت ساعة على موعد التسليم',
@@ -135,11 +142,18 @@ const messages: Record<Language, Record<string, string>> = {
     tagged_by: '{0} added you to a task',
     due: 'Due: {0}',
     chat: '{0} wrote in: {1}',
+    due_changed: '{0} changed the deadline',
+    priority_changed: '{0} changed the priority',
+    team_added: '{2} was added to your task',
+    part: '{0} set your part in the task',
+    prio_medium: 'Medium',
+    prio_low: 'Low',
     starts: 'Starts: {0}',
     start_today: 'Your task starts today',
     no_due: 'No deadline',
     prio_urgent: '🔴 Urgent',
     prio_high: '🟠 High',
+    your_part: 'Your part: {0}',
     mentioned: '{0} mentioned you in: {1}',
     day_before: 'Due tomorrow',
     hour_before: 'Due in one hour',
@@ -198,6 +212,7 @@ function newWorkBody(
   language: Language,
   task: { title: string; subject: string | null; priority: string | null; due_at: string | null; start_at?: string | null },
   projectName: string | null,
+  part: string | null = null,
 ): string {
   const m = messages[language]
   const head = task.subject?.trim() ? `${task.subject.trim()} · ${task.title}` : task.title
@@ -205,7 +220,17 @@ function newWorkBody(
   const due = m.due.replace('{0}', dueFor(language, task.due_at))
   // A start that is still ahead is worth saying; one already passed is just "now".
   const starts = task.start_at && new Date(task.start_at).getTime() > Date.now() ? m.starts.replace('{0}', dueFor(language, task.start_at)) : null
-  return [head, starts, prio ? `${prio} · ${due}` : due, projectName].filter(Boolean).join('\n')
+  return [head, part ? m.your_part.replace('{0}', part) : null, starts, prio ? `${prio} · ${due}` : due, projectName].filter(Boolean).join('\n')
+}
+
+/** Body of a change notice (0043): the task, then what is new ("actor|title|value"). */
+function changeBody(language: Language, kind: string, detail: string | null, title: string): string {
+  const m = messages[language]
+  const value = (detail || '').split('|')[2] || ''
+  if (kind === 'due_changed') return `${title}\n${m.due.replace('{0}', dueFor(language, value || null))}`
+  if (kind === 'priority_changed') return `${title}\n${m[`prio_${value}`] ?? value}`
+  if (kind === 'part') return `${title}\n${value}`
+  return title
 }
 
 /** WhatsApp for a task given or a person added. Returns what happened, for notifications.whatsapp. */
@@ -340,7 +365,13 @@ Deno.serve(async (req) => {
   const isNewWork = !!task && (note.kind === 'assigned' || note.kind === 'tagged')
   let giverName: string | null = null
   let projectName: string | null = null
+  let myPart: string | null = null
   if (isNewWork && task) {
+    // His own part of the task, when the giver split it (0043; the column may not exist yet).
+    if (note.kind === 'assigned') {
+      const { data: row } = await db.from('task_team').select('part').eq('task_id', note.task_id).eq('user_id', note.user_id).eq('role', 'doer').maybeSingle()
+      myPart = (row as { part?: string | null } | null)?.part?.trim() || null
+    }
     let giverId: string | null = task.given_by
     if (note.kind === 'tagged') {
       const { data: link } = await db.from('task_people').select('added_by')
@@ -365,9 +396,10 @@ Deno.serve(async (req) => {
     const payload = JSON.stringify({
       title: task ? text : messages[language].appName,
       body: task
-        ? (isNewWork ? newWorkBody(language, task, projectName)
+        ? (isNewWork ? newWorkBody(language, task, projectName, myPart)
           // A chat message: the start of what was written ("sender|task|message").
-          : note.kind === 'chat' ? ((note.detail || '').split('|')[2] || task.title) : task.title)
+          : note.kind === 'chat' ? ((note.detail || '').split('|')[2] || task.title)
+          : changeBody(language, note.kind, note.detail, task.title))
         : text,
       kind: note.kind,
       url,

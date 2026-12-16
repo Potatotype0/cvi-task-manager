@@ -24,6 +24,7 @@ import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSet
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInDialog, HandInSummary } from './HandIn'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
+import { TaskParts } from './TaskParts'
 import { Overtime } from './Overtime'
 import { TaskWhere } from './TaskWhere'
 import { undoable } from '@/components/UndoToast'
@@ -175,6 +176,8 @@ function TaskPanel({ id }: { id: string }) {
             {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
               ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, reviewers)} />
               : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
+
+            <TaskParts task={task} manage={manage} />
 
             <section>
               <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>

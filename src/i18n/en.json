@@ -336,7 +336,15 @@
     "madeByShort": "by {{name}}",
     "subject": "Subject",
     "subjectHint": "A few words shown on the \"who is on what\" grid. Empty shows the title.",
-    "subjectPlaceholder": "e.g. Yasser house facade"
+    "subjectPlaceholder": "e.g. Yasser house facade",
+    "split": "Give each person his own part",
+    "splitHint": "Write what exactly each doer must do. It shows in the work window and he is told about it.",
+    "partPlaceholder": "e.g. north elevations",
+    "parts": "Who does what",
+    "partsHint": "Each doer has his own part. The person is told when his part changes.",
+    "yourPart": "Your part",
+    "partNone": "No part set",
+    "partsFailed": "The task was created but the parts were not saved. Add them from the task window."
   },
   "activity": {
     "created": "created the task",
@@ -805,7 +813,8 @@
     "days_365": "Last year",
     "clearSearch": "Clear search",
     "showLocation": "Open file location",
-    "notInCopy": "Could not find it yet. Open its folder once in pCloud, then try again."
+    "notInCopy": "Could not find it yet. Open its folder once in pCloud, then try again.",
+    "back": "Back"
   },
   "markup": {
     "title": "Draw on picture",
@@ -1059,5 +1068,11 @@
     "download": "Download",
     "prev": "Previous",
     "next": "Next"
+  },
+  "notice": {
+    "dueChanged": "{{name}} changed the deadline: {{task}}",
+    "priorityChanged": "{{name}} changed the priority: {{task}}",
+    "teamAdded": "{{who}} was added to your task: {{task}}",
+    "part": "{{name}} set your part in: {{task}}"
   }
 }

@@ -7,7 +7,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowDown, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
+  ArrowDown, ArrowRight, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
   Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -238,8 +238,14 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
         )
       ) : (
         <div className="flex flex-col gap-3">
+          {/* Back: one step up, or out of the search. Always there, so it is easy to find. */}
+          <div className="flex items-start gap-2.5">
+          <button type="button" onClick={() => { if (q) { setQ(''); setDq('') } else setTrail(trail.slice(0, -1)) }} disabled={!q && !trail.length}
+            className="press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-fg px-3.5 text-sm font-medium text-bg hover:bg-fg/85 disabled:bg-chip disabled:text-subtle [&_svg]:size-4">
+            <ArrowRight className="ltr:rotate-180" />{t('folder.back')}
+          </button>
           {/* Where am I */}
-          <nav className="flex flex-wrap items-center gap-1 text-sm" dir="ltr">
+          <nav className="flex min-h-9 flex-1 flex-wrap items-center gap-1 text-sm" dir="ltr">
             {[{ id: -1, name: base }, ...trail].map((c, i) => (
               <span key={`${c.id}-${i}`} className="inline-flex items-center gap-1">
                 {i > 0 && <Next className="size-3.5 text-subtle" />}
@@ -251,6 +257,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
             ))}
             {isFetching && data && <Loader2 className="ms-1 size-3.5 animate-spin text-subtle" aria-label={t('folder.updating')} />}
           </nav>
+          </div>
           <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3">
             <Search className="size-4 text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('folder.searchAll')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
