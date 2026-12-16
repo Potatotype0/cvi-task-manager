@@ -13,6 +13,7 @@ import type { Attachment } from '@/lib/types'
 import { useAttachments, useSignedUrls } from '@/features/tasks/api'
 import { useTaskPcloudFiles } from '@/features/tasks/pcloudFilesApi'
 import { useDeliverables } from '@/features/tasks/workApi'
+import { openImages } from '@/components/ImageViewer'
 import { MarkupEditor, type MarkupSource } from './MarkupEditor'
 
 export const isImageFile = (a: Pick<Attachment, 'mime' | 'name'>) =>
@@ -105,6 +106,7 @@ export function ReturnedPictures({ taskId, reviewId }: { taskId: string; reviewI
     <div className="flex flex-wrap gap-2">
       {mine.map((a) => (
         <a key={a.id} href={urls.data?.[a.path]} target="_blank" rel="noreferrer" title={a.name}
+          onClick={(e) => { if (!urls.data) return; e.preventDefault(); openImages(mine.filter((x) => urls.data![x.path]).map((x) => ({ url: urls.data![x.path], name: x.name })), mine.filter((x) => urls.data![x.path]).findIndex((x) => x.id === a.id)) }}
           className="block h-24 w-32 overflow-hidden rounded-md border border-accent/25 bg-surface">
           {urls.data?.[a.path] && <img src={urls.data[a.path]} alt={a.name} className="size-full object-cover" />}
         </a>

@@ -27,6 +27,7 @@ import { downloadLink } from '@/lib/pcloud'
 import { isManagerRole } from '@/lib/permissions'
 import { FILES_BUCKET, supabase } from '@/lib/supabase'
 import { assigneeIds, ownerIds, taggedIds, type Comment, type FileRef, type Profile, type Task } from '@/lib/types'
+import { openImages } from '@/components/ImageViewer'
 import { findMentions, useComments, useDeleteMessage, useSendMessage, useToggleReaction } from './api'
 
 const EMOJIS = ['👍', '✅', '👀', '❤️', '🎉', '🙏']
@@ -45,7 +46,9 @@ async function openRef(ref: FileRef) {
     if (ref.kind === 'attachment') {
       if (!ref.path) return
       const { data } = await supabase.storage.from(FILES_BUCKET).createSignedUrl(ref.path, 3600)
-      if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener')
+      if (!data?.signedUrl) return
+      if (/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(ref.name)) openImages([{ url: data.signedUrl, name: ref.name }])
+      else window.open(data.signedUrl, '_blank', 'noopener')
     } else {
       const { url } = await downloadLink(Number(ref.id))
       window.open(url, '_blank', 'noopener')
@@ -211,7 +214,8 @@ function Message({ m, task, mine, grouped, flash, parent, urls, locale, onReply,
             <div className={cn('mb-1 grid gap-1', pics.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
               {pics.map((a) => (
                 <span key={a.id} className="relative block">
-                  <a href={urls[a.path]} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg bg-surface">
+                  <a href={urls[a.path]} onClick={(e) => { e.preventDefault(); openImages(pics.filter((p) => urls[p.path]).map((p) => ({ url: urls[p.path], name: p.name })), pics.filter((p) => urls[p.path]).findIndex((p) => p.id === a.id)) }}
+                    className="block cursor-zoom-in overflow-hidden rounded-lg bg-surface">
                     {urls[a.path] ? <img src={urls[a.path]} alt={a.name} loading="lazy" className="max-h-72 w-full object-cover" />
                       : <span className="block h-40 w-56 animate-pulse bg-surface" />}
                   </a>

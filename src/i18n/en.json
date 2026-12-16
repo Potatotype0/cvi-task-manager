@@ -1049,5 +1049,15 @@
     "hint": "Files uploaded to the server, out of 1 GB. Uploads stop at 97%.",
     "warn": "Over 80%. Delete what you don't need or link from pCloud.",
     "full": "Almost full. Uploads will stop soon."
+  },
+  "viewer": {
+    "title": "Picture",
+    "close": "Close",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen",
+    "download": "Download",
+    "prev": "Previous",
+    "next": "Next"
   }
 }

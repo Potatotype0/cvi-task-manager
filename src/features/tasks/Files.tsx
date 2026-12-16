@@ -5,6 +5,7 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
 import { isImageFile as isImage, MarkButton } from '@/features/markup/pieces'
+import { openImages } from '@/components/ImageViewer'
 import { useAttachments, useDeleteAttachment, useSignedUrls, useUploadAttachments } from './api'
 const size = (n: number | null) => (n == null ? '' : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`)
 
@@ -33,7 +34,13 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
             const url = urls.data?.[f.path]
             return (
               <div key={f.id} className="group relative overflow-hidden rounded-xl border border-border bg-surface">
-                <a href={url} target="_blank" rel="noreferrer" className="block">
+                <a href={url} target="_blank" rel="noreferrer" className="block"
+                  onClick={(e) => {
+                    if (!url || !isImage(f)) return
+                    e.preventDefault()
+                    const shots = files.filter((x) => isImage(x) && urls.data?.[x.path])
+                    openImages(shots.map((x) => ({ url: urls.data![x.path], name: x.name })), shots.findIndex((x) => x.id === f.id))
+                  }}>
                   {isImage(f) && url
                     ? <img src={url} alt={f.name} className="h-24 w-full bg-sand object-cover" loading="lazy" />
                     : <div className="flex h-24 items-center justify-center bg-sand"><FileText className="size-8 text-muted" /></div>}

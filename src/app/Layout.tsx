@@ -14,6 +14,7 @@ import { useTasks } from '@/features/tasks/api'
 import { TaskPanelHost } from '@/features/tasks/TaskPanel'
 import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
+import { ImageViewer } from '@/components/ImageViewer'
 import { NotifyButton } from '@/features/pwa/NotifyButton'
 import { StorageMeter } from '@/features/tasks/StorageMeter'
 import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
@@ -242,6 +243,7 @@ export function Layout() {
       {profileOpen && byId.get(me.id) && (
         <PersonDialog person={byId.get(me.id)!} isAdmin={me.role === 'admin'} onClose={() => setProfileOpen(false)} />
       )}
+      <ImageViewer />
       <InstallGuide />
       <NotifyPrompt />
     </div>
