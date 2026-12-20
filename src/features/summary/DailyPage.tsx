@@ -3,7 +3,7 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
+import { Check, CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, InfoTip, PRIORITY_COLOR, Skeleton } from '@/components/ui/bits'
@@ -100,6 +100,7 @@ export function DailyPage() {
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
   const name = (id: string | null | undefined) => byId.get(id ?? '')?.full_name ?? '—'
+  const inReview = new Set(s.to_review.map((x) => x.id))
   const doers = (x: { doers?: string[]; assignee_id?: string | null }) =>
     (x.doers?.length ? x.doers : x.assignee_id ? [x.assignee_id] : []).map(name).join('، ') || '—'
   const dueToday = s.due_soon.filter((x) => x.due_at && baghdadDay(x.due_at) === today)
@@ -151,8 +152,9 @@ export function DailyPage() {
       {/* The two lists a manager acts on first, right under the numbers. */}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card id="daily-late" lit={focus === 'late'} title={t('daily.late')} count={s.late.length} empty={t('daily.noneLate')} alert={s.late.length > 0}>
-          {s.late.map((x) => (
-            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title}
+          {/* Past the deadline: work not finished first (red), work already handed in and waiting for approval after (blue). */}
+          {[...s.late].sort((a, b) => Number(inReview.has(a.id)) - Number(inReview.has(b.id))).map((x) => (
+            <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} handedIn={inReview.has(x.id)} handedNote={t('daily.handedIn')}
               note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
           ))}
         </Card>
@@ -341,12 +343,13 @@ function Card({ id, lit, title, count, empty, alert, link, children }: { id?: st
   )
 }
 
-function Row({ who, what, note, alert, onClick }: { who: string; what: string; note?: string; alert?: boolean; onClick: () => void }) {
+function Row({ who, what, note, alert, handedIn, handedNote, onClick }: { who: string; what: string; note?: string; alert?: boolean; handedIn?: boolean; handedNote?: string; onClick: () => void }) {
   return (
     <li>
-      <button onClick={onClick} className="flex w-full flex-col items-start gap-0.5 py-2.5 text-start hover:bg-raised">
+      <button onClick={onClick} className={cn('flex w-full flex-col items-start gap-0.5 py-2.5 text-start hover:bg-raised', handedIn && 'border-s-[3px] border-info ps-2.5')}>
         <span className="bidi text-sm font-medium">{what}</span>
-        <span className="text-xs text-muted">{who}{note && <> · <span className={cn(alert && 'font-medium text-accent-ink')}>{note}</span></>}</span>
+        <span className="text-xs text-muted">{who}{note && <> · <span className={cn(alert && !handedIn && 'font-medium text-accent-ink', handedIn && 'text-muted line-through decoration-muted/50')}>{note}</span></>}</span>
+        {handedIn && <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info"><Check className="size-3" />{handedNote}</span>}
       </button>
     </li>
   )

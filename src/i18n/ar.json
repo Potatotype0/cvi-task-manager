@@ -669,6 +669,7 @@
     "openN": "مفتوحة {{n}}",
     "dueToday": "موعدها اليوم",
     "toApprove": "بانتظار الموافقة",
+    "handedIn": "سُلّمت · بانتظار الموافقة",
     "waitingFor": "بانتظار {{name}}",
     "givenYesterday": "أُعطيت أمس",
     "notOpened": "لم تُفتح بعد",

@@ -661,6 +661,7 @@
     "openN": "{{n}} open",
     "dueToday": "Due today",
     "toApprove": "Waiting for approval",
+    "handedIn": "Handed in · waiting for approval",
     "waitingFor": "Waiting for {{name}}",
     "givenYesterday": "Given yesterday",
     "notOpened": "Not opened yet",
