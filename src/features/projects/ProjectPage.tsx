@@ -80,8 +80,8 @@ export function ProjectPage() {
           {project.code && <><span>/</span><span dir="ltr" className="font-num">{project.code}</span></>}
         </nav>
         <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <h1 className="bidi truncate text-[26px] font-semibold leading-tight">{project.name}</h1>
+          <div className="min-w-0 basis-full space-y-2 sm:flex-1 sm:basis-0">
+            <h1 className="bidi line-clamp-2 text-[22px] font-semibold leading-tight sm:truncate sm:text-[26px]">{project.name}</h1>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className={cn('rounded-md px-2 py-0.5', project.status === 'on_hold' ? 'bg-info-soft text-info' : 'bg-chip')}>{t(`projectStatus.${project.status}`)}</span>
               <span className="rounded-md border border-line px-2 py-0.5">{t(`projectType.${project.type}`)}</span>
@@ -108,7 +108,7 @@ export function ProjectPage() {
             )}
           </div>
           <button onClick={() => togglePin(project.id)} aria-pressed={pins.includes(project.id)} title={pins.includes(project.id) ? t('nav.unpin') : t('nav.pin')}
-            className="grid size-8 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg">
+            className="grid size-10 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg sm:size-8">
             <Star className={cn('size-4', pins.includes(project.id) && 'fill-fg text-fg')} />
           </button>
           {manage && (
@@ -123,7 +123,7 @@ export function ProjectPage() {
           <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['board', 'list'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3.5 text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('flex h-9 items-center gap-1.5 rounded-[7px] px-3.5 sm:h-[30px] text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
               </button>
             ))}
@@ -131,7 +131,7 @@ export function ProjectPage() {
           <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['active', 'done', 'all'] as const).map((s) => (
               <button key={s} onClick={() => setParams((p) => { if (s === 'all') p.delete('show'); else p.set('show', s); return p })}
-                className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3 text-[13px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[13px] sm:h-[30px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {t(`done.show_${s}`)}<span className="font-num text-xs opacity-70">{showCount[s]}</span>
               </button>
             ))}

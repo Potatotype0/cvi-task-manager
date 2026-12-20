@@ -107,6 +107,12 @@ export function Layout() {
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
 
+  // Phone tab bar: today (managers), my tasks, projects.
+  const tabs = [
+    ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, end: false }] : []),
+    { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, count: lateCount, end: true },
+    { to: '/projects', label: t('nav.projects'), icon: <Building2 />, count: 0, end: false },
+  ]
   const inMore = moreLinks.some((l) => pathname.startsWith(l.to))
 
   const navItem = (isActive: boolean, collapsed: boolean) => cn(
@@ -225,11 +231,8 @@ export function Layout() {
           <img src={logo} alt="CVI Arch" className="h-5 w-auto dark:invert" />
           <span className="flex-1" />
           <NotifyButton variant="icon" />
-          <button onClick={() => setOpen(!open)} aria-label={t('nav.menu')} className="rounded-md p-2 hover:bg-raised">
-            {open ? <X className="size-5" /> : <MenuIcon className="size-5" />}
-          </button>
         </header>
-        {open && <div className="max-h-[70vh] overflow-y-auto border-b border-border bg-side p-4 md:hidden">{renderSidebar(false)}</div>}
+        {open && <div className="max-h-[70dvh] overflow-y-auto border-b border-border bg-side p-4 md:hidden">{renderSidebar(false)}</div>}
 
         <OfflineBadge />
         <PushBar />
@@ -237,6 +240,18 @@ export function Layout() {
         <main className="scrollbar-thin min-h-0 flex-1 overflow-auto">
           <Outlet />
         </main>
+        {/* Phone: the four places used all day, a big + for a new task, and the rest of the menu. */}
+        <nav aria-label={t('nav.menu')} className="grid shrink-0 grid-flow-col auto-cols-fr items-stretch border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+          {tabs.slice(0, 2).map((l) => <TabLink key={l.to} {...l} onNavigate={() => setOpen(false)} />)}
+          <button onClick={() => { setOpen(false); setNewDefaults({}); setNewTask(true) }} aria-label={t('task.new')} className="press grid place-items-center">
+            <span className="grid size-11 place-items-center rounded-full bg-fg text-bg shadow-md"><Plus className="size-5" /></span>
+          </button>
+          {tabs.slice(2).map((l) => <TabLink key={l.to} {...l} onNavigate={() => setOpen(false)} />)}
+          <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('nav.menu')}
+            className={cn('press flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted [&_svg]:size-5', open && 'text-fg')}>
+            {open ? <X /> : <MenuIcon />}<span>{t('common.more')}</span>
+          </button>
+        </nav>
       </div>
       <TaskPanelHost />
       <NewTaskDialog open={newTask} onOpenChange={setNewTask} defaults={newDefaults} />
@@ -259,5 +274,18 @@ function StorageBar() {
     <div className="border-b border-accent/30 bg-accent-soft px-4 py-2 text-[13px] text-accent-ink">
       {t('errors.storageWarn', { used: mb(data.used), limit: mb(data.limit) })}
     </div>
+  )
+}
+
+function TabLink({ to, label, icon, count, end, onNavigate }: { to: string; label: string; icon: React.ReactNode; count: number; end: boolean; onNavigate: () => void }) {
+  return (
+    <NavLink to={to} end={end} onClick={onNavigate}
+      className={({ isActive }) => cn('press relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted [&_svg]:size-5', isActive && 'font-semibold text-fg')}>
+      <span className="relative">
+        {icon}
+        {count > 0 && <span className="absolute -top-1 start-3 min-w-4 rounded-full bg-accent px-1 text-center font-num text-[10px] leading-4 text-white">{count}</span>}
+      </span>
+      <span>{label}</span>
+    </NavLink>
   )
 }

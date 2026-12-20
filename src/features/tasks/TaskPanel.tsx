@@ -22,7 +22,8 @@ import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, canManageTask, 
 import { assigneeIds, ownerIds, taskKey, type Activity, type Profile, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
-import { HandInDialog, HandInSummary } from './HandIn'
+import { HandInSummary } from './HandIn'
+import { useDeliverables, useHandIn } from './workApi'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { TaskParts } from './TaskParts'
 import { Overtime } from './Overtime'
@@ -294,7 +295,8 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   const [comment, setComment] = useState('')
   // Marked-up pictures that go back with the note (uploaded when it is sent).
   const [pictures, setPictures] = useState<File[]>([])
-  const [handingIn, setHandingIn] = useState(false)
+  const handIn = useHandIn(task.id)
+  const { data: handed = [] } = useDeliverables(task.id)
   const upload = useUploadAttachments(task.id)
   const sendBack = async () => {
     const images = pictures.length ? await upload.mutateAsync(pictures) : []
@@ -371,23 +373,24 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   }
   if (!isWorker) return returned || null
 
-  const blocked = missing > 0
+  // What the التسليم box asks for and does not have yet counts as missing too.
+  const needsLeft = (task.required_deliverables ?? []).filter((k) => !handed.some((d) => d.kind === k)).length
+  const blocked = missing + needsLeft > 0
   return (
     <div className="flex flex-col gap-2.5">
       {returned}
       <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
         <StatusIcon status={task.status} size={22} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing })}`}</b>
+          <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing + needsLeft })}`}</b>
           <span className="text-xs leading-5 text-muted">
             {blocked ? t('task.finishItemsFirst') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
           </span>
         </span>
-        <Button variant="primary" disabled={blocked} onClick={() => setHandingIn(true)}>
+        <Button variant="primary" disabled={blocked || handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] })}>
           {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
         </Button>
       </div>
-      <HandInDialog task={task} open={handingIn} onOpenChange={setHandingIn} />
     </div>
   )
 }
