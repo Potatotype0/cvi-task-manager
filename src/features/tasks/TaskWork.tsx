@@ -1,5 +1,5 @@
 /** Parts of the task window: deadline + "Got it", extensions, hand-ins, file types. */
-import { Camera, Check, Clock, FileUp, Folder, Link2, PenLine, Trash2 } from 'lucide-react'
+import { Camera, Check, Clock, FileUp, Folder, FolderSearch, Link2, PenLine, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/bits'
@@ -13,8 +13,9 @@ import { canManageTask } from '@/lib/permissions'
 import { BIG_FILE_TYPES, FILE_TYPES, assigneeIds, type FileType, type Task } from '@/lib/types'
 import { acceptFor, fileMatches } from '@/lib/fileTypes'
 import { DuePicker } from './DuePicker'
+import { FolderPicker } from './FolderField'
 import {
-  DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useDecideExtension, useDeliverables, useExtensions,
+  DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useAddPcloudPlaces, useDecideExtension, useDeliverables, useExtensions,
   useRemoveDeliverable, useRequestExtension, useSetExtensionDate, type DeliverableKind,
 } from './workApi'
 
@@ -168,6 +169,8 @@ export function Deliverables({ task }: { task: Task }) {
   const { data: items = [] } = useDeliverables(task.id)
   const add = useAddDeliverable(task.id)
   const remove = useRemoveDeliverable(task.id)
+  const addPlaces = useAddPcloudPlaces(task.id)
+  const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const [link, setLink] = useState('')
@@ -229,6 +232,7 @@ export function Deliverables({ task }: { task: Task }) {
               <input ref={fileRef} type="file" multiple accept={acceptFor(types)} hidden onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
               {(!types.length || types.includes('image')) && <Button onClick={() => camRef.current?.click()} disabled={add.isPending}><Camera /> {t('task.takePhoto')}</Button>}
               <Button onClick={() => fileRef.current?.click()} disabled={add.isPending}><FileUp /> {t('task.uploadFile')}</Button>
+              <Button onClick={() => setPicking(true)} disabled={addPlaces.isPending}><FolderSearch /> {t('handin.choose')}</Button>
             </div>
           )}
           {needs.includes('file') && (
@@ -257,6 +261,11 @@ export function Deliverables({ task }: { task: Task }) {
           )}
         </div>
       )}
+      <FolderPicker open={picking} onOpenChange={setPicking} allowFiles
+        onPick={({ folder, files }) => addPlaces.mutate([
+          ...(folder ? [{ id: folder.id ?? 0, folder: true, path: folder.path, name: folder.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || folder.path }] : []),
+          ...files.map((f) => ({ id: f.file_id, folder: false, path: f.path, name: f.name, ext: f.ext, size: f.size })),
+        ])} />
     </section>
   )
 }

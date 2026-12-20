@@ -130,6 +130,22 @@ export function useAddDeliverable(taskId: string) {
   })
 }
 
+/** pCloud folders / files picked in the delivery box: kept as 'file' deliverables, each one removable again. */
+export function useAddPcloudPlaces(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (items: HandInItem[]) => {
+      const { data: u } = await supabase.auth.getUser()
+      const have = ok(await supabase.from('task_deliverables').select('pcloud_id,pcloud_is_folder').eq('task_id', taskId).not('pcloud_id', 'is', null)) as { pcloud_id: number; pcloud_is_folder: boolean }[]
+      const rows = items.filter((i) => !have.some((h) => Number(h.pcloud_id) === i.id && h.pcloud_is_folder === i.folder))
+        .map((i) => ({ task_id: taskId, kind: 'file', pcloud_id: i.id, pcloud_is_folder: i.folder, path: i.path, name: i.name || null, ext: i.ext?.toLowerCase() || null, size: i.size ?? null, created_by: u.user?.id }))
+      if (rows.length) ok(await supabase.from('task_deliverables').insert(rows))
+    },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
 export function useRemoveDeliverable(taskId: string) {
   const refresh = useRefresh()
   return useMutation({
