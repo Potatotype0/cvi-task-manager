@@ -1,13 +1,12 @@
 import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
 import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, PRIORITY_STYLE, projectTint, StatusIcon } from '@/components/ui/bits'
-import { useMe } from '@/features/auth/AuthProvider'
 import { TaskUnread } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { dueLabel, todayISO } from '@/lib/dates'
 import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
-import { useTask, useUpdateTask } from './api'
+import { useTask } from './api'
 
 export function DueChip({ due, done, className }: { due: string | null; done?: boolean; className?: string }) {
   const { locale } = useT()
@@ -58,27 +57,18 @@ export function TaskMeta({ task, project, showProject = true }: { task: Task; pr
   )
 }
 
-/** One line in My Tasks. Tap to open; the circle marks it done (or sends it for review). */
+/** One line in My Tasks. Tap to open; the circle only shows the status. */
 export function TaskRow({ task, project, onOpen, changesRequested }: { task: Task; project?: Project; onOpen: () => void; changesRequested?: boolean }) {
   const { t } = useT()
-  const me = useMe()
   const { byId } = usePeople()
-  const update = useUpdateTask()
   const { data: parent } = useTask(task.parent_id)
   const done = task.status === 'done'
-  const mine = assigneeIds(task).includes(me.id)
-
-  // "Done" sends for review when the task needs approval.
-  const finish = () => update.mutate({ id: task.id, patch: { status: task.approval_required && task.reviewer_id !== me.id ? 'in_review' : 'done' } })
-  const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn() }
 
   return (
     <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       className="relative flex min-h-[56px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2 hover:bg-raised focus-visible:bg-raised">
-      <button aria-label={t('task.markDone')} onClick={stop(done ? () => update.mutate({ id: task.id, patch: { status: 'todo' } }) : finish)}
-        disabled={!mine && !done} className="press shrink-0 rounded-full">
-        <StatusIcon status={task.status} size={20} />
-      </button>
+      {/* Only shows the status: finishing and sending for review happen inside the task, so the delivery box is never skipped. */}
+      <span className="shrink-0"><StatusIcon status={task.status} size={20} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-2">
           <TaskUnread taskId={task.id} />
