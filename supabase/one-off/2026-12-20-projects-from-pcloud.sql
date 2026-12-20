@@ -1,0 +1,143 @@
+-- 2026-12-20: every project folder on pCloud (P:\CVI) into the app's Projects.
+-- ADD ONLY. Nothing is deleted or overwritten:
+--   * a project whose code is already in the app is skipped (on conflict do nothing);
+--   * folder_path is filled only on projects that have none yet.
+-- Safe to run more than once. Run it in the Supabase SQL editor (staging). Never run setup-all.sql.
+-- Folders found: 115. Not in the 14 Dec restore list: 51.
+
+begin;
+
+create temp table pcloud_projects (code text primary key, name text, type public.project_type, folder text) on commit drop;
+insert into pcloud_projects (code, name, type, folder) values
+  ('003-RES-KSH', 'Kafeel Student Housing', 'residential', 'P:\CVI\#2 Residential\003-RES-KSH-KAFEEL STUDENT HOUSING'),
+  ('004-RES-ZRC', 'Al Zareef RC', 'residential', 'P:\CVI\#2 Residential\004-RES-ZRC-AL ZAREEF RC'),
+  ('006-RES-FTW', 'Al Fayha Towers RC', 'residential', 'P:\CVI\#2 Residential\006-RES-FTW-AL FAYHA TOWERS RC'),
+  ('008-RES-BNJ', 'Budoor Al Najaf RC', 'residential', 'P:\CVI\#2 Residential\008-RES-BNJ-BUDOOR AL NAJAF RC'),
+  ('009-RES-BBG', 'Budoor Baghdad RC', 'residential', 'P:\CVI\#2 Residential\009-RES-BBG-BUDOOR BAGHDAD RC'),
+  ('010-RES-GHK', 'Ghadeer Karbala', 'residential', 'P:\CVI\#2 Residential\010-RES-GHK-GHADEER KARBALA'),
+  ('013-RES-AGT', 'Al Ghadeer Towers', 'residential', 'P:\CVI\#2 Residential\013-RES-AGT-AL GHADEER TOWERS'),
+  ('014-RES-IHS', 'Imam Hassan', 'residential', 'P:\CVI\#2 Residential\014-RES-IHS-IMAM HASSAN'),
+  ('015-RES-SRC', 'Al Sadiq RC', 'residential', 'P:\CVI\#2 Residential\015-RES-SRC-AL SADIQ RC'),
+  ('023-RES-AGP', 'Al Ghadeer Parking', 'residential', 'P:\CVI\#2 Residential\023-RES-AGP-AL_GHADEER PARKING'),
+  ('025-RES-BKC', 'Budoor Karbala Complex', 'residential', 'P:\CVI\#2 Residential\025-RES-BKC-BUDOOR KARBALA COMPLEX'),
+  ('027-RES-KRC', 'Kufa Residential Complex', 'residential', 'P:\CVI\#2 Residential\027-RES-KRC-KUFA RESIDENTIAL COMPLEX'),
+  ('028-RES-MHR', 'Al Murtada Horizon Residential (duwain)', 'residential', 'P:\CVI\#2 Residential\028-RES-MHR-AL MURTADA HORIZON RESIDENTIAL (Duwain)'),
+  ('029-RES-ATC', 'Alsadr Tower Complex', 'residential', 'P:\CVI\#2 Residential\029-RES-ATC-ALSADR TOWER COMPLEX'),
+  ('031-RES-MRC', 'Almurtda 2 Residential Complex', 'residential', 'P:\CVI\#2 Residential\031-RES-MRC-ALMURTDA 2 RESIDENTIAL COMPLEX'),
+  ('048-RES-MUL', 'Multistory Building', 'residential', 'P:\CVI\#2 Residential\048-RES-MUL-MULTISTORY BUILDING'),
+  ('050-RES-TEE', 'Teebat Karbala', 'residential', 'P:\CVI\#2 Residential\050-RES-TEE-TEEBAT KARBALA'),
+  ('053-RES-ARA', 'Al Arasat Building', 'residential', 'P:\CVI\#2 Residential\053-RES-ARA-AL ARASAT BUILDING'),
+  ('059-RES-RAD', 'Al-Radhwaniya Complex1', 'residential', 'P:\CVI\#2 Residential\059-RES-RAD-AL-RADHWANIYA COMPLEX1'),
+  ('060-RES-SAH', 'Al Sahla Complex', 'residential', 'P:\CVI\#2 Residential\060-RES-SAH-AL SAHLA COMPLEX'),
+  ('063-RES-GHA', 'Al Ghadeer Residential Complex', 'residential', 'P:\CVI\#2 Residential\063-RES-GHA-AL GHADEER RESIDENTIAL COMPLEX'),
+  ('064-RES-QAS', 'Al Qasim Residential Complex', 'residential', 'P:\CVI\#2 Residential\064-RES-QAS-AL QASIM RESIDENTIAL COMPLEX'),
+  ('065-RES-BAI', 'Baiji Residential Complex1', 'residential', 'P:\CVI\#2 Residential\065-RES-BAI-BAIJI RESIDENTIAL COMPLEX1'),
+  ('067-RES-TSB', 'Two-Story Bridge Vertical Complex', 'residential', 'P:\CVI\#2 Residential\067-RES-TSB-TWO-STORY BRIDGE VERTICAL COMPLEX'),
+  ('070-RES-TNJ', 'Teba Al Najaf RC', 'residential', 'P:\CVI\#2 Residential\070-RES-TNJ-TEBA AL_NAJAF RC'),
+  ('099-RES-ARC', 'Amara Residentail Complex', 'residential', 'P:\CVI\#2 Residential\099-RES-ARC-AMARA RESIDENTAIL COMPLEX'),
+  ('104-RES-GLA', 'Garden Library', 'residential', 'P:\CVI\#2 Residential\104-RES-GLA-GARDEN LIBRARY'),
+  ('109-RES-DBR', 'Downtown Baghdad RC', 'residential', 'P:\CVI\#2 Residential\109-RES-DBR-DOWNTOWN BAGHDAD RC'),
+  ('114-RES-KAF', 'Karbala Farm', 'residential', 'P:\CVI\#2 Residential\Farms\114-RES-KAF-KARBALA FARM'),
+  ('020-RES-HAV', 'Haji Abbas Villa', 'residential', 'P:\CVI\#2 Residential\Villas\020-RES-HAV-HAJI ABBAS VILLA'),
+  ('032-RES-MMB', 'Mohammed Meitham Building', 'residential', 'P:\CVI\#2 Residential\Villas\032-RES-MMB-MOHAMMED MEITHAM BUILDING'),
+  ('033-RES-SSM', 'Shekh Sami Al Masoudy', 'residential', 'P:\CVI\#2 Residential\Villas\033-RES-SSM-SHEKH SAMI AL MASOUDY'),
+  ('034-RES-AJV', 'Abu Jafer Villa', 'residential', 'P:\CVI\#2 Residential\Villas\034-RES-AJV-ABU JAFER VILLA'),
+  ('035-RES-AAG', 'Ahmad Asad Garden', 'residential', 'P:\CVI\#2 Residential\Villas\035-RES-AAG-AHMAD ASAD GARDEN'),
+  ('036-RES-HMA', 'Haj Mohammad Villa', 'residential', 'P:\CVI\#2 Residential\Villas\036-RES-HMA-HAJ MOHAMMAD VILLA'),
+  ('037-RES-MAV', 'Mohammad Amer Villa', 'residential', 'P:\CVI\#2 Residential\Villas\037-RES-MAV-MOHAMMAD AMER VILLA'),
+  ('038-RES-HSO', 'Hassanein Office', 'residential', 'P:\CVI\#2 Residential\Villas\038-RES-HSO-HASSANEIN OFFICE'),
+  ('039-RES-BDR', 'Boy Dressing Room', 'residential', 'P:\CVI\#2 Residential\Villas\039-RES-BDR-BOY DRESSING ROOM'),
+  ('040-RES-AFV', 'Abdallah Father Villa 292', 'residential', 'P:\CVI\#2 Residential\Villas\040-RES-AFV-ABDALLAH FATHER VILLA 292'),
+  ('041-RES-HPF', 'Ahl Al Rasul Mosque', 'residential', 'P:\CVI\#2 Residential\Villas\041-RES-HPF-AHL AL RASUL MOSQUE'),
+  ('042-RES-X', '103-10 X 30', 'residential', 'P:\CVI\#2 Residential\Villas\042-RES-X-103-10 X 30'),
+  ('043-RES-X', '201-20 X 15', 'residential', 'P:\CVI\#2 Residential\Villas\043-RES-X-201-20 X 15'),
+  ('044-RES-X', '332', 'residential', 'P:\CVI\#2 Residential\Villas\044-RES-X-332'),
+  ('045-RES-HAH', 'Han-Al Hanana 500', 'residential', 'P:\CVI\#2 Residential\Villas\045-RES-HAH-HAN-AL HANANA 500'),
+  ('047-RES-DAV', 'Dr Aamer Villa', 'residential', 'P:\CVI\#2 Residential\Villas\047-RES-DAV-DR AAMER VILLA'),
+  ('054-RES-BIJ', 'Bayt Imam Al-Jami'', Hajj Numan', 'residential', 'P:\CVI\#2 Residential\Villas\054-RES-BIJ-BAYT IMAM AL-JAMI'', HAJJ NUMAN'),
+  ('055-RES-BMH', 'The Bank Manager''s House', 'residential', 'P:\CVI\#2 Residential\Villas\055-RES-BMH-THE BANK MANAGER''S HOUSE'),
+  ('061-RES-SAY', 'Sayyid Qasim', 'residential', 'P:\CVI\#2 Residential\Villas\061-RES-SAY-SAYYID QASIM'),
+  ('068-RES-HMV', 'Haji Maher Villa', 'residential', 'P:\CVI\#2 Residential\Villas\068-RES-HMV-HAJI MAHER VILLA'),
+  ('069-RES-AVL', 'Alhanana Villa', 'residential', 'P:\CVI\#2 Residential\Villas\069-RES-AVL-ALHANANA VILLA'),
+  ('071-RES-ZFV', 'Zulfiqar Villa', 'residential', 'P:\CVI\#2 Residential\Villas\071-RES-ZFV-ZULFIQAR VILLA'),
+  ('073-RES-MBV', 'Baqervilla', 'residential', 'P:\CVI\#2 Residential\Villas\073-RES-MBV-BAQERVILLA'),
+  ('074-RES-JDV', 'Al Jadriya Villa', 'residential', 'P:\CVI\#2 Residential\Villas\074-RES-JDV-AL JADRIYA VILLA'),
+  ('075-RES-AAH', 'Abo Ameen House', 'residential', 'P:\CVI\#2 Residential\Villas\075-RES-AAH-ABO AMEEN HOUSE'),
+  ('076-RES-MVL', '377 M Villa', 'residential', 'P:\CVI\#2 Residential\Villas\076-RES-MVL-377 M VILLA'),
+  ('077-RES-MGA', '420m2 Alghadeer', 'residential', 'P:\CVI\#2 Residential\Villas\077-RES-MGA-420M2 ALGHADEER'),
+  ('078-RES-KHM', 'Karada H20m', 'residential', 'P:\CVI\#2 Residential\Villas\078-RES-KHM-KARADA H20M'),
+  ('079-RES-MHA', 'Maitham Villa', 'residential', 'P:\CVI\#2 Residential\Villas\079-RES-MHA-MAITHAM VILLA'),
+  ('080-RES-MAR', 'Mr Ahmed Room', 'residential', 'P:\CVI\#2 Residential\Villas\080-RES-MAR-MR AHMED ROOM'),
+  ('096-RES-NVA', 'Nazemih Villa', 'residential', 'P:\CVI\#2 Residential\Villas\096-RES-NVA-NAZEMIH VILLA'),
+  ('098-RES-BAS', 'Bayt Al-Sayyid Ali ــــ Al-Nadhimiya District', 'residential', 'P:\CVI\#2 Residential\Villas\098-RES-BAS-BAYT AL-SAYYID ALI ــــ AL-NADHIMIYA DISTRICT'),
+  ('101-RES-YSH', 'Yasser''s House', 'residential', 'P:\CVI\#2 Residential\Villas\101-RES-YSH-YASSER''S HOUSE'),
+  ('102-RES-BBW', 'Budoor Baghdad Water Front 400 M', 'residential', 'P:\CVI\#2 Residential\Villas\102-RES-BBW-BUDOOR BAGHDAD WATER FRONT 400 M'),
+  ('106-RES-OVM', 'Omeed Villa', 'residential', 'P:\CVI\#2 Residential\Villas\106-RES-OVM-OMEED VILLA'),
+  ('110-RES-NHA', 'Najaf House 1', 'residential', 'P:\CVI\#2 Residential\Villas\110-RES-NHA-NAJAF HOUSE 1'),
+  ('112-RES-SHA', 'Sayid Hassanein Al Gadeer Village', 'residential', 'P:\CVI\#2 Residential\Villas\112-RES-SHA-SAYID HASSANEIN AL GADEER VILLAGE'),
+  ('001-COM-KIA', 'Karbala International Airport', 'commercial', 'P:\CVI\#3 Commercial\001-COM-KIA-KARBALA INTERNATIONAL AIRPORT'),
+  ('007-COM-BTH', 'Booth Bar', 'commercial', 'P:\CVI\#3 Commercial\007-COM-BTH-BOOTH BAR'),
+  ('021-COM-MTB', 'Maytham Al Tamar Building', 'commercial', 'P:\CVI\#3 Commercial\021-COM-MTB-MAYTHAM AL_TAMAR BUILDING'),
+  ('022-COM-BMO', 'Al Bina Al Markazy Main Office', 'commercial', 'P:\CVI\#3 Commercial\022-COM-BMO-AL BINA AL MARKAZY MAIN OFFICE'),
+  ('024-COM-CMB', 'Commercial Building', 'commercial', 'P:\CVI\#3 Commercial\024-COM-CMB-COMMERCIAL BUILDING'),
+  ('030-COM-AAB', 'Albinaa Almarkazy Booth Design', 'commercial', 'P:\CVI\#3 Commercial\030-COM-AAB-ALBINAA ALMARKAZY BOOTH DESIGN'),
+  ('046-COM-RES', '606 Restaurant', 'commercial', 'P:\CVI\#3 Commercial\046-COM-RES-606 RESTAURANT'),
+  ('049-COM-OFF', 'Office', 'commercial', 'P:\CVI\#3 Commercial\049-COM-OFF-OFFICE'),
+  ('052-COM-BUD', 'Budoor Zoo', 'commercial', 'P:\CVI\#3 Commercial\052-COM-BUD-BUDOOR ZOO'),
+  ('072-COM-KCS', 'Kids Clothing Store', 'commercial', 'P:\CVI\#3 Commercial\072-COM-KCS-KIDS CLOTHING STORE'),
+  ('103-COM-AMS', 'Al Murtada Sale Center', 'commercial', 'P:\CVI\#3 Commercial\103-COM-AMS-AL MURTADA SALE CENTER'),
+  ('105-COM-MBA', 'Managment Budoor Alnajaf', 'commercial', 'P:\CVI\#3 Commercial\105-COM-MBA-MANAGMENT BUDOOR ALNAJAF'),
+  ('107-COM-KRR', 'Kadhimiya Recreational Resort', 'commercial', 'P:\CVI\#3 Commercial\107-COM-KRR-KADHIMIYA RECREATIONAL RESORT'),
+  ('108-COM-MHN', 'Mall & Hotael Alnajaf', 'commercial', 'P:\CVI\#3 Commercial\108-COM-MHN-MALL & HOTAEL ALNAJAF'),
+  ('111-COM-OTA', 'One Thousand and One Nights', 'commercial', 'P:\CVI\#3 Commercial\111-COM-OTA-ONE THOUSAND AND ONE NIGHTS'),
+  ('002-IND-DWF', 'Al Diyad Water Factory', 'industrial', 'P:\CVI\#4 Industrial\002-IND-DWF-AL DIYAD WATER FACTORY'),
+  ('016-IND-HWF', 'Alhawra Factory', 'industrial', 'P:\CVI\#4 Industrial\016-IND-HWF-ALHAWRA FACTORY'),
+  ('017-IND-BMW', 'Al Bina Almarkazy Workshop', 'industrial', 'P:\CVI\#4 Industrial\017-IND-BMW-AL BINA ALMARKAZY WORKSHOP'),
+  ('018-IND-DIC', 'Delta Industrial City', 'industrial', 'P:\CVI\#4 Industrial\018-IND-DIC-DELTA INDUSTRIAL CITY'),
+  ('019-IND-GLC', 'Glass Factory', 'industrial', 'P:\CVI\#4 Industrial\019-IND-GLC-GLASS FACTORY'),
+  ('026-IND-CFF', 'Cattle Feedlot Facility', 'industrial', 'P:\CVI\#4 Industrial\026-IND-CFF-CATTLE FEEDLOT FACILITY'),
+  ('066-IND-MIC', 'Medical Industrial Complex', 'industrial', 'P:\CVI\#4 Industrial\066-IND-MIC-MEDICAL INDUSTRIAL COMPLEX'),
+  ('094-IND-QTE', 'Qataran Energy', 'industrial', 'P:\CVI\#4 Industrial\094-IND-QTE-QATARAN ENERGY'),
+  ('097-NIC', 'Najaf Industrial City', 'industrial', 'P:\CVI\#4 Industrial\097-NIC-NAJAF INDUSTRIAL CITY'),
+  ('005-SER-AHM', 'Amal Alhayat Medical', 'services', 'P:\CVI\#5 Services\005-SER-AHM-AMAL ALHAYAT MEDICAL'),
+  ('011-SER-7CS', 'Se7en Castles School', 'services', 'P:\CVI\#5 Services\011-SER-7CS-SE7EN CASTLES SCHOOL'),
+  ('012-SER-AMP', 'Al Masoudi Park', 'services', 'P:\CVI\#5 Services\012-SER-AMP-AL MASOUDI PARK'),
+  ('051-SER-SLT', 'Southern Link Tunnel', 'services', 'P:\CVI\#5 Services\051-SER-SLT-SOUTHERN LINK TUNNEL'),
+  ('062-SER-MRW', 'Mabna Ri''asat Al-Wuzara', 'services', 'P:\CVI\#5 Services\062-SER-MRW-MABNA RI''ASAT AL-WUZARA'),
+  ('095-SER-AKS', 'Al Kadhimiya Shrine Clinic', 'services', 'P:\CVI\#5 Services\095-SER-AKS-AL KADHIMIYA SHRINE CLINIC'),
+  ('113-SER-AHP', 'Al-Hilla Pedestrian Bridge', 'services', 'P:\CVI\#5 Services\113-SER-AHP-AL-HILLA PEDESTRIAN BRIDGE'),
+  ('056-SER-IAM', 'Imam Ali Mosque - Al Adl District', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\056-SER-IAM-IMAM ALI MOSQUE - AL ADL DISTRICT'),
+  ('057-SER-HNM', 'Al-Haj Naaman Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\057-SER-HNM-AL-HAJ NAAMAN MOSQUE'),
+  ('058-SER-HOM', 'Husseiniya of the Martyrs of Al-Adl District', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\058-SER-HOM-HUSSEINIYA OF THE MARTYRS OF AL-ADL DISTRICT'),
+  ('081-SER-HAN', 'Hawza Al Najaf', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\081-SER-HAN-HAWZA AL NAJAF'),
+  ('082-SER-KBH', 'Karbala Husseiniya', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\082-SER-KBH-KARBALA HUSSEINIYA'),
+  ('083-SER-KHH', 'Karbala Al-Hurr Husseiniya', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\083-SER-KHH-KARBALA AL-HURR HUSSEINIYA'),
+  ('084-SER-KPA', 'Karbala Procession', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\084-SER-KPA-KARBALA PROCESSION'),
+  ('085-SER-KHI', 'Karbala Husseiniya 1000m²', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\085-SER-KHI-KARBALA HUSSEINIYA 1000M²'),
+  ('086-SER-AHH', 'Al Hashimiya Husaynia', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\086-SER-AHH-AL HASHIMIYA HUSAYNIA'),
+  ('087-SER-AAM', 'Ahl Albayt Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\087-SER-AAM-AHL ALBAYT MOSQUE'),
+  ('088-SER-AML', 'Aljid Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\088-SER-AML-ALJID MOSQUE'),
+  ('089-SER-MBM', 'Al Mubarqa Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\089-SER-MBM-AL MUBARQA MOSQUE'),
+  ('090-SER-MHM', 'Al Muhsin Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\090-SER-MHM-AL MUHSIN MOSQUE'),
+  ('091-SER-AAR', 'Aal Al-Rasool Mosque – Al-Qahira District', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\091-SER-AAR-AAL AL-RASOOL MOSQUE – Al-Qahira District'),
+  ('092-SER-SMS', 'Shrine of Imam Al-Mahdi and Imam Al-Sadiq', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\092-SER-SMS-SHRINE OF IMAM AL-MAHDI AND IMAM AL-SADIQ'),
+  ('093-SER-AGM', 'Al-Ghadeer Mosque', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\093-SER-AGM-AL-GHADEER MOSQUE'),
+  ('097-SER-IHM', 'Imam Hassan Mousqe', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\097-SER-IHM-IMAM HASSAN MOUSQE'),
+  ('100-SER-HSH', 'Hussainiya Sayid Hussain', 'services', 'P:\CVI\#5 Services\Mosques and Hussainiyas\100-SER-HSH-HUSSAINIYA SAYID HUSSAIN');
+
+-- 1) New projects (code not in the app yet).
+insert into public.projects (code, name, type, status, folder_path)
+select code, name, type, 'active', folder from pcloud_projects
+on conflict (code) do nothing;
+
+-- 2) Projects already in the app: point them at their pCloud folder, only where none is set.
+update public.projects p set folder_path = pp.folder
+from pcloud_projects pp
+where p.code = pp.code and coalesce(trim(p.folder_path), '') = '';
+
+-- 3) Check: how many pCloud folders now have a project in the app (should equal the folder count).
+select (select count(*) from pcloud_projects) as folders,
+       (select count(*) from pcloud_projects pp join public.projects p on p.code = pp.code) as in_app,
+       (select count(*) from public.projects where deleted_at is null) as all_projects;
+
+commit;
