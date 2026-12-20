@@ -6,3 +6,5 @@ dist
 test-results
 playwright-report
 tsconfig.tsbuildinfo
+
+supabase/one-off/*-namer-token.sql
