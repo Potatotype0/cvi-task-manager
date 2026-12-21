@@ -1,3 +1,5 @@
+import { isPdf, shrinkPdf } from './shrinkPdf'
+
 /**
  * Photos from phone cameras are shrunk before upload; the free plan has 1 GB of files.
  * 1600 px at 78% quality (owner's call 2026-12-15): a 12 MP phone photo goes from ~4-6 MB
@@ -38,19 +40,19 @@ export async function shrinkImage(file: File): Promise<File> {
   }
 }
 
-/** Shrink photos, then refuse anything still over 10 MB (link big drawings instead). */
+/** Shrink photos and PDFs, then refuse anything still over 10 MB (link big drawings instead). */
 export async function prepareUpload(file: File): Promise<File> {
-  const ready = await shrinkImage(file)
+  const ready = isPdf(file) ? await shrinkPdf(file) : await shrinkImage(file)
   if (ready.size > MAX_UPLOAD_BYTES) throw new Error('FILE_TOO_BIG')
   return ready
 }
 
 /**
  * Keep the files that can be uploaded; name the others right away instead of failing later.
- * Photos are let through (they are shrunk first); anything else over 10 MB is refused.
+ * Photos and PDFs are let through (they are shrunk first); anything else over 10 MB is refused.
  */
 export function keepUploadable(files: File[], onRefused: (names: string[]) => void): File[] {
-  const big = files.filter((f) => !f.type.startsWith('image/') && f.size > MAX_UPLOAD_BYTES)
+  const big = files.filter((f) => !f.type.startsWith('image/') && !isPdf(f) && f.size > MAX_UPLOAD_BYTES)
   if (big.length) onRefused(big.map((f) => f.name))
   return files.filter((f) => !big.includes(f))
 }
