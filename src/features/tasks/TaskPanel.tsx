@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Undo2, UserRoundPen } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, ChevronDown, CircleDot, ClipboardCheck, Clock, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, Send, Tag, Trash2, Undo2, UserRound, UserRoundPen, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -16,10 +16,11 @@ import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useCompanies } from '@/features/companies/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatDue } from '@/lib/dates'
+import { formatDateTime, formatDue, TIME_ZONE } from '@/lib/dates'
+import { describeActivity, dayHeading, type Icon, type Tone } from './activityText'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
-import { assigneeIds, ownerIds, taskKey, type Activity, type Profile, type Task } from '@/lib/types'
+import { assigneeIds, ownerIds, taskKey, type Profile, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInSummary } from './HandIn'
@@ -543,45 +544,64 @@ function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpe
   )
 }
 
+const ACTIVITY_ICON: Record<Icon, LucideIcon> = {
+  create: Plus, person: UserRound, status: CircleDot, date: CalendarClock, review: ClipboardCheck,
+  time: Clock, tag: Tag, edit: Pencil, trash: Trash2, chat: MessageCircle,
+}
+const ACTIVITY_TONE: Record<Tone, string> = {
+  neutral: 'bg-chip text-muted',
+  good: 'bg-accent-soft text-accent-ink',
+  info: 'bg-info-soft text-info',
+  warn: 'bg-gold text-gold-fg',
+  bad: 'bg-danger/10 text-danger',
+}
+
 function ActivityList({ taskId }: { taskId: string }) {
   const { t, locale, pick } = useT()
   const { data: items = [] } = useActivity(taskId)
+  const { data: reviews = [] } = useReviews(taskId)
   const { byId, deptById } = usePeople()
 
-  const value = (a: Activity) => {
-    const v = a.new_value
-    if (v == null) return null
-    switch (a.field) {
-      case 'status': return t(`status.${v}`)
-      case 'priority': return t(`priority.${v}`)
-      case 'reviewer_id': return byId.get(v)?.full_name ?? null
-      case 'department_id': return pick(deptById.get(v))
-      case 'due_date': case 'start_date': case 'estimate_hours': case 'title': return v
-      default: return null
-    }
-  }
-  const line = (a: Activity) => {
-    if (a.action === 'assigned' || a.action === 'unassigned') {
-      return t(`activity.${a.action}`, { name: byId.get(a.new_value ?? a.old_value ?? '')?.full_name ?? '—' })
-    }
-    if (a.action === 'reviewed') return t(`activity.reviewed_${a.new_value}`)
-    if (a.action === 'changed') {
-      const field = t(`activity.fields.${a.field}`)
-      const v = value(a)
-      return v ? t('activity.changedTo', { field, value: v }) : t('activity.changed', { field })
-    }
-    return t(`activity.${a.action}`)
-  }
+  const views = describeActivity(items, {
+    t: (k, v) => t(k, v), lang: locale, reviews,
+    person: (id) => (id ? byId.get(id)?.full_name : null) ?? '—',
+    department: (id) => pick(deptById.get(id)) ?? '—',
+  })
+  if (!views.length) return <p className="py-6 text-center text-sm text-muted">{t('activity.empty_task')}</p>
 
+  let lastDay = ''
   return (
-    <ol className="relative flex flex-col gap-4 before:absolute before:inset-y-2 before:start-[11px] before:w-px before:bg-border">
-      {items.map((a) => (
-        <li key={a.id} className="relative flex items-start gap-3 text-sm">
-          <Avatar person={byId.get(a.actor_id ?? '')} size={22} />
-          <span className="flex-1 leading-6"><span className="font-medium">{byId.get(a.actor_id ?? '')?.full_name ?? '—'}</span> <span className="bidi text-muted">{line(a)}</span></span>
-          <span className="shrink-0 pt-0.5 text-xs text-subtle">{formatDateTime(a.created_at, locale)}</span>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-1">
+      {views.map((a) => {
+        const day = dayHeading(a.at, { t, lang: locale })
+        const head = day !== lastDay
+        lastDay = day
+        const Icon = ACTIVITY_ICON[a.icon]
+        const who = byId.get(a.actorId ?? '')
+        return (
+          <div key={a.id}>
+            {head && <h4 className="mb-2 mt-4 text-xs font-semibold text-subtle first:mt-0">{day}</h4>}
+            <div className="flex items-start gap-3 rounded-md px-1 py-2">
+              <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full', ACTIVITY_TONE[a.tone])}><Icon className="size-3.5" /></span>
+              <div className="min-w-0 flex-1 text-sm leading-6">
+                <p><span className="font-semibold">{who?.full_name ?? '—'}</span> <span className="bidi">{a.text}</span></p>
+                {(a.from || a.to) && (
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                    {a.from && <span className="rounded-sm bg-chip px-2 py-0.5 text-muted line-through decoration-subtle">{a.from}</span>}
+                    {a.from && a.to && <ArrowRight className="size-3 text-subtle rtl:rotate-180" />}
+                    {a.to && <span className="rounded-sm bg-chip px-2 py-0.5 font-semibold">{a.to}</span>}
+                  </p>
+                )}
+                {a.note && <p className="bidi mt-1.5 rounded-md border-s-2 border-danger bg-raised px-3 py-2 text-sm">{a.note}</p>}
+              </div>
+              <span className="shrink-0 pt-1 text-xs text-subtle" dir="ltr">{timeOnly(a.at, locale)}</span>
+            </div>
+          </div>
+        )
+      })}
+    </div>
   )
 }
+
+const timeOnly = (ts: string, locale: 'ar' | 'en') =>
+  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(ts))
