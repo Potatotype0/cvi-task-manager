@@ -13,7 +13,7 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useCompanies } from '@/features/companies/api'
 import { useProjects } from '@/features/projects/api'
-import { PeoplePicker } from '@/features/tasks/pickers'
+import { PeoplePicker, ProjectSearchPicker } from '@/features/tasks/pickers'
 import { DueInput } from '@/features/tasks/TaskWork'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
@@ -222,17 +222,9 @@ function ApplyPresetDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             </Select>
           </Field>
           <Field label={t('presets.forWhat')}>
-            <Select value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">{t('drafts.loose')}</option>
-              <optgroup label={t('nav.projects')}>
-                {projects.filter((p) => !p.archived_at && !p.deleted_at).map((p) => <option key={p.id} value={`p:${p.id}`}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
-              </optgroup>
-              {companies.length > 0 && (
-                <optgroup label={t('nav.companies')}>
-                  {companies.filter((c) => !c.archived_at).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.name}</option>)}
-                </optgroup>
-              )}
-            </Select>
+            <ProjectSearchPicker value={target} onChange={setTarget} placeholder={t('drafts.loose')} label={t('presets.forWhat')}
+              projects={projects.filter((p) => !p.archived_at && !p.deleted_at).map((p) => ({ ...p, id: `p:${p.id}` }))}
+              more={{ title: t('nav.companies'), items: companies.filter((c) => !c.archived_at).map((c) => ({ id: `c:${c.id}`, name: c.name })) }} />
           </Field>
           <p className="text-xs text-muted">{t('presets.applyHint')}</p>
         </div>

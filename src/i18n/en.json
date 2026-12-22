@@ -138,6 +138,10 @@
     "reviewOnTodayLink": "Open Today"
   },
   "projects": {
+    "numberAsc": "Low to high",
+    "numberDesc": "High to low",
+    "sortNumberHint": "Order projects by number",
+    "noneFound": "No project with this name or number",
     "title": "Projects",
     "new": "New project",
     "empty": "No projects yet",

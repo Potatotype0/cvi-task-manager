@@ -21,7 +21,7 @@ import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, managesProject } from '@/lib/permissions'
 import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
 import { uploadAttachments, useCreateTask } from './api'
-import { PeopleChips } from './pickers'
+import { PeopleChips, ProjectSearchPicker } from './pickers'
 import { cleanParts } from './partsLogic'
 import { StepLists } from './Checklist'
 import { stepsToSave, type Step } from './checklistLogic'
@@ -222,17 +222,14 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             onRemove={(s) => setSteps((old) => old.filter((x) => x.id !== s.id))} />
         </div>
         <Field label={t('task.project')}>
-          <Select value={projectId ?? ''} onChange={(e) => {
-            const id = e.target.value || null
+          <ProjectSearchPicker value={projectId ?? ''} projects={usable} placeholder={t('task.noProject')} label={t('task.project')} onChange={(v) => {
+            const id = v || null
             setProjectId(id)
             if (!folderTyped) {
               setFolder(projects.find((p) => p.id === id)?.folder_path ?? '')
               setFolderId(projects.find((p) => p.id === id)?.folder_id ?? null)
             }
-          }}>
-            <option value="">{t('task.noProject')}</option>
-            {usable.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
-          </Select>
+          }} />
         </Field>
         {companies.length > 0 && (
           <Field label={t('companies.field')}>

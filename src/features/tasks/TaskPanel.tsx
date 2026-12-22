@@ -33,7 +33,7 @@ import { TaskWhere } from './TaskWhere'
 import { undoable } from '@/components/UndoToast'
 import { useRounds } from '@/features/projects/lifecycleApi'
 import { Files } from './Files'
-import { PeoplePicker, PriorityPicker, StatusPicker } from './pickers'
+import { PeoplePicker, PriorityPicker, ProjectSearchPicker, StatusPicker } from './pickers'
 import { RichText } from './RichText'
 
 /** Open a task in the side panel from anywhere (?task=<id>). */
@@ -483,11 +483,9 @@ function ProjectField({ task, disabled, onChange }: { task: Task; disabled: bool
   const { t } = useT()
   const { data: projects = [] } = useProjects()
   return (
-    <select value={task.project_id ?? ''} disabled={disabled} className={selectCls}
-      onChange={(e) => onChange({ project_id: e.target.value || null, phase_id: null, column_id: null })}>
-      <option value="">{t('task.noProject')}</option>
-      {projects.filter((p) => !p.archived_at || p.id === task.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </select>
+    <ProjectSearchPicker value={task.project_id ?? ''} disabled={disabled} placeholder={t('task.noProject')} label={t('task.project')}
+      projects={projects.filter((p) => !p.archived_at || p.id === task.project_id)}
+      onChange={(id) => { if (id !== (task.project_id ?? '')) onChange({ project_id: id || null, phase_id: null, column_id: null }) }} />
   )
 }
 

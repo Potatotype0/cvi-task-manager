@@ -13,6 +13,8 @@ import { canCreateProject } from '@/lib/permissions'
 import type { Project, ProjectStatus } from '@/lib/types'
 import { type ProjectCount, useProjectCounts, useProjects } from './api'
 import { useStalled } from './lifecycleApi'
+import { findProjects, sortProjects, useProjectDir } from './projectOrder'
+import { ProjectDirButton } from '@/features/tasks/pickers'
 import { ProjectDialog } from './ProjectDialog'
 
 type Filter = 'all' | ProjectStatus
@@ -44,10 +46,10 @@ export function ProjectsPage() {
   const scope = mgr ? (params.get('scope') ?? 'mine') : 'all'
   const [q, setQ] = useState('')
   const urgent = params.get('sort') === 'urgent'
-  const qs = q.trim().toLowerCase()
-  const all = (projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed'))
-    && (scope === 'all' || isMine(me, p, pins))
-    && (!qs || p.name.toLowerCase().includes(qs) || (p.code ?? '').toLowerCase().includes(qs) || (p.client_name ?? '').toLowerCase().includes(qs)))
+  const [dir] = useProjectDir()
+  const qs = q.trim()
+  const all = findProjects(sortProjects((projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed'))
+    && (scope === 'all' || isMine(me, p, pins))), dir), qs)
   // Most urgent first: late tasks, then stalled, then the rest.
   const rank = (p: Project) => {
     const s = stats.get(p.id)
@@ -125,6 +127,7 @@ export function ProjectsPage() {
           </button>
         ))}
         <span className="flex-1" />
+        <ProjectDirButton className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] hover:bg-raised" />
         <button onClick={() => setParam('sort', urgent ? '' : 'urgent')} aria-pressed={urgent}
           className={cn('flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]', urgent ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-surface hover:bg-raised')}>
           <ArrowDownWideNarrow className="size-4" />{t('projects.urgentFirst')}

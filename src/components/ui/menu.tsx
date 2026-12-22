@@ -33,14 +33,16 @@ export function MenuItem({ children, onSelect, danger, active }: { children: Rea
 
 export const MenuSeparator = () => <DM.Separator className="my-1 h-px bg-border" />
 
-export function Popover({ trigger, children, open, onOpenChange, className, align = 'start' }: {
+export function Popover({ trigger, children, open, onOpenChange, className, align = 'start', modal, onOpenAutoFocus }: {
   trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (o: boolean) => void; className?: string; align?: 'start' | 'end'
+  /** Needed for a long list opened from inside a dialog: the dialog blocks scrolling outside itself. */
+  modal?: boolean; onOpenAutoFocus?: (e: Event) => void
 }) {
   return (
-    <P.Root open={open} onOpenChange={onOpenChange}>
+    <P.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <P.Trigger asChild>{trigger}</P.Trigger>
       <P.Portal>
-        <P.Content align={align} sideOffset={4} className={cn(panel, 'p-2', className)}>{children}</P.Content>
+        <P.Content align={align} sideOffset={4} collisionPadding={8} onOpenAutoFocus={onOpenAutoFocus} className={cn(panel, 'p-2', className)}>{children}</P.Content>
       </P.Portal>
     </P.Root>
   )

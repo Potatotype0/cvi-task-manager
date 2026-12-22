@@ -7,6 +7,7 @@ import { CheckCheck, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { EmptyState, Skeleton } from '@/components/ui/bits'
 import { Input, Select } from '@/components/ui/input'
+import { ProjectSearchPicker } from './pickers'
 import { usePeople } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
@@ -54,11 +55,10 @@ export function DonePage() {
           <option value="">{t('done.everyone')}</option>
           {active.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
         </Select>
-        <Select value={project} onChange={(e) => setProject(e.target.value)} className="w-auto max-w-[220px]">
-          <option value="">{t('done.allProjects')}</option>
-          <option value="none">{t('task.noProject')}</option>
-          {projects.filter((p) => !p.deleted_at).map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} · ` : ''}{p.name}</option>)}
-        </Select>
+        <div className="w-full sm:w-[260px]">
+          <ProjectSearchPicker value={project} onChange={setProject} projects={projects.filter((p) => !p.deleted_at)}
+            placeholder={t('done.allProjects')} extra={[{ id: 'none', name: t('task.noProject') }]} />
+        </div>
       </div>
       {isLoading ? <Skeleton className="h-40" /> : months.length === 0 ? <EmptyState title={t('done.empty')} /> : months.map(([month, items]) => (
         <section key={month} className="card overflow-hidden">

@@ -17,6 +17,7 @@ import { NewTaskDialog } from './NewTaskDialog'
 import { norm, parseQuickAdd, type QuickTask } from './parseQuickAdd'
 import { usePeopleGroups } from '@/features/people/teams'
 import { PeoplePicker, ProjectSearchPicker } from './pickers'
+import { findProjects, sortProjects } from '@/features/projects/projectOrder'
 import { useTaskPanel } from './TaskPanel'
 
 /** What was chosen with the buttons; it wins over what was typed. */
@@ -104,7 +105,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
     const q = norm(frag[2])
     if (frag[1] === '@') return people.filter((p) => !q || norm(p.full_name).includes(q) || p.username.includes(q)).slice(0, 6)
       .map((p) => ({ id: p.id, label: p.full_name, kind: '@' as const }))
-    return usable.filter((p) => !q || norm(p.name).includes(q) || (p.code ?? '').toLowerCase().includes(q)).slice(0, 6)
+    return findProjects(sortProjects(usable, 'asc'), frag[2]).slice(0, 6)
       .map((p) => ({ id: p.id, label: p.name, code: p.code, kind: '#' as const }))
   }, [frag?.[1], frag?.[2], people, usable]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setHi(0), [options.length])
