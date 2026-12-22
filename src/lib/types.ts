@@ -152,6 +152,9 @@ export const countOf = (rel?: { count: number }[]) => rel?.[0]?.count ?? 0
 export interface ChecklistItem {
   id: string; task_id: string; position: number; text: string; required: boolean; needs_proof: boolean
   done: boolean; done_by: string | null; done_at: string | null; proof_path: string | null
+  /** Whose step it is (null = everyone on the task), who wrote it, and where its file or folder is (0046). */
+  member_id?: string | null; created_by?: string | null
+  path?: string | null; pcloud_id?: number | null; pcloud_is_folder?: boolean
 }
 
 export interface Comment {

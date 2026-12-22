@@ -23,6 +23,8 @@ import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib
 import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips } from './pickers'
 import { cleanParts } from './partsLogic'
+import { StepLists } from './Checklist'
+import { stepsToSave, type Step } from './checklistLogic'
 import { FolderField, PcloudFileList } from './FolderField'
 import type { PickedFile } from './pcloudFilesApi'
 import { DueInput, NeedsPicker } from './TaskWork'
@@ -60,6 +62,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // Several doers: optionally give each his own part.
   const [split, setSplit] = useState(false)
   const [parts, setParts] = useState<Record<string, string>>({})
+  // The checklist, one per doer.
+  const [steps, setSteps] = useState<Step[]>([])
+  const patchStep = (s: Step, p: Partial<Step>) => setSteps((old) => old.map((x) => (x.id === s.id ? { ...x, ...p } : x)))
   const [priority, setPriority] = useState<Priority>('medium')
   const [due, setDue] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
@@ -104,6 +109,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setOwners(canBeReviewer(me) ? [me.id] : [])
     setSplit(false)
     setParts({})
+    setSteps([])
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
     setStart(null)
@@ -142,6 +148,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
       assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
       parts: split && assignees.length > 1 ? cleanParts(parts, assignees) : undefined,
+      checklist: stepsToSave(steps, assignees),
     }, {
       onSuccess: (task) => {
         if (local.length) {
@@ -165,8 +172,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       footer={<>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
         {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
-        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0}
-          title={local.length || files.length ? t('drafts.noFiles') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
+        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0 || steps.length > 0}
+          title={local.length || files.length ? t('drafts.noFiles') : steps.length ? t('drafts.noChecklist') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
         <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || startLate || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="relative" {...dropProps}>
@@ -206,6 +213,14 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             </div>
           )}
         </Field>
+        {/* Not a Field: its label would swallow clicks meant for the buttons inside. */}
+        <div>
+          <div className="mb-1.5 flex items-center gap-1 text-xs font-medium text-muted">{t('task.checklist')} <InfoTip text={t('task.checklistHint')} /></div>
+          <StepLists items={steps} doers={assignees} canAdd={() => true} canEdit={() => true} canWork={() => true}
+            onAdd={(member, text) => setSteps((old) => [...old, { id: crypto.randomUUID(), text, member_id: member }])}
+            onText={(s, text) => patchStep(s, { text })} onPlace={(s, place) => patchStep(s, place)}
+            onRemove={(s) => setSteps((old) => old.filter((x) => x.id !== s.id))} />
+        </div>
         <Field label={t('task.project')}>
           <Select value={projectId ?? ''} onChange={(e) => {
             const id = e.target.value || null

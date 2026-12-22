@@ -74,8 +74,10 @@ function FilterSelect({ value, onChange, options }: { value: string; onChange: (
   )
 }
 
-export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, startAt, viewOnly = false }: {
+export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, single = false, startAt, viewOnly = false }: {
   open: boolean; onOpenChange: (o: boolean) => void; onPick?: (r: PickResult) => void; allowFiles?: boolean
+  /** Only one file: ticking another replaces it. */
+  single?: boolean
   /** Open at this place (a file's folder, the file marked) instead of the top. */
   startAt?: PcloudPlace | null
   /** Just to look: no choosing, only Close. */
@@ -185,7 +187,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
   }
 
   const toggle = (f: PcloudFile, path = filePath(f.name)) => setPicked((m) => {
-    const n = new Map(m)
+    const n = single && !m.has(f.id) ? new Map<number, PickedFile>() : new Map(m)
     if (n.has(f.id)) n.delete(f.id)
     else n.set(f.id, { file_id: f.id, name: f.name, path, ext: f.ext, size: f.size })
     return n

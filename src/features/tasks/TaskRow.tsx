@@ -1,4 +1,4 @@
-import { CornerDownRight, MessageSquare, Paperclip } from 'lucide-react'
+import { CornerDownRight, ListChecks, MessageSquare, Paperclip } from 'lucide-react'
 import { Avatar, Code, PeopleNames, PriorityIcon, PriorityPill, PRIORITY_STYLE, projectTint, StatusIcon } from '@/components/ui/bits'
 import { TaskUnread } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
@@ -6,7 +6,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { dueLabel, isPastDue, todayISO } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
-import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
+import { assigneeIds, checklistCount, countOf, taskKey, type Project, type Task } from '@/lib/types'
 import { useTask } from './api'
 
 /** The due day; red once the deadline time has passed, and "late today" when that was today. */
@@ -45,6 +45,7 @@ export function MadeBy({ task, className }: { task: Pick<Task, 'created_by'>; cl
 export function TaskMeta({ task, project, showProject = true }: { task: Task; project?: Project; showProject?: boolean }) {
   const comments = countOf(task.comments)
   const files = countOf(task.attachments)
+  const steps = checklistCount(task)
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       {showProject && project && (
@@ -55,6 +56,7 @@ export function TaskMeta({ task, project, showProject = true }: { task: Task; pr
       )}
       <Code>{taskKey(task)}</Code>
       <MadeBy task={task} />
+      {steps && <span className="inline-flex items-center gap-1"><ListChecks className="size-3.5" /><span dir="ltr" className="font-num font-semibold">{steps}</span></span>}
       {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num font-semibold">{comments}</span></span>}
       {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num font-semibold">{files}</span></span>}
     </span>

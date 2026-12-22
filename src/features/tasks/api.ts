@@ -8,6 +8,7 @@ import { assertRoom } from './storageUsage'
 import { runOrQueue } from '@/features/offline/sync'
 import { addPcloudFiles, type PickedFile } from './pcloudFilesApi'
 import { saveParts } from './partsApi'
+import type { stepsToSave } from './checklistLogic'
 import { placeRow, recentSince } from '@/features/realtime/rowPatch'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -168,7 +169,7 @@ export interface NewTask {
   owners?: string[]
   /** A part for each doer (person id -> text), when the task is split between several. */
   parts?: Record<string, string>
-  checklist?: { text: string; required: boolean; needs_proof: boolean }[]
+  checklist?: ReturnType<typeof stepsToSave>
 }
 
 export function useCreateTask() {
@@ -181,7 +182,11 @@ export function useCreateTask() {
       if (assignees.length > 1 || owners.length) ok(await supabase.rpc('set_task_team', { p_task: task.id, p_doers: assignees, p_owners: owners }))
       // Each doer's own part (silent: they are told about the task itself). A missing 0043 must not lose the task.
       if (Object.keys(parts).length) await saveParts(task.id, parts, false).catch(() => toast.error(i18n.t('task.partsFailed')))
-      if (checklist.length) ok(await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i }))))
+      // Like the parts: a checklist that cannot be saved (0046 missing) must not lose the task.
+      if (checklist.length) {
+        const { error } = await supabase.from('checklist_items').insert(checklist.map((c, i) => ({ ...c, task_id: task.id, position: i })))
+        if (error) toast.error(i18n.t('task.checklistFailed'))
+      }
       if (pcloud_files.length) await addPcloudFiles(task.id, pcloud_files)
       return task
     },
@@ -268,7 +273,7 @@ export function useChecklistMutations(taskId: string) {
   const key = ['checklist', taskId]
   const settle = () => qc.invalidateQueries({ queryKey: key })
   const add = useMutation({
-    mutationFn: async (item: { text: string; required: boolean; needs_proof: boolean; position: number }) =>
+    mutationFn: async (item: { text: string; member_id: string | null; required: boolean; needs_proof: boolean; position: number }) =>
       ok(await supabase.from('checklist_items').insert({ ...item, task_id: taskId })),
     onError: fail, onSettled: settle,
   })

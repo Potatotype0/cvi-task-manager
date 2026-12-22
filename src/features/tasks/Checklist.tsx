@@ -1,0 +1,215 @@
+/**
+ * قائمة التحقق: a checklist for each person on the task. Every step can hold the pCloud place
+ * of its file or folder, behind a small folder button so the list stays short.
+ *   StepLists  the lists themselves (also used in the new-task window, before anything is saved)
+ *   Checklist  the section in a task's work window
+ */
+import { Check, Copy, Folder, FolderPlus, FolderSearch, Plus, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Avatar } from '@/components/ui/bits'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useMe } from '@/features/auth/AuthProvider'
+import { usePeople } from '@/features/people/api'
+import { useT } from '@/i18n'
+import { cn } from '@/lib/cn'
+import { assigneeIds, type Task } from '@/lib/types'
+import { useChecklist, useChecklistMutations } from './api'
+import { groupSteps, type Step, type StepPlace } from './checklistLogic'
+import { FolderPicker, ShowInPcloudButton, useShowInPcloud } from './FolderField'
+import { copyText } from './TaskWhere'
+
+export interface StepListsProps {
+  items: Step[]
+  doers: string[]
+  /** May this viewer add to a person's list (null = the only list when nobody is chosen yet)? */
+  canAdd: (member: string | null) => boolean
+  /** Change the words or delete. */
+  canEdit: (s: Step) => boolean
+  /** Tick, and set the pCloud place. */
+  canWork: (s: Step) => boolean
+  onAdd: (member: string | null, text: string) => void
+  /** Without it there are no tick boxes (a task not made yet). */
+  onTick?: (s: Step, done: boolean) => void
+  onText: (s: Step, text: string) => void
+  onPlace: (s: Step, place: StepPlace) => void
+  onRemove: (s: Step) => void
+}
+
+export function StepLists({ items, doers, canAdd, ...row }: StepListsProps) {
+  const { t } = useT()
+  const me = useMe()
+  const { byId } = usePeople()
+  // My own list first; a list with nothing in it shows only to someone who may add to it.
+  const groups = groupSteps(items, doers).filter((g) => g.items.length > 0 || canAdd(g.member))
+    .sort((a, b) => Number(b.member === me.id) - Number(a.member === me.id))
+  const named = doers.length > 1
+
+  return (
+    <div className="flex flex-col gap-3">
+      {groups.map((g) => (
+        <div key={g.member ?? 'shared'} className={cn(named && 'rounded-[10px] border border-border px-3 py-2', named && g.member === me.id && 'border-line bg-raised/60')}>
+          {named && (
+            <div className="flex min-h-8 items-center gap-2 text-[13px] font-medium">
+              {g.member && <Avatar person={byId.get(g.member)} size={22} />}
+              <span className="bidi truncate">{g.member ? byId.get(g.member)?.full_name ?? '—' : t('task.stepsShared')}</span>
+              {g.member === me.id && <span className="rounded-full bg-fg px-1.5 py-px text-[10px] font-semibold text-bg">{t('task.yourSteps')}</span>}
+              <span className="flex-1" />
+              {row.onTick && g.items.length > 0 && <span dir="ltr" className="font-num text-xs text-muted">{g.items.filter((i) => i.done).length}/{g.items.length}</span>}
+            </div>
+          )}
+          {g.items.length > 0 && (
+            <ul className={cn('flex flex-col', !named && 'border-t border-border/70')}>
+              {g.items.map((s) => <StepRow key={s.id} step={s} {...row} />)}
+            </ul>
+          )}
+          {canAdd(g.member) && <AddStep onAdd={(text) => row.onAdd(g.member, text)} />}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AddStep({ onAdd }: { onAdd: (text: string) => void }) {
+  const { t } = useT()
+  const [text, setText] = useState('')
+  const add = () => { if (text.trim()) onAdd(text.trim()); setText('') }
+  return (
+    <div className="flex items-center gap-2.5 rounded-md px-1 focus-within:bg-raised hover:bg-raised">
+      <Plus className="size-4 shrink-0 text-muted" />
+      {/* Saved on leaving the box too, so a typed step is never lost. */}
+      <input value={text} maxLength={500} dir="auto" onChange={(e) => setText(e.target.value)} onBlur={add}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); add() } }}
+        placeholder={t('task.addItem')} aria-label={t('task.addItem')} className="bidi h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
+    </div>
+  )
+}
+
+const iconBtn = 'press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-chip hover:text-fg [&_svg]:size-4'
+
+function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: { step: Step } & Omit<StepListsProps, 'items' | 'doers' | 'canAdd' | 'onAdd'>) {
+  const { t } = useT()
+  const [text, setText] = useState(step.text)
+  useEffect(() => setText(step.text), [step.text])
+  const [open, setOpen] = useState(false)
+  const edit = canEdit(step), work = canWork(step)
+  const commit = () => {
+    const v = text.trim()
+    if (!v) setText(step.text)
+    else if (v !== step.text) onText(step, v)
+  }
+
+  return (
+    <li className="border-b border-border/70 py-1 last:border-0">
+      <div className="flex items-start gap-2">
+        {onTick && (
+          <button type="button" role="checkbox" aria-checked={!!step.done} aria-label={step.text} disabled={!work} onClick={() => onTick(step, !step.done)}
+            className="press grid size-8 shrink-0 place-items-center disabled:opacity-50">
+            <span className={cn('grid size-5 place-items-center rounded-[5px] border-[1.5px]', step.done ? 'border-fg bg-fg text-bg' : 'border-subtle bg-surface')}>
+              {step.done && <Check className="size-3.5" strokeWidth={3} />}
+            </span>
+          </button>
+        )}
+        {edit ? (
+          <textarea value={text} rows={1} maxLength={500} dir="auto" aria-label={t('task.addItem')}
+            onChange={(e) => setText(e.target.value)} onBlur={commit}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.currentTarget.blur() } }}
+            className={cn('bidi min-w-0 flex-1 resize-none rounded bg-transparent px-1 py-1 text-sm leading-6 outline-none focus:bg-raised [field-sizing:content]', step.done && 'text-subtle line-through')} />
+        ) : (
+          <span dir="auto" className={cn('bidi min-w-0 flex-1 px-1 py-1 text-sm leading-6', step.done && 'text-subtle line-through')}>{step.text}</span>
+        )}
+        {work && (
+          <button type="button" title={t('task.stepPlace')} aria-label={t('task.stepPlace')} aria-expanded={open} onClick={() => setOpen(!open)}
+            className={cn(iconBtn, open && 'bg-chip text-fg')}>{step.path ? <Folder /> : <FolderPlus />}</button>
+        )}
+        {edit && (
+          <button type="button" title={t('common.remove')} aria-label={t('common.remove')} onClick={() => onRemove(step)} className={cn(iconBtn, 'hover:text-accent-ink')}><X /></button>
+        )}
+      </div>
+      <div className={cn(onTick ? 'ps-11' : 'ps-1')}>
+        {open && work ? <PlaceEditor step={step} onPlace={(p) => onPlace(step, p)} onClose={() => setOpen(false)} /> : step.path && <PlaceLine step={step} />}
+      </div>
+    </li>
+  )
+}
+
+/** The saved place: the path, copy, and look at it in pCloud. */
+function PlaceLine({ step }: { step: Step }) {
+  const { t } = useT()
+  const show = useShowInPcloud()
+  const id = step.pcloud_id ? Number(step.pcloud_id) : null
+  return (
+    <div className="mb-1 flex items-center gap-1 rounded-md bg-raised pe-1 ps-2.5">
+      <code dir="ltr" title={step.path!} className="min-w-0 flex-1 break-all py-1.5 text-start font-mono text-[11.5px] leading-4 text-muted">{step.path}</code>
+      <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')} onClick={() => copyText(step.path!, t('folder.pathCopied'))} className={iconBtn}><Copy className="!size-3.5" /></button>
+      {id !== null && <ShowInPcloudButton onClick={() => show.open(step.pcloud_is_folder ? 'folder' : 'file', id)} busy={show.busy === id} />}
+      {show.picker}
+    </div>
+  )
+}
+
+/** Choose the file or folder in pCloud, or type / paste the path. Emptying the box removes it. */
+function PlaceEditor({ step, onPlace, onClose }: { step: Step; onPlace: (p: StepPlace) => void; onClose: () => void }) {
+  const { t } = useT()
+  const [value, setValue] = useState(step.path ?? '')
+  useEffect(() => setValue(step.path ?? ''), [step.path])
+  const [picking, setPicking] = useState(false)
+  const commit = () => {
+    const v = value.trim()
+    if (v !== (step.path ?? '')) onPlace({ path: v || null, pcloud_id: null, pcloud_is_folder: false })
+  }
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+      <Input autoFocus dir="ltr" spellCheck={false} value={value} placeholder={t('folder.placeholder')} aria-label={t('task.stepPlace')}
+        onChange={(e) => setValue(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); commit(); onClose() } }}
+        className="h-9 min-w-[180px] flex-1 font-mono text-[12.5px]" />
+      <Button type="button" onClick={() => setPicking(true)} className="h-9 shrink-0 gap-1.5"><FolderSearch className="size-4" />{t('folder.choose')}</Button>
+      {step.path && <button type="button" onClick={() => { setValue(''); onPlace({ path: null, pcloud_id: null, pcloud_is_folder: false }); onClose() }}
+        className="h-9 px-1 text-xs text-muted hover:text-accent-ink">{t('task.stepPlaceClear')}</button>}
+      <FolderPicker open={picking} onOpenChange={setPicking} allowFiles single onPick={({ folder, files }) => {
+        // A ticked file is what they came for; otherwise the open folder.
+        const f = files[0]
+        if (f) onPlace({ path: f.path, pcloud_id: f.file_id, pcloud_is_folder: false })
+        else if (folder) onPlace({ path: folder.path, pcloud_id: folder.id, pcloud_is_folder: true })
+        onClose()
+      }} />
+    </div>
+  )
+}
+
+/** The checklist in a task's work window. */
+export function Checklist({ task, manage, canWork }: { task: Task; manage: boolean; canWork: boolean }) {
+  const { t } = useT()
+  const me = useMe()
+  const { data: items = [] } = useChecklist(task.id)
+  const { add, update, remove } = useChecklistMutations(task.id)
+  const doers = assigneeIds(task)
+  const mine = doers.includes(me.id)
+  const open = canWork && task.status !== 'done'
+  const canAdd = (member: string | null) => open && (manage || (mine && (member === me.id || member === null)))
+  if (!items.length && !(open && (manage || mine))) return null
+  const done = items.filter((i) => i.done).length
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-3 text-[13px] font-semibold text-muted">
+        {t('task.checklist')}
+        {items.length > 0 && (
+          <>
+            <span dir="ltr" className="font-num text-xs text-muted">{done}/{items.length}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip"><span className="block h-full rounded-full bg-fg transition-all" style={{ width: `${(done / items.length) * 100}%` }} /></span>
+          </>
+        )}
+      </h3>
+      <StepLists items={items} doers={doers} canAdd={canAdd}
+        canEdit={(s) => open && (manage || (mine && s.created_by === me.id))}
+        canWork={(s) => open && (manage || (mine && (!s.member_id || s.member_id === me.id || !doers.includes(s.member_id))))}
+        onAdd={(member, text) => add.mutate({ text, member_id: member, required: true, needs_proof: false, position: Math.max(-1, ...items.map((i) => i.position)) + 1 })}
+        onTick={(s, value) => update.mutate({ id: s.id, done: value })}
+        onText={(s, text) => update.mutate({ id: s.id, text })}
+        onPlace={(s, place) => update.mutate({ id: s.id, ...place })}
+        onRemove={(s) => remove.mutate(s.id)} />
+    </section>
+  )
+}

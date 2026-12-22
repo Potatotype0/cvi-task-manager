@@ -27,6 +27,7 @@ import { HandInSummary } from './HandIn'
 import { useDeliverables, useHandIn } from './workApi'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { TaskParts } from './TaskParts'
+import { Checklist } from './Checklist'
 import { Overtime } from './Overtime'
 import { TaskWhere } from './TaskWhere'
 import { undoable } from '@/components/UndoToast'
@@ -180,6 +181,8 @@ function TaskPanel({ id }: { id: string }) {
               : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
 
             <TaskParts task={task} manage={manage} />
+
+            <Checklist task={task} manage={manage} canWork={canWork} />
 
             <section>
               <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
