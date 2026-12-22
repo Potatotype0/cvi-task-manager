@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addWorkdays, dueBucket, isWorkday, nextWorkday, todayISO, weekEndOf, weekStartOf } from '@/lib/dates'
+import { addWorkdays, dueBucket, isPastDue, isWorkday, nextWorkday, todayISO, weekEndOf, weekStartOf } from '@/lib/dates'
 
 // 2026-11-12 is a Thursday, 2026-11-13 a Friday, 2026-11-14 a Saturday.
 describe('work week (Saturday–Thursday, Friday off)', () => {
@@ -29,6 +29,25 @@ describe('My Tasks groups', () => {
     expect(dueBucket('2026-11-09', today)).toBe('today')
     expect(dueBucket('2026-11-12', today)).toBe('week')
     expect(dueBucket('2026-11-14', today)).toBe('later')
+  })
+})
+
+describe('late = the deadline time has passed', () => {
+  const at = (iso: string) => Date.parse(iso)
+  it('is late the same day, from the deadline on', () => {
+    const task = { due_at: '2026-12-22T13:00:00Z', due_date: '2026-12-22' } // 4:00 PM Baghdad
+    expect(isPastDue(task, at('2026-12-22T12:59:00Z'))).toBe(false)
+    expect(isPastDue(task, at('2026-12-22T13:00:00Z'))).toBe(true)
+    expect(isPastDue(task, at('2026-12-22T15:00:00Z'))).toBe(true)
+  })
+  it('a date with no time counts from 16:00 Baghdad; no deadline is never late', () => {
+    expect(isPastDue({ due_date: '2026-12-22' }, at('2026-12-22T12:00:00Z'))).toBe(false)
+    expect(isPastDue({ due_date: '2026-12-22' }, at('2026-12-22T14:00:00Z'))).toBe(true)
+    expect(isPastDue({ due_at: null, due_date: null })).toBe(false)
+  })
+  it('moves from the today group to the late group', () => {
+    expect(dueBucket('2026-12-22', '2026-12-22', false)).toBe('today')
+    expect(dueBucket('2026-12-22', '2026-12-22', true)).toBe('overdue')
   })
 })
 

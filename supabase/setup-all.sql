@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  FOR A BRAND-NEW, EMPTY SUPABASE PROJECT ONLY. Builds everything from
---  migrations 0001_core.sql … 0044_namer_projects.sql.
+--  migrations 0001_core.sql … 0045_late_by_time.sql.
 --  It deletes nothing. On a database that already has the app it stops at
 --  the first line and changes nothing. For a database in use, run only the
 --  new migrations/00xx_*.sql files, one by one.
@@ -5303,6 +5303,27 @@ end $$;
 
 revoke all on function public.namer_add_project(text, text, text, text, text) from public;
 grant execute on function public.namer_add_project(text, text, text, text, text) to anon, authenticated;
+
+
+-- ===== migrations/0045_late_by_time.sql =====
+-- 0045: a task is late from its deadline TIME, not from the next day.
+-- The summaries already worked this way; only the Projects page counts compared
+-- the date, so a task due today at 4:00 PM was not late until midnight.
+-- Changes one function. Touches no data. Safe to run twice.
+create or replace function public.project_task_counts()
+returns table (project_id uuid, total int, done int, late int, last_change timestamptz)
+language sql stable security invoker set search_path = public as $$
+  select t.project_id,
+         count(*)::int,
+         count(*) filter (where t.status = 'done')::int,
+         count(*) filter (where t.status <> 'done' and t.due_at <= now())::int,
+         max(t.updated_at)
+    from public.tasks t
+   where t.project_id is not null and t.parent_id is null and t.deleted_at is null
+   group by t.project_id
+$$;
+revoke execute on function public.project_task_counts() from public, anon;
+grant execute on function public.project_task_counts() to authenticated;
 
 
 -- ===== check =====

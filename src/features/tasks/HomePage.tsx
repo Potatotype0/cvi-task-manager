@@ -13,7 +13,8 @@ import { usePeople } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { daysBetween, dueLabel, TIME_ZONE, todayISO, weekEndOf } from '@/lib/dates'
+import { daysBetween, dueLabel, isPastDue, TIME_ZONE, todayISO, weekEndOf } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { supabase } from '@/lib/supabase'
 import { assigneeIds, changesRequested, type Task } from '@/lib/types'
 import { useTasks } from './api'
@@ -46,7 +47,7 @@ export function FocusPanel() {
   const { byId } = usePeople()
   const { data: mentions = [] } = useMyMentions(me.id)
   const today = todayISO()
-  const now = Date.now()
+  const now = useNow()
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
 
   const g = useMemo(() => {
@@ -54,8 +55,8 @@ export function FocusPanel() {
     const mine = (tasks ?? []).filter((x) => assigneeIds(x).includes(me.id) && x.status !== 'done' && x.status !== 'in_review')
     const dueMs = (x: Task) => (x.due_at ? Date.parse(x.due_at) : x.due_date ? Date.parse(`${x.due_date}T16:00:00+03:00`) : Infinity)
     const byDue = (a: Task, b: Task) => dueMs(a) - dueMs(b)
-    const late = mine.filter((x) => dueMs(x) < now).sort(byDue)
-    const todayList = mine.filter((x) => dueMs(x) >= now && x.due_date === today).sort(byDue)
+    const late = mine.filter((x) => isPastDue(x, now)).sort(byDue)
+    const todayList = mine.filter((x) => !isPastDue(x, now) && x.due_date === today).sort(byDue)
     const sentBack = mine.filter(changesRequested)
     const week = mine.filter((x) => x.due_date && x.due_date > today && x.due_date <= weekEndOf(today)).sort(byDue)
     const later = mine.filter((x) => !x.due_date || x.due_date > weekEndOf(today)).sort(byDue)
@@ -64,7 +65,7 @@ export function FocusPanel() {
 
   const focus = g.late[0] ?? g.todayList[0] ?? g.sentBack[0] ?? g.week[0]
   const clock = (iso: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE }).format(new Date(iso))
-  const lateBy = (x: Task) => Math.max(1, daysBetween(x.due_date ?? today, today))
+  const lateBy = (x: Task) => Math.max(0, daysBetween(x.due_date ?? today, today))
   const giver = (x: Task) => (x.given_by && x.given_by !== me.id ? byId.get(x.given_by)?.full_name : null)
   const proj = (x: Task) => (x.project_id ? projectName.get(x.project_id) : null)
   const Go = locale === 'ar' ? ArrowLeft : ArrowRight

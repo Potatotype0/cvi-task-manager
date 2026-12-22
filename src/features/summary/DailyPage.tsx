@@ -18,7 +18,8 @@ import { useTasks } from '@/features/tasks/api'
 import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { addDays, formatDue, todayISO, weekStartOf } from '@/lib/dates'
+import { addDays, formatDue, isPastDue, todayISO, weekStartOf } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { TaskUnread } from '@/features/comments/unread'
 import { assigneeIds, type Priority } from '@/lib/types'
 import { useSummary, type OfficeSummary, type SummaryTask } from './api'
@@ -46,10 +47,17 @@ export function DailyPage() {
     setFocus((cur) => (cur === f ? null : f))
     document.getElementById(`daily-${f}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  const { data: s, isLoading } = useSummary(team)
+  const { data: s, isLoading, refetch } = useSummary(team)
   const panel = useTaskPanel()
   const today = todayISO()
   const { data: allTasks = [] } = useTasks()
+  const now = useNow()
+  // The numbers come from the database: ask again when a deadline passes, so they turn late with the rest of the page.
+  const pastDue = useMemo(() => allTasks.filter((x) => x.status !== 'done' && isPastDue(x, now)).length, [allTasks, now])
+  const lastPastDue = useRef(pastDue)
+  useEffect(() => {
+    if (lastPastDue.current !== pastDue) { lastPastDue.current = pastDue; void refetch() }
+  }, [pastDue, refetch])
   // One long timeline you scroll sideways: from this week's Saturday to the furthest deadline
   // (at least 6 weeks), working days only; a Friday deadline sits on Thursday, older late work on the first day.
   const weekStart = weekStartOf(today)
@@ -79,13 +87,13 @@ export function DailyPage() {
         const row = m.get(pid) ?? list.map(() => [])
         for (let c = first; c <= col; c++) {
           const kind = first === col ? 'single' : c === first ? 'start' : c === col ? 'end' : 'mid'
-          row[c].push({ id: x.id, label: x.subject?.trim() || x.title, title: x.title, late: due < today, priority: x.priority, kind })
+          row[c].push({ id: x.id, label: x.subject?.trim() || x.title, title: x.title, late: isPastDue(x, now), priority: x.priority, kind })
         }
         m.set(pid, row)
       }
     }
     return { days: list, grid: m }
-  }, [allTasks, weekStart, today])
+  }, [allTasks, weekStart, now])
   const scroller = useRef<HTMLDivElement>(null)
   // Open on today: scroll so today's column sits just after the names.
   useEffect(() => {
@@ -155,7 +163,7 @@ export function DailyPage() {
           {/* Past the deadline: work not finished first (red), work already handed in and waiting for approval after (blue). */}
           {[...s.late].sort((a, b) => Number(inReview.has(a.id)) - Number(inReview.has(b.id))).map((x) => (
             <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} handedIn={inReview.has(x.id)} handedNote={t('daily.handedIn')}
-              note={x.days_late ? t('daily.daysLate', { count: x.days_late }) : t('daily.dueToday')} alert />
+              note={t('daily.daysLate', { count: x.days_late ?? 0 })} alert />
           ))}
         </Card>
         <Card id="daily-approve" lit={focus === 'approve'} title={t('daily.toApprove')} count={s.to_review.length} empty={t('daily.noneToApprove')}>

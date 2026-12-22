@@ -7,7 +7,8 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { dueBucket, TIME_ZONE, todayISO, type DueBucket } from '@/lib/dates'
+import { dueBucket, isPastDue, TIME_ZONE, todayISO, type DueBucket } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { changesRequested, taskKey, type Project, type Task } from '@/lib/types'
 import { useTasks } from './api'
 import { FocusPanel } from './HomePage'
@@ -38,6 +39,7 @@ export function MyTasksPage() {
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const all = tasks ?? []
   const today = todayISO()
+  const now = useNow()
 
   // N = new task, / = search.
   useEffect(() => {
@@ -61,7 +63,7 @@ export function MyTasksPage() {
     const open = list.filter((x) => x.status !== 'done')
     const byBucket = new Map<DueBucket, Task[]>()
     for (const x of open) {
-      const b = dueBucket(x.due_date, today)
+      const b = dueBucket(x.due_date, today, isPastDue(x, now))
       byBucket.set(b, [...(byBucket.get(b) ?? []), x])
     }
     const doneToday = list.filter((x) => x.status === 'done' && x.completed_at && todayISO(new Date(x.completed_at)) === today)
@@ -69,7 +71,7 @@ export function MyTasksPage() {
       ...ORDER.map((b) => ({ key: b as string, items: (byBucket.get(b) ?? []).sort(sortTasks) })),
       { key: 'doneToday', items: doneToday },
     ].filter((g) => g.items.length)
-  }, [views, view, q, day, today, projectById])
+  }, [views, view, q, day, today, now, projectById])
 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(new Date()))
   const firstName = me.full_name.split(/\s+/)[0]

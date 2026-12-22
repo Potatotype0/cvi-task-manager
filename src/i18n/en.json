@@ -693,6 +693,7 @@
     "noneLate": "Nothing is late ✓",
     "noneToday": "Nothing due today",
     "noneFree": "Nobody asked for work",
+    "daysLate_zero": "Late today",
     "daysLate_one": "1 day late",
     "daysLate_other": "{{count}} days late",
     "share": "Send on WhatsApp",
@@ -755,6 +756,7 @@
     "decide": "Needs your decision",
     "decideNote": "late, waiting for review, or asking for time",
     "decideNone": "Nothing is waiting for you. All on track.",
+    "lateDays_zero": "Late today",
     "lateDays_one": "{{count}} day late",
     "lateDays_other": "{{count}} days late",
     "waitingFor": "waiting for {{name}}",
@@ -949,6 +951,7 @@
     "before": "by {{time}}",
     "allClear": "Nothing late and nothing due today. A calm day.",
     "nothing": "You have no tasks right now. Ask your manager for work.",
+    "lateDays_zero": "Late today",
     "lateDays_one": "{{count}} day late",
     "lateDays_other": "{{count}} days late",
     "dueToday": "Due today"

@@ -4,7 +4,8 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { addDays, isWorkday, todayISO, weekStartOf } from '@/lib/dates'
+import { addDays, isPastDue, isWorkday, todayISO, weekStartOf } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { assigneeIds, ownerIds, type Task } from '@/lib/types'
 
 const card = 'card p-4'
@@ -13,6 +14,7 @@ export function WeekStrip({ tasks, selected, onSelect }: { tasks: Task[]; select
   const { t, locale } = useT()
   const me = useMe()
   const today = todayISO()
+  const now = useNow()
   const days = useMemo(() => {
     const start = weekStartOf(today)
     return Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter(isWorkday)
@@ -23,10 +25,10 @@ export function WeekStrip({ tasks, selected, onSelect }: { tasks: Task[]; select
       if (x.status === 'done' || !x.due_date || !assigneeIds(x).includes(me.id)) continue
       const d = x.due_date < today ? today : x.due_date
       const v = m.get(d) ?? { n: 0, late: false }
-      m.set(d, { n: v.n + 1, late: v.late || x.due_date < today })
+      m.set(d, { n: v.n + 1, late: v.late || isPastDue(x, now) })
     }
     return m
-  }, [tasks, me.id, today])
+  }, [tasks, me.id, today, now])
   const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })
 
   return (
@@ -66,6 +68,7 @@ export function WaitingOnOthers({ tasks, onOpen, skipReview }: { tasks: Task[]; 
   const me = useMe()
   const { byId } = usePeople()
   const today = todayISO()
+  const now = useNow()
   const list = tasks.filter((x) => x.status !== 'done' && (
     (!skipReview && x.status === 'in_review' && ownerIds(x).includes(me.id) && !assigneeIds(x).includes(me.id))
     || (x.created_by === me.id && !assigneeIds(x).includes(me.id) && x.status !== 'in_review' && !!x.due_date && x.due_date <= addDays(today, 1))
@@ -80,7 +83,7 @@ export function WaitingOnOthers({ tasks, onOpen, skipReview }: { tasks: Task[]; 
       {list.map((x) => {
         const who = byId.get(assigneeIds(x)[0] ?? '')
         const review = x.status === 'in_review'
-        const late = !!x.due_date && x.due_date < today
+        const late = isPastDue(x, now)
         return (
           <button key={x.id} onClick={() => onOpen(x.id)} className="flex w-full items-center gap-3 border-t border-border/70 px-1 py-2.5 text-start">
             <Avatar person={who} size={32} />

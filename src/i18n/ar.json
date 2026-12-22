@@ -697,7 +697,7 @@
     "noneLate": "لا توجد مهام متأخرة ✓",
     "noneToday": "لا شيء مطلوب اليوم",
     "noneFree": "لم يطلب أحد عملاً",
-    "daysLate_zero": "موعدها اليوم",
+    "daysLate_zero": "متأخرة اليوم",
     "daysLate_one": "متأخرة يوماً واحداً",
     "daysLate_two": "متأخرة يومين",
     "daysLate_few": "متأخرة {{count}} أيام",

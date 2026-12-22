@@ -8,7 +8,8 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDue } from '@/lib/dates'
+import { formatDue, isPastDue } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { canManageTask } from '@/lib/permissions'
 import { BIG_FILE_TYPES, FILE_TYPES, assigneeIds, type FileType, type Task } from '@/lib/types'
 import { acceptFor, fileMatches } from '@/lib/fileTypes'
@@ -46,7 +47,8 @@ export function DeadlineBanner({ task }: { task: Task }) {
 
   const isAssignee = assigneeIds(task).includes(me.id)
   const isGiver = canManageTask(me, task)
-  const late = !!task.due_at && task.status !== 'done' && new Date(task.due_at) < new Date()
+  const now = useNow()
+  const late = !!task.due_at && task.status !== 'done' && isPastDue(task, now)
   const pending = extensions.filter((e) => e.status === 'pending')
 
   if (!task.due_at && !task.assignee_id) return null

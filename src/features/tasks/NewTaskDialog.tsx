@@ -15,7 +15,7 @@ import { useProjects } from '@/features/projects/api'
 import { useCompanies } from '@/features/companies/api'
 import { useAddDrafts } from '@/features/drafts/api'
 import { useT } from '@/i18n'
-import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
+import { addWorkdays, formatDue, isPastDue, toDueAt, todayISO } from '@/lib/dates'
 import { usePeople } from '@/features/people/api'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, managesProject } from '@/lib/permissions'
@@ -73,14 +73,13 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const { data: allTasks = [] } = useTasks()
   // How busy each person is, so the giver can pick someone free (free people first).
   const load = useMemo(() => {
-    const today = todayISO()
     const m = new Map<string, { open: number; late: number }>()
     for (const x of allTasks) {
       if (x.status === 'done' || x.parent_id) continue
       for (const id of assigneeIds(x)) {
         const v = m.get(id) ?? { open: 0, late: 0 }
         v.open++
-        if (x.due_date && x.due_date < today) v.late++
+        if (isPastDue(x)) v.late++
         m.set(id, v)
       }
     }

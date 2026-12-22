@@ -93,7 +93,7 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
                   <td className="max-w-48 px-2"><PeopleNames people={assigneeIds(x).map((id) => byId.get(id))} /></td>
                   <td className="px-1">
                     {can ? <DateInput value={x.due_date} onChange={(v) => update.mutate({ id: x.id, patch: { due_date: v } })} />
-                      : <span className="px-1.5"><DueChip due={x.due_date} done={x.status === 'done'} /></span>}
+                      : <span className="px-1.5"><DueChip due={x.due_date} dueAt={x.due_at} done={x.status === 'done'} /></span>}
                   </td>
                   <td className="truncate px-2 text-xs text-muted">{pick(phaseById.get(x.phase_id ?? ''))}</td>
                 </tr>

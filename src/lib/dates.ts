@@ -76,10 +76,19 @@ export const daysBetween = (from: string, to: string) =>
 
 export type DueBucket = 'overdue' | 'today' | 'week' | 'later' | 'none'
 
+/**
+ * The one rule for "late" in the app: the deadline time has passed, even if it is still the same day.
+ * A task with only a date counts from 16:00 Baghdad. Callers leave finished tasks out themselves.
+ */
+export function isPastDue(x: { due_at?: string | null; due_date?: string | null }, now: number = Date.now()) {
+  const due = x.due_at ?? (x.due_date ? toDueAt(x.due_date) : null)
+  return !!due && Date.parse(due) <= now
+}
+
 /** Asana-style My Tasks groups. "This week" runs to Thursday. */
-export function dueBucket(due: string | null, today: string = todayISO()): DueBucket {
+export function dueBucket(due: string | null, today: string = todayISO(), pastDue = false): DueBucket {
   if (!due) return 'none'
-  if (due < today) return 'overdue'
+  if (pastDue || due < today) return 'overdue'
   if (due === today) return 'today'
   if (due <= weekEndOf(today)) return 'week'
   return 'later'

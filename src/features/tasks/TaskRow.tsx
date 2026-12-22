@@ -4,21 +4,25 @@ import { TaskUnread } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { dueLabel, todayISO } from '@/lib/dates'
+import { dueLabel, isPastDue, todayISO } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 import { assigneeIds, countOf, taskKey, type Project, type Task } from '@/lib/types'
 import { useTask } from './api'
 
-export function DueChip({ due, done, className }: { due: string | null; done?: boolean; className?: string }) {
-  const { locale } = useT()
+/** The due day; red once the deadline time has passed, and "late today" when that was today. */
+export function DueChip({ due, dueAt, done, className }: { due: string | null; dueAt: string | null; done?: boolean; className?: string }) {
+  const { t, locale } = useT()
+  const now = useNow()
   if (!due) return null
   const today = todayISO()
+  const late = !done && isPastDue({ due_at: dueAt, due_date: due }, now)
   const tone = done ? 'bg-raised text-subtle'
-    : due < today ? 'bg-accent-soft text-accent-ink'
+    : late ? 'bg-accent-soft text-accent-ink'
     : due === today ? 'bg-info-soft text-info'
     : 'bg-chip text-fg'
   return (
     <span className={cn('inline-flex h-6 min-w-[64px] items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-medium', tone, className)}>
-      {dueLabel(due, locale, today)}
+      {late && due === today ? t('daily.daysLate', { count: 0 }) : dueLabel(due, locale, today)}
     </span>
   )
 }
@@ -81,7 +85,7 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
         </span>
       </span>
       <PriorityPill priority={task.priority} className="hidden sm:inline-flex" />
-      <DueChip due={task.due_date} done={done} />
+      <DueChip due={task.due_date} dueAt={task.due_at} done={done} />
       <span className="hidden w-40 justify-end text-[13px] sm:flex"><PeopleNames people={assigneeIds(task).map((id) => byId.get(id))} size={26} /></span>
     </div>
   )
@@ -92,7 +96,8 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
   const { t } = useT()
   const { byId } = usePeople()
   const done = task.status === 'done'
-  const late = !done && !!task.due_date && task.due_date < todayISO()
+  const now = useNow()
+  const late = !done && isPastDue(task, now)
   const comments = countOf(task.comments)
   const files = countOf(task.attachments)
   const items = task.checklist_items ?? []
@@ -123,7 +128,7 @@ export function TaskCard({ task, onOpen, dragging }: { task: Task; onOpen?: () =
         <PeopleNames people={assigneeIds(task).map((id) => byId.get(id))} size={22} className="text-[12.5px]" />
       )}
       <div className="flex items-center gap-2.5 text-xs text-muted">
-        <DueChip due={task.due_date} done={done} className="min-w-0" />
+        <DueChip due={task.due_date} dueAt={task.due_at} done={done} className="min-w-0" />
         <span className="flex-1" />
         {comments > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" /><span className="font-num">{comments}</span></span>}
         {files > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3.5" /><span className="font-num">{files}</span></span>}

@@ -28,7 +28,8 @@ import { assigneeIds, ownerIds } from '@/lib/types'
 import { isMine, usePins } from '@/features/projects/pins'
 import { onOpenNewTask } from '@/features/tasks/newTaskBus'
 import type { NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
-import { todayISO } from '@/lib/dates'
+import { isPastDue } from '@/lib/dates'
+import { useNow } from '@/lib/useNow'
 
 const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 
@@ -67,8 +68,8 @@ export function Layout() {
   const pins = usePins()
   // Sidebar list: projects I run or starred (a manager sees every project, so all of them would be too long).
   const pinned = projects.filter((p) => !p.archived_at && !p.deleted_at && p.status !== 'completed' && isMine(me, p, pins))
-  const today = todayISO()
-  const lateCount = useMemo(() => tasks.filter((x) => x.status !== 'done' && assigneeIds(x).includes(me.id) && !!x.due_date && x.due_date < today).length, [tasks, me.id, today])
+  const now = useNow()
+  const lateCount = useMemo(() => tasks.filter((x) => x.status !== 'done' && assigneeIds(x).includes(me.id) && isPastDue(x, now)).length, [tasks, me.id, now])
   const toApprove = useMemo(() => tasks.filter((x) => x.status === 'in_review' && (ownerIds(x).includes(me.id) || x.reviewer_id === me.id) && !assigneeIds(x).includes(me.id)).length, [tasks, me.id])
 
   const toggleLocale = () => {

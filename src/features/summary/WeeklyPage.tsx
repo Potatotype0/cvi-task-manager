@@ -89,7 +89,7 @@ export function WeeklyPage() {
             {decideCount === 0 && <Empty>{t('weekly.decideNone')}</Empty>}
             {lateList.map((x) => (
               <TaskRow key={`l${x.id}`} onClick={() => panel.open(x.id)} title={x.title} sub={sub(x)}
-                pill={x.due_at ? t('weekly.lateDays', { count: Math.max(1, daysSince(x.due_at)) }) : t('weekly.lateNow')} tone="red" />
+                pill={x.due_at ? t('weekly.lateDays', { count: daysSince(x.due_at) }) : t('weekly.lateNow')} tone="red" />
             ))}
             {waitingList.map((x) => (
               <TaskRow key={`w${x.id}`} onClick={() => panel.open(x.id)} title={x.title}
