@@ -21,7 +21,7 @@ beforeAll(async () => {
 describe('a checklist for each member (0046)', () => {
   it('a member ticks his own step, not a colleague’s; a manager ticks any', async () => {
     const forA = await add(u.boss, u.a)
-    await expect(tick(u.b, forA)).rejects.toThrow(/Only the person/)
+    expect(await tick(u.b, forA)).toHaveLength(0) // he does not even see it (0047)
     expect(await tick(u.a, forA)).toEqual([{ done_by: u.a }])
     const forB = await add(u.boss, u.b)
     expect(await tick(u.boss, forB)).toEqual([{ done_by: u.boss }])
@@ -45,7 +45,28 @@ describe('a checklist for each member (0046)', () => {
     const set = (who: string) => as(db, who, `update public.checklist_items set path = 'P:\\CVI\\x', pcloud_id = 7, pcloud_is_folder = true where id = $1 returning path`, [id])
     expect(await set(u.a)).toEqual([{ path: 'P:\\CVI\\x' }])
     await as(db, u.boss, `update public.checklist_items set path = null where id = $1`, [id])
-    await expect(set(u.b)).rejects.toThrow(/Only the person/)
+    expect(await set(u.b)).toHaveLength(0)
+  })
+  it('a person’s steps are read by him and the managers only (0047)', async () => {
+    await as(db, null, `delete from public.checklist_items where task_id = $1`, [task])
+    const watcher = await addUser(db, 'watcher', 'member')
+    await as(db, null, `insert into public.task_people (task_id, user_id, added_by) values ($1, $2, $3)`, [task, watcher, u.boss])
+    const other = await addUser(db, 'otherboss', 'manager')
+    await add(u.boss, u.a, 'for a'); await add(u.boss, u.b, 'for b'); await add(u.boss, null, 'shared')
+    const sees = async (who: string) => (await as<{ text: string }>(db, who, `select text from public.checklist_items where task_id = $1 order by text`, [task])).map((r) => r.text)
+    expect(await sees(u.a)).toEqual(['for a', 'shared'])
+    expect(await sees(u.b)).toEqual(['for b', 'shared'])
+    expect(await sees(watcher)).toEqual([])
+    expect(await sees(u.boss)).toEqual(['for a', 'for b', 'shared'])
+    expect(await sees(other)).toEqual(['for a', 'for b', 'shared'])
+    const left = async (who: string) => (await as<{ n: number }>(db, who, `select public.checklist_others_left($1) as n`, [task]))[0].n
+    expect(await left(u.a)).toBe(1)
+    expect(await left(u.boss)).toBe(0)
+    // His own are done, a colleague's hidden one is not: the task still waits.
+    await as(db, u.a, `update public.checklist_items set done = true where task_id = $1`, [task])
+    await expect(as(db, u.a, `select public.hand_in($1, null)`, [task])).rejects.toThrow(/CHECKLIST_INCOMPLETE/)
+    const stranger = await addUser(db, 'stranger', 'member')
+    expect(await left(stranger)).toBe(0)
   })
   it('the task waits for every member’s steps, and a step left by someone who went can still be finished', async () => {
     await as(db, null, `delete from public.checklist_items where task_id = $1`, [task])

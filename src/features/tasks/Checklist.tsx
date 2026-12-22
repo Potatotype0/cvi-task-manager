@@ -1,10 +1,11 @@
 /**
- * قائمة التحقق: a checklist for each person on the task. Every step can hold the pCloud place
- * of its file or folder, behind a small folder button so the list stays short.
+ * قائمة التحقق: a checklist for each person on the task, read only by that person and the managers
+ * (the database hides it from colleagues, 0047). Every step can hold the pCloud place of its file
+ * or folder, behind a blue pCloud button so the list stays short.
  *   StepLists  the lists themselves (also used in the new-task window, before anything is saved)
  *   Checklist  the section in a task's work window
  */
-import { Check, Copy, Folder, FolderPlus, FolderSearch, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, FolderCheck, FolderPlus, FolderSearch, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Avatar } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
@@ -34,38 +35,57 @@ export interface StepListsProps {
   onText: (s: Step, text: string) => void
   onPlace: (s: Step, place: StepPlace) => void
   onRemove: (s: Step) => void
+  /** A manager's view: one closed line per person, opened with a tap. */
+  collapsed?: boolean
 }
 
-export function StepLists({ items, doers, canAdd, ...row }: StepListsProps) {
+export function StepLists({ items, doers, canAdd, collapsed = false, ...row }: StepListsProps) {
   const { t } = useT()
   const me = useMe()
   const { byId } = usePeople()
   // My own list first; a list with nothing in it shows only to someone who may add to it.
   const groups = groupSteps(items, doers).filter((g) => g.items.length > 0 || canAdd(g.member))
     .sort((a, b) => Number(b.member === me.id) - Number(a.member === me.id))
-  const named = doers.length > 1
+  const named = doers.length > 1 || (collapsed && doers.length > 0)
+  const [opened, setOpened] = useState<string[]>([])
 
   return (
     <div className="flex flex-col gap-3">
-      {groups.map((g) => (
-        <div key={g.member ?? 'shared'} className={cn(named && 'rounded-[10px] border border-border px-3 py-2', named && g.member === me.id && 'border-line bg-raised/60')}>
+      {groups.map((g) => {
+        const id = g.member ?? 'shared'
+        // My own list is work to do, so it is never closed.
+        const folds = collapsed && named && g.member !== me.id
+        const show = !folds || opened.includes(id)
+        const done = g.items.filter((i) => i.done).length
+        const Head = folds ? 'button' : 'div'
+        return (
+        <div key={id} className={cn(named && 'rounded-[10px] border border-border px-3 py-2', named && g.member === me.id && 'border-line bg-raised/60')}>
           {named && (
-            <div className="flex min-h-8 items-center gap-2 text-[13px] font-medium">
+            <Head {...(folds ? { type: 'button' as const, 'aria-expanded': show, onClick: () => setOpened((o) => (show ? o.filter((x) => x !== id) : [...o, id])) } : {})}
+              className={cn('flex w-full items-center gap-2 text-start text-[13px] font-medium', folds ? 'min-h-10' : 'min-h-8')}>
               {g.member && <Avatar person={byId.get(g.member)} size={22} />}
               <span className="bidi truncate">{g.member ? byId.get(g.member)?.full_name ?? '—' : t('task.stepsShared')}</span>
               {g.member === me.id && <span className="rounded-full bg-fg px-1.5 py-px text-[10px] font-semibold text-bg">{t('task.yourSteps')}</span>}
               <span className="flex-1" />
-              {row.onTick && g.items.length > 0 && <span dir="ltr" className="font-num text-xs text-muted">{g.items.filter((i) => i.done).length}/{g.items.length}</span>}
-            </div>
+              {folds && g.items.length === 0 && <span className="text-xs font-normal text-subtle">{t('task.noSteps')}</span>}
+              {row.onTick && g.items.length > 0 && (
+                <>
+                  {folds && <span className="h-1.5 w-16 overflow-hidden rounded-full bg-chip sm:w-24"><span className="block h-full rounded-full bg-fg transition-all" style={{ width: `${(done / g.items.length) * 100}%` }} /></span>}
+                  <span dir="ltr" className="font-num text-xs text-muted">{done}/{g.items.length}</span>
+                </>
+              )}
+              {folds && <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', show && 'rotate-180')} />}
+            </Head>
           )}
-          {g.items.length > 0 && (
+          {show && g.items.length > 0 && (
             <ul className={cn('flex flex-col', !named && 'border-t border-border/70')}>
               {g.items.map((s) => <StepRow key={s.id} step={s} {...row} />)}
             </ul>
           )}
-          {canAdd(g.member) && <AddStep onAdd={(text) => row.onAdd(g.member, text)} />}
+          {show && canAdd(g.member) && <AddStep onAdd={(text) => row.onAdd(g.member, text)} />}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -87,7 +107,7 @@ function AddStep({ onAdd }: { onAdd: (text: string) => void }) {
 
 const iconBtn = 'press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-chip hover:text-fg [&_svg]:size-4'
 
-function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: { step: Step } & Omit<StepListsProps, 'items' | 'doers' | 'canAdd' | 'onAdd'>) {
+function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: { step: Step } & Omit<StepListsProps, 'items' | 'doers' | 'canAdd' | 'onAdd' | 'collapsed'>) {
   const { t } = useT()
   const [text, setText] = useState(step.text)
   useEffect(() => setText(step.text), [step.text])
@@ -100,12 +120,13 @@ function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: 
   }
 
   return (
-    <li className="border-b border-border/70 py-1 last:border-0">
+    // Finished = green, never crossed out or faded: what was done must stay easy to read.
+    <li className={cn('border-b border-border/70 py-1 last:border-0', step.done && 'bg-[#15803D]/[.07]')}>
       <div className="flex items-start gap-2">
         {onTick && (
           <button type="button" role="checkbox" aria-checked={!!step.done} aria-label={step.text} disabled={!work} onClick={() => onTick(step, !step.done)}
-            className="press grid size-8 shrink-0 place-items-center disabled:opacity-50">
-            <span className={cn('grid size-5 place-items-center rounded-[5px] border-[1.5px]', step.done ? 'border-fg bg-fg text-bg' : 'border-subtle bg-surface')}>
+            className={cn('press grid size-8 shrink-0 place-items-center', !step.done && 'disabled:opacity-50')}>
+            <span className={cn('grid size-5 place-items-center rounded-[5px] border-[1.5px]', step.done ? 'border-[#15803D] bg-[#15803D] text-white' : 'border-subtle bg-surface')}>
               {step.done && <Check className="size-3.5" strokeWidth={3} />}
             </span>
           </button>
@@ -114,13 +135,17 @@ function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: 
           <textarea value={text} rows={1} maxLength={500} dir="auto" aria-label={t('task.addItem')}
             onChange={(e) => setText(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.currentTarget.blur() } }}
-            className={cn('bidi min-w-0 flex-1 resize-none rounded bg-transparent px-1 py-1 text-sm leading-6 outline-none focus:bg-raised [field-sizing:content]', step.done && 'text-subtle line-through')} />
+            className="bidi min-w-0 flex-1 resize-none rounded bg-transparent px-1 py-1 text-sm leading-6 outline-none focus:bg-surface [field-sizing:content]" />
         ) : (
-          <span dir="auto" className={cn('bidi min-w-0 flex-1 px-1 py-1 text-sm leading-6', step.done && 'text-subtle line-through')}>{step.text}</span>
+          <span dir="auto" className="bidi min-w-0 flex-1 px-1 py-1 text-sm leading-6">{step.text}</span>
         )}
+        {step.done && <span className="shrink-0 px-1 text-xs font-semibold leading-8 text-[#15803D]">{t('task.stepDone')}</span>}
         {work && (
           <button type="button" title={t('task.stepPlace')} aria-label={t('task.stepPlace')} aria-expanded={open} onClick={() => setOpen(!open)}
-            className={cn(iconBtn, open && 'bg-chip text-fg')}>{step.path ? <Folder /> : <FolderPlus />}</button>
+            className={cn('press mt-0.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-info px-2 text-[11.5px] font-semibold [&_svg]:size-3.5',
+              step.path || open ? 'bg-info text-white' : 'bg-info-soft text-info hover:bg-info hover:text-white')}>
+            {step.path ? <FolderCheck /> : <FolderPlus />}<span dir="ltr">pCloud</span>
+          </button>
         )}
         {edit && (
           <button type="button" title={t('common.remove')} aria-label={t('common.remove')} onClick={() => onRemove(step)} className={cn(iconBtn, 'hover:text-accent-ink')}><X /></button>
@@ -139,8 +164,8 @@ function PlaceLine({ step }: { step: Step }) {
   const show = useShowInPcloud()
   const id = step.pcloud_id ? Number(step.pcloud_id) : null
   return (
-    <div className="mb-1 flex items-center gap-1 rounded-md bg-raised pe-1 ps-2.5">
-      <code dir="ltr" title={step.path!} className="min-w-0 flex-1 break-all py-1.5 text-start font-mono text-[11.5px] leading-4 text-muted">{step.path}</code>
+    <div className="mb-1 flex items-center gap-1 rounded-md bg-info-soft pe-1 ps-2.5">
+      <code dir="ltr" title={step.path!} className="min-w-0 flex-1 break-all py-1.5 text-start font-mono text-[11.5px] leading-4 text-info">{step.path}</code>
       <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')} onClick={() => copyText(step.path!, t('folder.pathCopied'))} className={iconBtn}><Copy className="!size-3.5" /></button>
       {id !== null && <ShowInPcloudButton onClick={() => show.open(step.pcloud_is_folder ? 'folder' : 'file', id)} busy={show.busy === id} />}
       {show.picker}
@@ -164,7 +189,7 @@ function PlaceEditor({ step, onPlace, onClose }: { step: Step; onPlace: (p: Step
         onChange={(e) => setValue(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); commit(); onClose() } }}
         className="h-9 min-w-[180px] flex-1 font-mono text-[12.5px]" />
-      <Button type="button" onClick={() => setPicking(true)} className="h-9 shrink-0 gap-1.5"><FolderSearch className="size-4" />{t('folder.choose')}</Button>
+      <Button type="button" onClick={() => setPicking(true)} className="h-9 shrink-0 gap-1.5 border-info bg-info text-white hover:border-info hover:bg-info/90"><FolderSearch className="size-4" />{t('folder.choose')}</Button>
       {step.path && <button type="button" onClick={() => { setValue(''); onPlace({ path: null, pcloud_id: null, pcloud_is_folder: false }); onClose() }}
         className="h-9 px-1 text-xs text-muted hover:text-accent-ink">{t('task.stepPlaceClear')}</button>}
       <FolderPicker open={picking} onOpenChange={setPicking} allowFiles single onPick={({ folder, files }) => {
@@ -202,7 +227,7 @@ export function Checklist({ task, manage, canWork }: { task: Task; manage: boole
           </>
         )}
       </h3>
-      <StepLists items={items} doers={doers} canAdd={canAdd}
+      <StepLists items={items} doers={doers} canAdd={canAdd} collapsed={manage}
         canEdit={(s) => open && (manage || (mine && s.created_by === me.id))}
         canWork={(s) => open && (manage || (mine && (!s.member_id || s.member_id === me.id || !doers.includes(s.member_id))))}
         onAdd={(member, text) => add.mutate({ text, member_id: member, required: true, needs_proof: false, position: Math.max(-1, ...items.map((i) => i.position)) + 1 })}

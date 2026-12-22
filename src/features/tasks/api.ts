@@ -268,6 +268,17 @@ export function useChecklist(taskId: string | null) {
   })
 }
 
+/** How many steps colleagues still have open. Their lists are private (0047), so only the number is known. */
+export function useOthersLeft(taskId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['checklist-others', taskId], enabled, staleTime: 0, refetchInterval: 60_000, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('checklist_others_left', { p_task: taskId })
+      return error ? 0 : Number(data ?? 0) // before 0047 there is nothing to ask
+    },
+  })
+}
+
 export function useChecklistMutations(taskId: string) {
   const qc = useQueryClient()
   const key = ['checklist', taskId]

@@ -21,7 +21,7 @@ import { describeActivity, dayHeading, type Icon, type Tone } from './activityTe
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Profile, type Task } from '@/lib/types'
-import { useActivity, useChecklist, useCreateTask, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
+import { useActivity, useChecklist, useCreateTask, useOthersLeft, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInSummary } from './HandIn'
 import { useDeliverables, useHandIn } from './workApi'
@@ -182,7 +182,7 @@ function TaskPanel({ id }: { id: string }) {
 
             <TaskParts task={task} manage={manage} />
 
-            <Checklist task={task} manage={manage} canWork={canWork} />
+            <Checklist key={task.id} task={task} manage={manage} canWork={canWork} />
 
             <section>
               <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
@@ -295,6 +295,8 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   const update = useUpdateTask()
   const { data: reviews = [] } = useReviews(task.id)
   const { data: items = [] } = useChecklist(task.id)
+  const me = useMe()
+  const { data: othersLeft = 0 } = useOthersLeft(task.id, isWorker && !canManageTask(me, task) && assigneeIds(task).length > 1)
   const [asking, setAsking] = useState(false)
   const [comment, setComment] = useState('')
   // Marked-up pictures that go back with the note (uploaded when it is sent).
@@ -380,6 +382,8 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   // What the التسليم box asks for and does not have yet counts as missing too.
   const needsLeft = (task.required_deliverables ?? []).filter((k) => !handed.some((d) => d.kind === k)).length
   const blocked = missing + needsLeft > 0
+  // My side is finished, but a colleague's private list is not.
+  const waiting = !blocked && othersLeft > 0
   return (
     <div className="flex flex-col gap-2.5">
       {returned}
@@ -388,10 +392,10 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing + needsLeft })}`}</b>
           <span className="text-xs leading-5 text-muted">
-            {blocked ? t('task.finishItemsFirst') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
+            {blocked ? t('task.finishItemsFirst') : waiting ? t('task.waitingColleagues') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
           </span>
         </span>
-        <Button variant="primary" disabled={blocked || handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] })}>
+        <Button variant="primary" disabled={blocked || waiting || handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] })}>
           {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
         </Button>
       </div>
