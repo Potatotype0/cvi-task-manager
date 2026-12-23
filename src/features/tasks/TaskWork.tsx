@@ -181,10 +181,13 @@ export function Deliverables({ task }: { task: Task }) {
   const needs = task.required_deliverables ?? []
   const types = task.required_file_types ?? []
   const isAssignee = assigneeIds(task).includes(me.id)
+  // Nothing special asked for: he can still attach his work, for the reviewer to open.
+  const optional = !needs.length && isAssignee && task.approval_required && task.status !== 'done'
+  const takesFile = needs.includes('file') || optional
   // The person handing in can drop files from the computer anywhere on this box.
   const { over, dropProps } = useFileDrop((files) => files.forEach((f) => add.mutate({ kind: 'file', file: f })),
-    isAssignee && task.status !== 'done' && needs.includes('file'))
-  if (!needs.length && !items.length) return null
+    isAssignee && task.status !== 'done' && takesFile)
+  if (!needs.length && !items.length && !optional) return null
   const has = (k: DeliverableKind) => items.some((d) => d.kind === k)
   // A pCloud link or folder handed in as the file counts for any type; a pCloud file counts for its own type.
   const hasType = (ft: FileType) => items.some((d) => d.kind === 'file' && (
@@ -198,7 +201,8 @@ export function Deliverables({ task }: { task: Task }) {
     <section className={cn(box, 'relative')} {...dropProps}>
       <DropOverlay show={over} label={t('drop.handIn')} />
       <h3 className="mb-1 text-sm font-semibold">{t('task.handIn')}</h3>
-      <p className="mb-3 flex flex-wrap gap-1.5 text-xs text-muted">
+      {optional && <p className="mb-3 text-xs leading-5 text-muted">{t('handin.whereHint')}</p>}
+      {needs.length > 0 && <p className="mb-3 flex flex-wrap gap-1.5 text-xs text-muted">
         {t('task.needs')}:
         {needs.map((k) => (
           <span key={k} className={cn('rounded-md px-2 py-0.5', has(k) ? 'bg-fg text-bg' : 'bg-raised text-fg')}>
@@ -210,7 +214,7 @@ export function Deliverables({ task }: { task: Task }) {
             {hasType(ft) && <Check className="me-1 inline size-3" />}{t(`task.fileType_${ft}`)}
           </span>
         ))}
-      </p>
+      </p>}
       <ul className="mb-3 flex flex-col gap-1.5">
         {items.map((d) => (
           <li key={d.id} className="flex items-center gap-2 rounded-md bg-raised px-3 py-2 text-sm">
@@ -228,7 +232,7 @@ export function Deliverables({ task }: { task: Task }) {
       </ul>
       {isAssignee && task.status !== 'done' && (
         <div className="flex flex-col gap-2">
-          {needs.includes('file') && (
+          {takesFile && (
             <div className="flex flex-wrap gap-2">
               <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFiles(e.target.files)} />
               <input ref={fileRef} type="file" multiple accept={acceptFor(types)} hidden onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />

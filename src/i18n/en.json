@@ -281,9 +281,8 @@
     "readyForReview": "Ready for your review",
     "isDone": "Done and approved.",
     "changesFrom": "{{name}} asked for changes:",
-    "itemsLeft_one": "{{count}} required item left",
-    "itemsLeft_other": "{{count}} required items left",
-    "finishItemsFirst": "Finish the checklist and the hand-in to send it for review.",
+    "stillMissing": "Still needed before you can send: {{list}}",
+    "listComma": ", ",
     "reviewNext": "When you are done, send it to {{name}} for review.",
     "noApprovalNeeded": "No approval needed. Mark it done when you finish.",
     "deadline": "Deadline",
@@ -910,6 +909,8 @@
     "delete": "Delete"
   },
   "handin": {
+    "nothing": "No file or link was attached to this hand-in.",
+    "open": "Open",
     "title": "Send for review",
     "titleDone": "Finish the task",
     "where": "Where is the finished work in pCloud?",
@@ -1131,6 +1132,7 @@
     "next": "Next"
   },
   "notice": {
+    "handedIn": "{{name}} handed in and is waiting for your approval: {{task}}",
     "dueChanged": "{{name}} changed the deadline: {{task}}",
     "priorityChanged": "{{name}} changed the priority: {{task}}",
     "teamAdded": "{{who}} was added to your task: {{task}}",

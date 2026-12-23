@@ -24,7 +24,7 @@ const openTaskId = () => new URLSearchParams(location.hash.split('?')[1] ?? '').
  * or a mention, with a button that opens the task's chat. Not shown for the task already open on screen:
  * that one is read at once.
  */
-const CHANGES = ['due_changed', 'priority_changed', 'team_added', 'part']
+const CHANGES = ['due_changed', 'priority_changed', 'team_added', 'part', 'handed_in']
 
 /** "Sara moved the deadline" and the like: a window in the corner with a button to the task. */
 function showChange(n: LiveNote) {
@@ -35,6 +35,7 @@ function showChange(n: LiveNote) {
     priority_changed: i18n.t('notice.priorityChanged', { name: who, task: title }),
     team_added: i18n.t('notice.teamAdded', { who: value, task: title }),
     part: i18n.t('notice.part', { name: who, task: title }),
+    handed_in: i18n.t('notice.handedIn', { name: who, task: title }),
   }[n.kind] ?? title
   const description = n.kind === 'due_changed' && value ? formatDue(value, lang)
     : n.kind === 'priority_changed' ? i18n.t(`priority.${value}`)

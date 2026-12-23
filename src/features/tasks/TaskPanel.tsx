@@ -175,10 +175,13 @@ function TaskPanel({ id }: { id: string }) {
 
             <DeadlineBanner task={task} />
 
+            {/* The doer hands in right above the send button, not at the bottom of the page. */}
+            {isAssignee && task.status !== 'done' && <Deliverables task={task} />}
+
             {/* The next step follows who is looking: the doer sees theirs, a manager sees the manager's. */}
             {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
               ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, reviewers)} />
-              : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
+              : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} isDoer={isAssignee} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
 
             <TaskParts task={task} manage={manage} />
 
@@ -191,7 +194,8 @@ function TaskPanel({ id }: { id: string }) {
             </section>
 
             {!task.parent_id && <Subtasks task={task} canAdd={canWork} onOpen={open} />}
-            <Deliverables task={task} />
+            {/* While it waits, and after, everything handed in is shown in the bar at the top. */}
+            {!isAssignee && task.status !== 'in_review' && task.status !== 'done' && <Deliverables task={task} />}
             <Overtime task={task} />
             <Files taskId={task.id} canManage={manage} />
 
@@ -289,7 +293,7 @@ function ParentLink({ id, onOpen }: { id: string; onOpen: (id: string) => void }
 }
 
 /** Where the task stands and the one next step: send for review, approve, or ask for changes. */
-function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; canReview: boolean; isWorker: boolean; reviewerName?: string }) {
+function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: Task; canReview: boolean; isWorker: boolean; isDoer: boolean; reviewerName?: string }) {
   const { t } = useT()
   const review = useReview()
   const update = useUpdateTask()
@@ -302,7 +306,7 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   // Marked-up pictures that go back with the note (uploaded when it is sent).
   const [pictures, setPictures] = useState<File[]>([])
   const handIn = useHandIn(task.id)
-  const { data: handed = [] } = useDeliverables(task.id)
+  const { data: handed = [], isSuccess: handedKnown } = useDeliverables(task.id)
   const upload = useUploadAttachments(task.id)
   const sendBack = async () => {
     const images = pictures.length ? await upload.mutateAsync(pictures) : []
@@ -339,7 +343,8 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
             </>
           )}
         </div>
-        <HandInSummary task={task} />
+        {!isDoer && <HandInSummary task={task} />}
+        {!isDoer && handedKnown && !handed.length && <p className="text-xs text-muted">{t('handin.nothing')}</p>}
         {asking && (
           <div className="flex flex-col gap-2">
             <textarea autoFocus value={comment} onChange={(e) => setComment(e.target.value)} dir="auto" placeholder={t('task.changesComment')}
@@ -362,7 +367,7 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
     return (
       <div className="flex flex-col gap-3 rounded-[10px] border border-info/25 bg-info-soft px-4 py-3">
         <span className="flex items-center gap-3 text-sm text-info"><StatusIcon status="in_review" size={20} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}</span>
-        <HandInSummary task={task} />
+        {!isDoer && <HandInSummary task={task} />}
       </div>
     )
   }
@@ -380,8 +385,10 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
   if (!isWorker) return returned || null
 
   // What the التسليم box asks for and does not have yet counts as missing too.
-  const needsLeft = (task.required_deliverables ?? []).filter((k) => !handed.some((d) => d.kind === k)).length
-  const blocked = missing + needsLeft > 0
+  const needsLeft = (task.required_deliverables ?? []).filter((k) => !handed.some((d) => d.kind === k))
+  const blocked = missing + needsLeft.length > 0
+  // Said by name ("a file, the checklist (2)"), so nobody has to guess why the button is off.
+  const left = [...needsLeft.map((k) => t(`task.need_${k}`)), ...(missing ? [`${t('task.checklist')} (${missing})`] : [])].join(t('task.listComma'))
   // My side is finished, but a colleague's private list is not.
   const waiting = !blocked && othersLeft > 0
   return (
@@ -390,9 +397,9 @@ function ReviewBar({ task, canReview, isWorker, reviewerName }: { task: Task; ca
       <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border p-4">
         <StatusIcon status={task.status} size={22} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <b className="text-sm font-semibold">{t(`status.${task.status}`)}{blocked && ` · ${t('task.itemsLeft', { count: missing + needsLeft })}`}</b>
-          <span className="text-xs leading-5 text-muted">
-            {blocked ? t('task.finishItemsFirst') : waiting ? t('task.waitingColleagues') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
+          <b className="text-sm font-semibold">{t(`status.${task.status}`)}</b>
+          <span className={cn('text-xs leading-5', blocked ? 'font-medium text-accent-ink' : 'text-muted')}>
+            {blocked ? t('task.stillMissing', { list: left }) : waiting ? t('task.waitingColleagues') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
           </span>
         </span>
         <Button variant="primary" disabled={blocked || waiting || handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] })}>

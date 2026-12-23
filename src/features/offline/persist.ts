@@ -19,6 +19,9 @@ export function restoreCache(qc: QueryClient, now = Date.now()) {
     const saved = JSON.parse(raw) as { at: number; state: unknown }
     if (now - saved.at > MAX_AGE_MS) { localStorage.removeItem(KEY); return }
     hydrate(qc, saved.state as Parameters<typeof hydrate>[1])
+    // Shown at once, but always read again: what changed while the app was closed (a hand-in,
+    // an approval) was not heard live, and a copy under a minute old would count as fresh.
+    void qc.invalidateQueries({ refetchType: 'none' })
   } catch { localStorage.removeItem(KEY) }
 }
 
