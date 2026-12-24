@@ -24,7 +24,7 @@ import { assigneeIds, ownerIds, taskKey, type Profile, type Task } from '@/lib/t
 import { useActivity, useChecklist, useCreateTask, useOthersLeft, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInSummary } from './HandIn'
-import { useDeliverables, useHandIn } from './workApi'
+import { useDeliverables, useHandIn, usePullBack } from './workApi'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { TaskParts } from './TaskParts'
 import { Checklist } from './Checklist'
@@ -306,6 +306,8 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
   // Marked-up pictures that go back with the note (uploaded when it is sent).
   const [pictures, setPictures] = useState<File[]>([])
   const handIn = useHandIn(task.id)
+  // One tap on "send" was easy to do by mistake: it asks once first.
+  const [confirming, setConfirming] = useState(false)
   const { data: handed = [], isSuccess: handedKnown } = useDeliverables(task.id)
   const upload = useUploadAttachments(task.id)
   const sendBack = async () => {
@@ -343,6 +345,7 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
             </>
           )}
         </div>
+        {isDoer && <PullBack taskId={task.id} />}
         {!isDoer && <HandInSummary task={task} />}
         {!isDoer && handedKnown && !handed.length && <p className="text-xs text-muted">{t('handin.nothing')}</p>}
         {asking && (
@@ -367,6 +370,7 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
     return (
       <div className="flex flex-col gap-3 rounded-[10px] border border-info/25 bg-info-soft px-4 py-3">
         <span className="flex items-center gap-3 text-sm text-info"><StatusIcon status="in_review" size={20} /> {t('task.waitingReview', { name: reviewerName ?? '—' })}</span>
+        {isDoer && <PullBack taskId={task.id} />}
         {!isDoer && <HandInSummary task={task} />}
       </div>
     )
@@ -402,10 +406,33 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
             {blocked ? t('task.stillMissing', { list: left }) : waiting ? t('task.waitingColleagues') : task.approval_required ? t('task.reviewNext', { name: reviewerName ?? '—' }) : t('task.noApprovalNeeded')}
           </span>
         </span>
-        <Button variant="primary" disabled={blocked || waiting || handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] })}>
-          {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
-        </Button>
+        {confirming && !blocked && !waiting ? (
+          // "Cancel" sits where the send button was, so a double tap never sends.
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-[13px] font-semibold">{t(task.approval_required ? 'handin.confirmSend' : 'handin.confirmDone')}</b>
+            <Button variant="primary" disabled={handIn.isPending} onClick={() => handIn.mutate({ note: '', items: [] }, { onSettled: () => setConfirming(false) })}>
+              {t(task.approval_required ? 'handin.confirmSendYes' : 'handin.confirmDoneYes')}
+            </Button>
+            <Button disabled={handIn.isPending} onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
+          </div>
+        ) : (
+          <Button variant="primary" disabled={blocked || waiting || handIn.isPending} onClick={() => setConfirming(true)}>
+            {task.approval_required ? <><Send className="rtl:-scale-x-100" /> {t('task.sendToReview')}</> : <><Check /> {t('task.markDone')}</>}
+          </Button>
+        )}
       </div>
+    </div>
+  )
+}
+
+/** For the doer while it waits for review: take it back. */
+function PullBack({ taskId }: { taskId: string }) {
+  const { t } = useT()
+  const pull = usePullBack(taskId)
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-info/20 pt-3">
+      <span className="min-w-0 flex-1 text-xs leading-5 text-muted">{t('handin.pullHint')}</span>
+      <Button disabled={pull.isPending} onClick={() => pull.mutate()}><Undo2 className="rtl:-scale-x-100" /> {t('handin.pullBack')}</Button>
     </div>
   )
 }

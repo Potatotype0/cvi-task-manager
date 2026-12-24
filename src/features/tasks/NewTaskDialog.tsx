@@ -24,7 +24,7 @@ import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips, ProjectSearchPicker } from './pickers'
 import { cleanParts } from './partsLogic'
 import { StepLists } from './Checklist'
-import { stepsToSave, type Step } from './checklistLogic'
+import { placesPatch, stepsToSave, type Step } from './checklistLogic'
 import { FolderField, PcloudFileList } from './FolderField'
 import type { PickedFile } from './pcloudFilesApi'
 import { DueInput, NeedsPicker } from './TaskWork'
@@ -218,7 +218,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
           <div className="mb-1.5 flex items-center gap-1 text-xs font-medium text-muted">{t('task.checklist')} <InfoTip text={t('task.checklistHint')} /></div>
           <StepLists items={steps} doers={assignees} canAdd={() => true} canEdit={() => true} canWork={() => true}
             onAdd={(member, text) => setSteps((old) => [...old, { id: crypto.randomUUID(), text, member_id: member }])}
-            onText={(s, text) => patchStep(s, { text })} onPlace={(s, place) => patchStep(s, place)}
+            onText={(s, text) => patchStep(s, { text })} onPlaces={(s, places) => patchStep(s, placesPatch(s, places))}
             onRemove={(s) => setSteps((old) => old.filter((x) => x.id !== s.id))} />
         </div>
         <Field label={t('task.project')}>

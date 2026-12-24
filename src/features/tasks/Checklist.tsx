@@ -1,7 +1,7 @@
 /**
  * قائمة التحقق: a checklist for each person on the task, read only by that person and the managers
- * (the database hides it from colleagues, 0047). Every step can hold the pCloud place of its file
- * or folder, behind a blue pCloud button so the list stays short.
+ * (the database hides it from colleagues, 0047). Every step can hold the pCloud places of its files
+ * and folders, behind a blue pCloud button so the list stays short.
  *   StepLists  the lists themselves (also used in the new-task window, before anything is saved)
  *   Checklist  the section in a task's work window
  */
@@ -16,7 +16,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { assigneeIds, type Task } from '@/lib/types'
 import { useChecklist, useChecklistMutations } from './api'
-import { groupSteps, type Step, type StepPlace } from './checklistLogic'
+import { addPlaces, groupSteps, placesPatch, stepPlaces, type Step, type StepPlace } from './checklistLogic'
 import { FolderPicker, ShowInPcloudButton, useShowInPcloud } from './FolderField'
 import { copyText } from './TaskWhere'
 
@@ -33,7 +33,8 @@ export interface StepListsProps {
   /** Without it there are no tick boxes (a task not made yet). */
   onTick?: (s: Step, done: boolean) => void
   onText: (s: Step, text: string) => void
-  onPlace: (s: Step, place: StepPlace) => void
+  /** All the files and folders of a step, after adding or taking one off. */
+  onPlaces: (s: Step, places: StepPlace[]) => void
   onRemove: (s: Step) => void
   /** A manager's view: one closed line per person, opened with a tap. */
   collapsed?: boolean
@@ -107,12 +108,13 @@ function AddStep({ onAdd }: { onAdd: (text: string) => void }) {
 
 const iconBtn = 'press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-chip hover:text-fg [&_svg]:size-4'
 
-function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: { step: Step } & Omit<StepListsProps, 'items' | 'doers' | 'canAdd' | 'onAdd' | 'collapsed'>) {
+function StepRow({ step, canEdit, canWork, onTick, onText, onPlaces, onRemove }: { step: Step } & Omit<StepListsProps, 'items' | 'doers' | 'canAdd' | 'onAdd' | 'collapsed'>) {
   const { t } = useT()
   const [text, setText] = useState(step.text)
   useEffect(() => setText(step.text), [step.text])
   const [open, setOpen] = useState(false)
   const edit = canEdit(step), work = canWork(step)
+  const places = stepPlaces(step)
   const commit = () => {
     const v = text.trim()
     if (!v) setText(step.text)
@@ -143,8 +145,8 @@ function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: 
         {work && (
           <button type="button" title={t('task.stepPlace')} aria-label={t('task.stepPlace')} aria-expanded={open} onClick={() => setOpen(!open)}
             className={cn('press mt-0.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-info px-2 text-[11.5px] font-semibold [&_svg]:size-3.5',
-              step.path || open ? 'bg-info text-white' : 'bg-info-soft text-info hover:bg-info hover:text-white')}>
-            {step.path ? <FolderCheck /> : <FolderPlus />}<span dir="ltr">pCloud</span>
+              places.length || open ? 'bg-info text-white' : 'bg-info-soft text-info hover:bg-info hover:text-white')}>
+            {places.length ? <FolderCheck /> : <FolderPlus />}<span dir="ltr">pCloud{places.length > 1 ? ` (${places.length})` : ''}</span>
           </button>
         )}
         {edit && (
@@ -152,51 +154,52 @@ function StepRow({ step, canEdit, canWork, onTick, onText, onPlace, onRemove }: 
         )}
       </div>
       <div className={cn(onTick ? 'ps-11' : 'ps-1')}>
-        {open && work ? <PlaceEditor step={step} onPlace={(p) => onPlace(step, p)} onClose={() => setOpen(false)} /> : step.path && <PlaceLine step={step} />}
+        {places.map((p) => (
+          <PlaceLine key={p.path} place={p} onRemove={open && work ? () => onPlaces(step, places.filter((x) => x !== p)) : undefined} />
+        ))}
+        {open && work && <PlaceEditor onAdd={(more) => onPlaces(step, addPlaces(places, more))} onClose={() => setOpen(false)} />}
       </div>
     </li>
   )
 }
 
-/** The saved place: the path, copy, and look at it in pCloud. */
-function PlaceLine({ step }: { step: Step }) {
+/** A saved place: the path, copy, look at it in pCloud, and take it off while editing. */
+function PlaceLine({ place, onRemove }: { place: StepPlace; onRemove?: () => void }) {
   const { t } = useT()
   const show = useShowInPcloud()
-  const id = step.pcloud_id ? Number(step.pcloud_id) : null
+  const id = place.pcloud_id ? Number(place.pcloud_id) : null
   return (
     <div className="mb-1 flex items-center gap-1 rounded-md bg-info-soft pe-1 ps-2.5">
-      <code dir="ltr" title={step.path!} className="min-w-0 flex-1 break-all py-1.5 text-start font-mono text-[11.5px] leading-4 text-info">{step.path}</code>
-      <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')} onClick={() => copyText(step.path!, t('folder.pathCopied'))} className={iconBtn}><Copy className="!size-3.5" /></button>
-      {id !== null && <ShowInPcloudButton onClick={() => show.open(step.pcloud_is_folder ? 'folder' : 'file', id)} busy={show.busy === id} />}
+      <code dir="ltr" title={place.path!} className="min-w-0 flex-1 break-all py-1.5 text-start font-mono text-[11.5px] leading-4 text-info">{place.path}</code>
+      <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')} onClick={() => copyText(place.path!, t('folder.pathCopied'))} className={iconBtn}><Copy className="!size-3.5" /></button>
+      {id !== null && <ShowInPcloudButton onClick={() => show.open(place.pcloud_is_folder ? 'folder' : 'file', id)} busy={show.busy === id} />}
+      {onRemove && <button type="button" title={t('task.stepPlaceClear')} aria-label={t('task.stepPlaceClear')} onClick={onRemove} className={cn(iconBtn, 'hover:text-accent-ink')}><X className="!size-3.5" /></button>}
       {show.picker}
     </div>
   )
 }
 
-/** Choose the file or folder in pCloud, or type / paste the path. Emptying the box removes it. */
-function PlaceEditor({ step, onPlace, onClose }: { step: Step; onPlace: (p: StepPlace) => void; onClose: () => void }) {
+/** Choose files or a folder in pCloud (as many as needed), or type / paste a path. */
+function PlaceEditor({ onAdd, onClose }: { onAdd: (p: StepPlace[]) => void; onClose: () => void }) {
   const { t } = useT()
-  const [value, setValue] = useState(step.path ?? '')
-  useEffect(() => setValue(step.path ?? ''), [step.path])
+  const [value, setValue] = useState('')
   const [picking, setPicking] = useState(false)
   const commit = () => {
     const v = value.trim()
-    if (v !== (step.path ?? '')) onPlace({ path: v || null, pcloud_id: null, pcloud_is_folder: false })
+    if (v) onAdd([{ path: v, pcloud_id: null, pcloud_is_folder: false }])
+    setValue('')
   }
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-2">
-      <Input autoFocus dir="ltr" spellCheck={false} value={value} placeholder={t('folder.placeholder')} aria-label={t('task.stepPlace')}
+      <Input autoFocus dir={value ? 'ltr' : undefined} spellCheck={false} value={value} placeholder={t('task.stepPlaceAdd')} aria-label={t('task.stepPlace')}
         onChange={(e) => setValue(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); commit(); onClose() } }}
-        className="h-9 min-w-[180px] flex-1 font-mono text-[12.5px]" />
+        className={cn('h-9 min-w-[180px] flex-1 text-[12.5px]', value && 'font-mono')} />
       <Button type="button" onClick={() => setPicking(true)} className="h-9 shrink-0 gap-1.5 border-info bg-info text-white hover:border-info hover:bg-info/90"><FolderSearch className="size-4" />{t('folder.choose')}</Button>
-      {step.path && <button type="button" onClick={() => { setValue(''); onPlace({ path: null, pcloud_id: null, pcloud_is_folder: false }); onClose() }}
-        className="h-9 px-1 text-xs text-muted hover:text-accent-ink">{t('task.stepPlaceClear')}</button>}
-      <FolderPicker open={picking} onOpenChange={setPicking} allowFiles single onPick={({ folder, files }) => {
-        // A ticked file is what they came for; otherwise the open folder.
-        const f = files[0]
-        if (f) onPlace({ path: f.path, pcloud_id: f.file_id, pcloud_is_folder: false })
-        else if (folder) onPlace({ path: folder.path, pcloud_id: folder.id, pcloud_is_folder: true })
+      <FolderPicker open={picking} onOpenChange={setPicking} allowFiles onPick={({ folder, files }) => {
+        // Ticked files are what they came for; otherwise the open folder.
+        if (files.length) onAdd(files.map((f) => ({ path: f.path, pcloud_id: f.file_id, pcloud_is_folder: false })))
+        else if (folder) onAdd([{ path: folder.path, pcloud_id: folder.id, pcloud_is_folder: true }])
         onClose()
       }} />
     </div>
@@ -233,7 +236,7 @@ export function Checklist({ task, manage, canWork }: { task: Task; manage: boole
         onAdd={(member, text) => add.mutate({ text, member_id: member, required: true, needs_proof: false, position: Math.max(-1, ...items.map((i) => i.position)) + 1 })}
         onTick={(s, value) => update.mutate({ id: s.id, done: value })}
         onText={(s, text) => update.mutate({ id: s.id, text })}
-        onPlace={(s, place) => update.mutate({ id: s.id, ...place })}
+        onPlaces={(s, places) => update.mutate({ id: s.id, ...placesPatch(s, places) })}
         onRemove={(s) => remove.mutate(s.id)} />
     </section>
   )

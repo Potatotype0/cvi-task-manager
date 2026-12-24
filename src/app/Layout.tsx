@@ -91,11 +91,12 @@ export function Layout() {
   const draftCount = drafts.length
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
-  // The five things people use every day.
+  // The things people use every day.
   const links = [
     ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, tone: 'info' as const, hint: t('daily.toApprove') }] : []),
     { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, end: true, count: lateCount || openCount,
       tone: lateCount ? ('late' as const) : undefined, hint: lateCount ? t('daily.late') : undefined },
+    { to: '/done', label: t('nav.done'), icon: <CheckCheck /> },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 /> },
     { to: '/companies', label: t('nav.companies'), icon: <Briefcase /> },
     ...(isMgr ? [{ to: '/drafts', label: t('nav.drafts'), icon: <EyeOff />, count: draftCount }] : []),
@@ -104,17 +105,17 @@ export function Layout() {
   // Used now and then: folded under "More" (open while you are on one of them).
   const moreLinks = [
     ...(!isMgr ? [{ to: '/drafts', label: t('nav.drafts'), icon: <EyeOff /> }] : []),
-    { to: '/done', label: t('nav.done'), icon: <CheckCheck /> },
     { to: '/archive', label: t('nav.archive'), icon: <Archive /> },
     ...(isMgr ? [{ to: '/trash', label: t('nav.trash'), icon: <Trash2 /> }] : []),
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
 
-  // Phone tab bar: today (managers), my tasks, projects.
+  // Phone tab bar: today (managers), my tasks, projects, finished.
   const tabs = [
     ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, end: false }] : []),
     { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, count: lateCount, end: true },
     { to: '/projects', label: t('nav.projects'), icon: <Building2 />, count: 0, end: false },
+    { to: '/done', label: t('nav.done'), icon: <CheckCheck />, count: 0, end: false },
   ]
   const inMore = moreLinks.some((l) => pathname.startsWith(l.to))
 
@@ -243,7 +244,7 @@ export function Layout() {
         <main className="scrollbar-thin min-h-0 flex-1 overflow-auto">
           <Outlet />
         </main>
-        {/* Phone: the four places used all day, a big + for a new task, and the rest of the menu. */}
+        {/* Phone: the places used all day, a big + for a new task, and the rest of the menu. */}
         <nav aria-label={t('nav.menu')} className="grid shrink-0 grid-flow-col auto-cols-fr items-stretch border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
           {tabs.slice(0, 2).map((l) => <TabLink key={l.to} {...l} onNavigate={() => setOpen(false)} />)}
           <button onClick={() => { setOpen(false); setNewDefaults({}); setNewTask(true) }} aria-label={t('task.new')} className="press grid place-items-center">

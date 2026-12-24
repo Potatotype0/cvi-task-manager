@@ -168,6 +168,18 @@ export function useHandIn(taskId: string) {
   })
 }
 
+/** Sent by mistake: the doer takes it back to work. What he handed in stays on the task. */
+export function usePullBack(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    // Only while it still waits: an approval that came first must never be undone by an old screen.
+    mutationFn: async () => (ok(await supabase.from('tasks').update({ status: 'in_progress' }).eq('id', taskId).eq('status', 'in_review').select('id')) as { id: string }[]).length > 0,
+    onSuccess: (pulled) => { if (pulled) toast.success(i18n.t('handin.pulledToast')); else toast(i18n.t('handin.pullTooLate')) },
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
 export function useExtensions(taskId: string | null) {
   return useQuery({
     queryKey: ['extensions', taskId], enabled: !!taskId,

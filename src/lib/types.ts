@@ -155,6 +155,8 @@ export interface ChecklistItem {
   /** Whose step it is (null = everyone on the task), who wrote it, and where its file or folder is (0046). */
   member_id?: string | null; created_by?: string | null
   path?: string | null; pcloud_id?: number | null; pcloud_is_folder?: boolean
+  /** Its further files and folders (0049). */
+  more_places?: { path: string | null; pcloud_id: number | null; pcloud_is_folder: boolean }[]
 }
 
 export interface Comment {

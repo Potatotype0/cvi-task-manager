@@ -250,6 +250,7 @@
     "waitingColleagues": "Your part is done. Waiting for your colleagues to finish their lists.",
     "stepPlace": "Where it is in pCloud",
     "stepPlaceClear": "Remove path",
+    "stepPlaceAdd": "Add a path, or choose several files",
     "needsProof": "Needs photo/file proof",
     "attachProof": "Attach proof",
     "proofAttached": "Proof attached",
@@ -922,6 +923,14 @@
     "notePlaceholder": "What did you do? Anything the reviewer should look at? (optional)",
     "handedIn": "Handed in",
     "sentToast": "Sent for review",
+    "confirmSend": "Send it for review now?",
+    "confirmSendYes": "Yes, send it",
+    "confirmDone": "Finish the task now?",
+    "confirmDoneYes": "Yes, finish it",
+    "pullBack": "Take it back",
+    "pullHint": "Sent by mistake? Take it back and carry on. What you attached stays.",
+    "pulledToast": "Taken back. You can carry on working",
+    "pullTooLate": "It was reviewed before you took it back",
     "doneToast": "Task finished"
   },
   "chat": {
