@@ -297,6 +297,8 @@
     "extensionReason": "السبب",
     "extensionPending": "{{name}} يطلب تمديد الموعد إلى {{date}}",
     "extensionSent": "أُرسل طلب التمديد",
+    "extensionEdited": "عُدّل طلب التمديد",
+    "extensionSave": "حفظ التعديل",
     "approveExtension": "موافقة",
     "declineExtension": "رفض",
     "tagged": "الأشخاص المضافون",
@@ -448,6 +450,7 @@
       "description": "عدّل وصف المهمة",
       "extAsked": "طلب وقتاً إضافياً، الموعد المطلوب",
       "extSet": "حدّد موعداً جديداً",
+      "extEdited": "عدّل طلب الوقت الإضافي",
       "extension_approved": "وافق على الوقت الإضافي",
       "extension_declined": "رفض الوقت الإضافي"
     }
@@ -509,6 +512,8 @@
     "deadlineRequired": "حدّد موعد التسليم قبل إسناد المهمة لشخص آخر",
     "startAfterDeadline": "البداية يجب أن تكون قبل موعد التسليم.",
     "askExtension": "لا يمكنك تغيير الموعد. اطلب وقتاً إضافياً",
+    "extensionAnswered": "تم الرد على الطلب، فلا يمكن تعديله",
+    "deadlinePast": "اختر موعداً في المستقبل",
     "missingLink": "أضف الرابط المطلوب قبل الإنهاء",
     "missingFile": "ارفع الملف المطلوب قبل الإنهاء",
     "missingAnswer": "اكتب الجواب المطلوب قبل الإنهاء",

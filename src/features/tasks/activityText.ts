@@ -127,6 +127,9 @@ export function describeActivity(rows: Activity[], c: DescribeCtx): ActivityView
         const raw = a.action as string
         if (raw === 'extension_asked' || raw === 'extension_changed') {
           v = { text: t(raw === 'extension_asked' ? 'activity.s.extAsked' : 'activity.s.extSet'), icon: 'time', tone: 'warn', to: a.new_value ? when(a.new_value, lang) : undefined }
+        } else if (raw === 'extension_edited') {
+          v = { text: t('activity.s.extEdited'), icon: 'time', tone: 'warn',
+            from: a.old_value ? when(a.old_value, lang) : undefined, to: a.new_value ? when(a.new_value, lang) : undefined }
         } else if (raw === 'extension_approved' || raw === 'extension_declined') {
           v = { text: t(`activity.s.${raw}`), icon: 'time', tone: raw === 'extension_approved' ? 'good' : 'bad' }
         } else {

@@ -297,6 +297,8 @@
     "extensionReason": "Reason",
     "extensionPending": "{{name}} asks to move the deadline to {{date}}",
     "extensionSent": "Extension request sent",
+    "extensionEdited": "Request changed",
+    "extensionSave": "Save changes",
     "approveExtension": "Approve",
     "declineExtension": "Decline",
     "tagged": "Tagged people",
@@ -448,6 +450,7 @@
       "description": "edited the description",
       "extAsked": "asked for more time, wanted date",
       "extSet": "set a new date",
+      "extEdited": "changed the request for more time",
       "extension_approved": "approved the extra time",
       "extension_declined": "declined the extra time"
     }
@@ -509,6 +512,8 @@
     "deadlineRequired": "Set a deadline before giving the task to someone else",
     "startAfterDeadline": "The start must be before the deadline.",
     "askExtension": "You can't move the deadline. Ask for more time instead",
+    "extensionAnswered": "This request was already answered, so it can't be changed",
+    "deadlinePast": "Pick a date in the future",
     "missingLink": "Add the required link before finishing",
     "missingFile": "Upload the required file before finishing",
     "missingAnswer": "Write the required answer before finishing",

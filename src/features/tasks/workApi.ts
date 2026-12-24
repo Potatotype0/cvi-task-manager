@@ -199,6 +199,19 @@ export function useRequestExtension(taskId: string) {
   })
 }
 
+/** Change my own request while it still waits (0051). */
+export function useEditExtension(taskId: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ id, newDueAt, reason }: { id: string; newDueAt: string; reason: string }) => {
+      ok(await supabase.rpc('edit_extension', { p_request: id, p_new_due: newDueAt, p_reason: reason }))
+    },
+    onSuccess: () => toast.success(i18n.t('task.extensionEdited')),
+    onError: fail,
+    onSettled: () => refresh(taskId),
+  })
+}
+
 export interface Overtime {
   id: string; task_id: string; user_id: string; day: string; hours: number; note: string | null; created_at: string
 }

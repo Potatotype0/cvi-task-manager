@@ -10,6 +10,8 @@ export function errorKey(e: unknown): string {
   if (msg.includes('START_AFTER_DEADLINE')) return 'errors.startAfterDeadline'
   if (msg.includes('DEADLINE_REQUIRED')) return 'errors.deadlineRequired'
   if (msg.includes('ask for an extension')) return 'errors.askExtension'
+  if (msg.includes('EXTENSION_ANSWERED')) return 'errors.extensionAnswered'
+  if (msg.includes('must be in the future')) return 'errors.deadlinePast'
   if (msg.includes('missing: link')) return 'errors.missingLink'
   if (msg.includes('missing: file')) return 'errors.missingFile'
   if (msg.includes('missing: answer')) return 'errors.missingAnswer'

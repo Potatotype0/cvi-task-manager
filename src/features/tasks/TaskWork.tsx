@@ -16,7 +16,7 @@ import { acceptFor, fileMatches } from '@/lib/fileTypes'
 import { DuePicker } from './DuePicker'
 import { FolderPicker } from './FolderField'
 import {
-  DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useAddPcloudPlaces, useDecideExtension, useDeliverables, useExtensions,
+  DELIVERABLE_KINDS, useAcknowledge, useAddDeliverable, useAddPcloudPlaces, useDecideExtension, useDeliverables, useEditExtension, useExtensions,
   useRemoveDeliverable, useRequestExtension, useSetExtensionDate, type DeliverableKind,
 } from './workApi'
 
@@ -42,8 +42,8 @@ export function DeadlineBanner({ task }: { task: Task }) {
   const [otherDue, setOtherDue] = useState<string | null>(null)
   const ask = useRequestExtension(task.id)
   const [asking, setAsking] = useState(false)
-  const [newDue, setNewDue] = useState<string | null>(null)
-  const [reason, setReason] = useState('')
+  const edit = useEditExtension(task.id)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const isAssignee = assigneeIds(task).includes(me.id)
   const isGiver = canManageTask(me, task)
@@ -77,26 +77,21 @@ export function DeadlineBanner({ task }: { task: Task }) {
         )}
       </div>
       {asking && (
-        <div className="flex flex-col gap-2 rounded-lg bg-surface p-3 text-fg">
-          <label className="text-xs text-muted">{t('task.extensionNewDate')}</label>
-          <DueInput value={newDue} onChange={setNewDue} />
-          <textarea value={reason} onChange={(e) => setReason(e.target.value)} dir="auto" placeholder={t('task.extensionReason')}
-            className="bidi min-h-[60px] rounded-md border border-line bg-surface px-3 py-2 text-sm" />
-          <div className="flex gap-2">
-            <Button variant="primary" disabled={!newDue || !reason.trim() || ask.isPending}
-              onClick={() => ask.mutate({ newDueAt: newDue!, reason }, { onSuccess: () => { setAsking(false); setReason(''); setNewDue(null) } })}>
-              {t('task.askMoreTime')}
-            </Button>
-            <Button variant="ghost" onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
-          </div>
-        </div>
+        <ExtensionForm action={t('task.askMoreTime')} busy={ask.isPending} onCancel={() => setAsking(false)}
+          onSend={(v) => ask.mutate(v, { onSuccess: () => setAsking(false) })} />
       )}
-      {pending.map((e) => (
+      {pending.map((e) => editing === e.id ? (
+        <ExtensionForm key={e.id} due={e.new_due_at} why={e.reason} action={t('task.extensionSave')} busy={edit.isPending} onCancel={() => setEditing(null)}
+          onSend={(v) => edit.mutate({ id: e.id, ...v }, { onSuccess: () => setEditing(null) })} />
+      ) : (
         <div key={e.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface p-3 text-sm text-fg">
           <span className="flex-1">
             {t('task.extensionPending', { name: byId.get(e.requested_by ?? '')?.full_name ?? '—', date: formatDue(e.new_due_at, locale) })}
             <span className="bidi block text-xs text-muted">{e.reason}</span>
           </span>
+          {e.requested_by === me.id && isAssignee && task.status !== 'done' && (
+            <Button variant="ghost" onClick={() => setEditing(e.id)}><PenLine /> {t('common.edit')}</Button>
+          )}
           {isGiver && (
             <>
               <Button variant="ink" onClick={() => decide.mutate({ id: e.id, approve: true })}>{t('task.approveExtension')}</Button>
@@ -117,6 +112,28 @@ export function DeadlineBanner({ task }: { task: Task }) {
           )}
         </div>
       ))}
+    </div>
+  )
+}
+
+/** The new date and the reason: for asking, and for changing a request that still waits. */
+function ExtensionForm({ due = null, why = '', action, busy, onSend, onCancel }: {
+  due?: string | null; why?: string; action: string; busy: boolean
+  onSend: (v: { newDueAt: string; reason: string }) => void; onCancel: () => void
+}) {
+  const { t } = useT()
+  const [newDue, setNewDue] = useState<string | null>(due)
+  const [reason, setReason] = useState(why)
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-surface p-3 text-fg">
+      <label className="text-xs text-muted">{t('task.extensionNewDate')}</label>
+      <DueInput value={newDue} onChange={setNewDue} />
+      <textarea value={reason} onChange={(e) => setReason(e.target.value)} dir="auto" placeholder={t('task.extensionReason')} aria-label={t('task.extensionReason')}
+        className="bidi min-h-[60px] rounded-md border border-line bg-surface px-3 py-2 text-sm" />
+      <div className="flex gap-2">
+        <Button variant="primary" disabled={!newDue || !reason.trim() || busy} onClick={() => onSend({ newDueAt: newDue!, reason: reason.trim() })}>{action}</Button>
+        <Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+      </div>
     </div>
   )
 }
