@@ -2,7 +2,7 @@
 
 // Task lists ('tasks') and the open task ('task', id) are not here: when a task changes,
 // live.ts re-reads only that task and swaps it into the lists (see ROW_TABLES).
-const TASK_VIEWS = ['subtasks', 'summary', 'activity', 'project-counts', 'stalled']
+const TASK_VIEWS = ['summary', 'activity', 'project-counts', 'stalled']
 
 const MAP: Record<string, string[]> = {
   tasks: TASK_VIEWS,

@@ -69,17 +69,10 @@ export function useTask(id: string | null) {
   })
 }
 
-export function useSubtasks(parentId: string | null) {
-  return useQuery({
-    queryKey: ['subtasks', parentId], enabled: !!parentId,
-    queryFn: async () => ok(await supabase.from('tasks').select(TASK_SELECT).eq('parent_id', parentId!).is('deleted_at', null).order('created_at')) as Task[],
-  })
-}
-
 /** Patch every cached copy of a task so the screen changes instantly. */
 function patchCaches(qc: ReturnType<typeof useQueryClient>, id: string, patch: Partial<Task>) {
   const undo: [readonly unknown[], unknown][] = []
-  for (const [key, data] of qc.getQueriesData<Task[] | Task | null>({ predicate: (q) => ['tasks', 'task', 'subtasks'].includes(q.queryKey[0] as string) })) {
+  for (const [key, data] of qc.getQueriesData<Task[] | Task | null>({ predicate: (q) => ['tasks', 'task'].includes(q.queryKey[0] as string) })) {
     undo.push([key, data])
     if (Array.isArray(data)) qc.setQueryData(key, data.map((t) => (t.id === id ? { ...t, ...patch } : t)))
     else if (data && data.id === id) qc.setQueryData(key, { ...data, ...patch })
@@ -95,7 +88,6 @@ const refreshTasks = (qc: ReturnType<typeof useQueryClient>, ids?: (string | und
     qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['task'] })
     qc.invalidateQueries({ queryKey: ['tasks-done'] }); qc.invalidateQueries({ queryKey: ['company-tasks'] })
   }
-  qc.invalidateQueries({ queryKey: ['subtasks'] })
   qc.invalidateQueries({ queryKey: ['activity'] })
 }
 

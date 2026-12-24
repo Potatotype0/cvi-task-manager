@@ -8,7 +8,7 @@ import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query'
 const KEY = 'cvi-cache-v1'
 export const MAX_AGE_MS = 7 * 864e5
 // Only what the work screens need; never passwords or the people admin list.
-const KEEP = new Set(['tasks', 'task', 'subtasks', 'projects', 'phases', 'columns', 'checklist', 'comments', 'deliverables', 'rounds', 'labels', 'profiles', 'departments', 'task-labels'])
+const KEEP = new Set(['tasks', 'task', 'projects', 'phases', 'columns', 'checklist', 'comments', 'deliverables', 'rounds', 'labels', 'profiles', 'departments', 'task-labels'])
 
 export const keepQuery = (key: readonly unknown[]) => KEEP.has(String(key[0]))
 

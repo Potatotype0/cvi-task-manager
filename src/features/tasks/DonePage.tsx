@@ -30,8 +30,7 @@ export function DonePage() {
 
   const months = useMemo(() => {
     const s = q.trim().toLowerCase()
-    const list = tasks.filter((x) => !x.parent_id
-      && (!s || x.title.toLowerCase().includes(s) || taskKey(x).toLowerCase().includes(s))
+    const list = tasks.filter((x) => (!s || x.title.toLowerCase().includes(s) || taskKey(x).toLowerCase().includes(s))
       && (!person || assigneeIds(x).includes(person))
       && (!project || (project === 'none' ? !x.project_id : x.project_id === project)))
     const fmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: TIME_ZONE })

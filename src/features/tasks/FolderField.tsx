@@ -5,10 +5,10 @@
  *   PcloudFileList  chosen files: type, size, Copy path, Download (and Remove for the giver)
  * Only the admin ever signs in to pCloud; everyone else just browses.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDown, ArrowRight, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
-  Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Unplug, X,
+  Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Share2, Unplug, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -20,7 +20,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import {
   browse, cachedFolder, cachedFolders, connectCompany, disconnectCompany, downloadLink, fileKind, fileSize, getDrive, isDrawing, isPicture, joinWin, locate, NO_FILTERS, normDrive,
-  pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, toWinPath,
+  pcloudConfigured, pcloudStatus, redirectUri, searchItems, setDrive, setTop, sortFiles, testExport, toWinPath,
   type FileKind, type PcloudFile, type PcloudItem, type PcloudPlace, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
 import { MarkButton } from '@/features/markup/pieces'
@@ -372,11 +372,41 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
               <button type="button" onClick={makeTop} className="inline-flex items-center gap-1 hover:text-fg"><Layers className="size-3.5" />{t('folder.makeTop')}</button>
               <span className="flex-1" />
               <button type="button" onClick={unplug} className="inline-flex items-center gap-1 hover:text-fg"><Unplug className="size-3.5" />{t('folder.disconnect')}</button>
+              <ExportTestLine />
             </div>
           )}
         </div>
       )}
     </Dialog>
+  )
+}
+
+/** Admin: one button that tells whether the company connection may export (copy files, make links). */
+function ExportTestLine() {
+  const { t } = useT()
+  const test = useMutation({ mutationFn: testExport })
+  const steps = test.data?.steps ?? []
+  const word = (test.error as Error | null)?.message
+  return (
+    <div className="flex w-full flex-col items-start gap-1.5">
+      <button type="button" onClick={() => test.mutate()} disabled={test.isPending} className="inline-flex items-center gap-1 hover:text-fg">
+        {test.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}{t('folder.exportTest')}
+      </button>
+      {steps.length > 0 && (
+        <div className="flex w-full flex-col gap-1 rounded-lg bg-raised/70 p-2.5 text-fg">
+          <b className={cn('text-[13px]', steps.some((s) => !s.ok) && 'text-accent-ink')}>{t(steps.every((s) => s.ok) ? 'folder.exportTestOk' : 'folder.exportTestBad')}</b>
+          {steps.map((s) => (
+            <span key={s.step} className="flex flex-wrap items-center gap-1.5">
+              {s.ok ? <Check className="size-3.5 text-[#15803D]" /> : <X className="size-3.5 text-accent-ink" />}{t(`folder.exportStep_${s.step}`)}
+              {s.detail && <code dir="ltr" className="font-mono text-[11px] text-muted">{s.detail}</code>}
+            </span>
+          ))}
+          <span className="text-muted">{t('folder.exportTestWhere')} <code dir="ltr" className="font-mono text-[11px]">{test.data!.path}</code></span>
+        </div>
+      )}
+      {/* 'bad-request' = the function on the server is still the old one. */}
+      {word && <span className="text-accent-ink">{t(word === 'bad-request' ? 'folder.exportTestOld' : 'folder.err.other')} <code dir="ltr" className="font-mono text-[11px]">{word}</code></span>}
+    </div>
   )
 }
 

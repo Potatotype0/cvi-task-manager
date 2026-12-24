@@ -123,6 +123,10 @@ export async function pcloudStatus(): Promise<PcloudStatus> {
   return { ...r, top_folder_id: Number(r.top_folder_id) || 0 }
 }
 
+export interface ExportTest { path: string; steps: { step: 'folder' | 'upload' | 'copy' | 'link' | 'open' | 'stop'; ok: boolean; detail?: string }[] }
+/** Admin: may the company connection copy files and make share links? Uses only its own test folder. */
+export const testExport = () => call<ExportTest>({ action: 'export-test' })
+
 /** One folder (no id = the top folder; fromRoot = the real root, admin only). */
 export const browse = (folderid?: number, fromRoot = false) =>
   call<PcloudListing>({ action: 'list', ...(folderid !== undefined ? { folderid } : {}), fromRoot })

@@ -49,7 +49,7 @@ export function ProjectPage() {
   const round = roundPick ?? rounds[rounds.length - 1]?.id ?? null
   const roundClosed = !!rounds.find((r) => r.id === round)?.closed_at
 
-  const inRound = useMemo(() => tasks.filter((x) => !x.parent_id && (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
+  const inRound = useMemo(() => tasks.filter((x) => (!phase || x.phase_id === phase) && (!round || !x.round_id || x.round_id === round)), [tasks, phase, round])
   const visible = useMemo(() => inRound.filter((x) => show === 'all' || (show === 'done') === (x.status === 'done')), [inRound, show])
   const showCount = { all: inRound.length, done: inRound.filter((x) => x.status === 'done').length, active: inRound.filter((x) => x.status !== 'done').length }
   const pins = usePins()
@@ -57,7 +57,7 @@ export function ProjectPage() {
   const team = useMemo(() => {
     const m = new Map<string, number>()
     for (const x of tasks) {
-      if (x.parent_id || x.status === 'done') continue
+      if (x.status === 'done') continue
       for (const pid of assigneeIds(x)) m.set(pid, (m.get(pid) ?? 0) + 1)
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1])

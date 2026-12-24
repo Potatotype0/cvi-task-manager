@@ -6,7 +6,7 @@ import type { Task } from '@/lib/types'
 describe('live updates', () => {
   it('a task change refreshes the summary and project counts, not every task list', () => {
     const keys = queriesFor('tasks')
-    for (const k of ['subtasks', 'summary', 'activity', 'project-counts']) expect(keys).toContain(k)
+    for (const k of ['summary', 'activity', 'project-counts']) expect(keys).toContain(k)
     // Lists are patched one task at a time (rowPatch), never downloaded again for one change.
     expect(keys).not.toContain('tasks')
   })

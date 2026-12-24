@@ -19,7 +19,7 @@ beforeAll(async () => {
 })
 
 describe('delete forever (0030)', () => {
-  it('deletes a trashed task with its sub-tasks, chat and files, and returns the file paths', async () => {
+  it('deletes a trashed task with its chat and files, and returns the file paths', async () => {
     const id = await newTask('old facade')
     const sub = await newTask('old facade part', 'parent_id=', [id])
     await as(db, null, `insert into public.comments (task_id, author_id, body) values ($1, $2, 'hi')`, [id, u.top])
@@ -27,9 +27,10 @@ describe('delete forever (0030)', () => {
       [id, `${id}/a.png`, u.top, sub, `${sub}/b.png`])
     await trash('tasks', id)
     const [{ paths }] = await as(db, u.top, `select public.delete_forever(array[$1]::uuid[], null) as paths`, [id])
-    expect([...paths].sort()).toEqual([`${id}/a.png`, `${sub}/b.png`].sort())
+    expect([...paths].sort()).toEqual([`${id}/a.png`])
     expect(await exists('tasks', id)).toBe(false)
-    expect(await exists('tasks', sub)).toBe(false)
+    // Its old sub-task stays, as a task of its own (0050).
+    expect(await exists('tasks', sub)).toBe(true)
     expect((await as(db, null, `select 1 from public.comments where task_id = $1`, [id])).length).toBe(0)
   })
 

@@ -73,7 +73,7 @@ export function DailyPage() {
     type Mark = { id: string; label: string; title: string; late: boolean; priority: Priority; kind: 'single' | 'start' | 'mid' | 'end' }
     const m = new Map<string, Mark[][]>()
     for (const x of allTasks) {
-      if (x.status === 'done' || x.parent_id) continue
+      if (x.status === 'done') continue
       const due = dueOf(x)
       if (!due) continue
       let d = due < weekStart ? weekStart : due > last ? last : due

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insideTop, toListing } from '../../supabase/functions/_shared/pcloudCore'
+import { insideTop, runExportTest, toListing } from '../../supabase/functions/_shared/pcloudCore'
 
 describe('pCloud listing for the app', () => {
   it('folders then files, sorted, with type and date', () => {
@@ -74,5 +74,30 @@ describe('the copy of the tree', () => {
     expect(withinTop('/Projects/Meow', '/Projects')).toBe(true)
     expect(withinTop('/Projects-old', '/Projects')).toBe(false)
     expect(withinTop('/Accounts', '/')).toBe(true)
+  })
+})
+
+describe('the export test', () => {
+  const server = (refuse?: string) => {
+    const calls: string[] = []
+    const say = async (m: string, v: unknown) => { calls.push(m); if (m === refuse) throw new Error('2003 Access denied'); return v }
+    return { calls, p: {
+      call: (m: string, q: Record<string, string | number>) => say(m,
+        m === 'createfolderifnotexists' ? { metadata: { folderid: q.name === '001' ? 8 : 7 } } : m === 'getfolderpublink' ? { code: 'xyz', linkid: 3 } : {}),
+      upload: () => say('uploadfile', { fileids: [55] }),
+      open: () => say('showpublink', { metadata: { contents: [{ isfolder: false, name: 'test.txt' }] } }),
+    } }
+  }
+  it('goes through every step and always stops its link, deleting no file', async () => {
+    const { calls, p } = server()
+    expect((await runExportTest(1, p)).map((s) => [s.step, s.ok])).toEqual([['folder', true], ['upload', true], ['copy', true], ['link', true], ['open', true], ['stop', true]])
+    expect(calls.filter((c) => c.startsWith('delete'))).toEqual(['deletepublink'])
+  })
+  it('stops where pCloud refuses and says why', async () => {
+    expect(await runExportTest(1, server('copyfile').p)).toEqual([
+      { step: 'folder', ok: true }, { step: 'upload', ok: true }, { step: 'copy', ok: false, detail: '2003 Access denied' }])
+  })
+  it('still stops the link when it cannot be opened', async () => {
+    expect((await runExportTest(1, server('showpublink').p)).map((s) => [s.step, s.ok]).slice(-2)).toEqual([['open', false], ['stop', true]])
   })
 })

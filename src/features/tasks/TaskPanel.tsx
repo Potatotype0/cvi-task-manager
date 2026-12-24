@@ -19,9 +19,9 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue, TIME_ZONE } from '@/lib/dates'
 import { describeActivity, dayHeading, type Icon, type Tone } from './activityText'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Profile, type Task } from '@/lib/types'
-import { useActivity, useChecklist, useCreateTask, useOthersLeft, useReview, useReviews, useSetTeam, useSubtasks, useTask, useUpdateTask, useUploadAttachments } from './api'
+import { useActivity, useChecklist, useOthersLeft, useReview, useReviews, useSetTeam, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInSummary } from './HandIn'
 import { useDeliverables, useHandIn, usePullBack } from './workApi'
@@ -193,7 +193,6 @@ function TaskPanel({ id }: { id: string }) {
                 onSave={(json) => patch({ description: json })} />
             </section>
 
-            {!task.parent_id && <Subtasks task={task} canAdd={canWork} onOpen={open} />}
             {/* While it waits, and after, everything handed in is shown in the bar at the top. */}
             {!isAssignee && task.status !== 'in_review' && task.status !== 'done' && <Deliverables task={task} />}
             <Overtime task={task} />
@@ -520,66 +519,6 @@ function ProjectField({ task, disabled, onChange }: { task: Task; disabled: bool
     <ProjectSearchPicker value={task.project_id ?? ''} disabled={disabled} placeholder={t('task.noProject')} label={t('task.project')}
       projects={projects.filter((p) => !p.archived_at || p.id === task.project_id)}
       onChange={(id) => { if (id !== (task.project_id ?? '')) onChange({ project_id: id || null, phase_id: null, column_id: null }) }} />
-  )
-}
-
-/**
- * The task's sub-tasks. Everyone working on the task (doers, people in charge, managers) sees them and can
- * add one. Each row has an assignee, so a manager can hand a part to one person and a doer can split their
- * own work. Sub-tasks given to me also show in My tasks.
- */
-function Subtasks({ task, canAdd, onOpen }: { task: Task; canAdd: boolean; onOpen: (id: string) => void }) {
-  const { t } = useT()
-  const me = useMe()
-  const { data: subs = [] } = useSubtasks(task.id)
-  const create = useCreateTask()
-  const update = useUpdateTask()
-  const setTeam = useSetTeam()
-  const [title, setTitle] = useState('')
-  if (!canAdd && subs.length === 0) return null
-  const done = subs.filter((s) => s.status === 'done').length
-  const parentDoers = assigneeIds(task)
-
-  // A person adding to their own task keeps it; a manager adding to a one-person task gives it to that person.
-  const add = () => {
-    if (!title.trim()) return
-    const who = canAssignOthers(me) ? (parentDoers.length === 1 ? parentDoers : []) : [me.id]
-    create.mutate({ title: title.trim(), parent_id: task.id, project_id: task.project_id, phase_id: task.phase_id, approval_required: false, assignees: who })
-    setTitle('')
-  }
-
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-3 text-[13px] font-semibold text-muted">
-        {t('task.subtasks')}
-        {subs.length > 0 && (
-          <>
-            <span dir="ltr" className="font-num text-xs text-muted">{done}/{subs.length}</span>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-chip"><span className="block h-full rounded-full bg-fg transition-all" style={{ width: `${(done / subs.length) * 100}%` }} /></span>
-          </>
-        )}
-      </h3>
-      <ul className="flex flex-col border-t border-border/70">
-        {subs.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 border-b border-border/70 px-1 py-1.5 hover:bg-raised">
-            <button className="press" onClick={() => update.mutate({ id: s.id, patch: { status: s.status === 'done' ? 'todo' : 'done' } })}>
-              <StatusIcon status={s.status} size={20} />
-            </button>
-            <button onClick={() => onOpen(s.id)} className={cn('bidi flex-1 text-start text-sm', s.status === 'done' && 'text-subtle line-through')}>{s.title}</button>
-            <PeoplePicker value={assigneeIds(s)} disabled={!canManageTask(me, s)}
-              onChange={(ids) => setTeam.mutate({ taskId: s.id, doers: ids, owners: [] })}
-              filter={(p) => canBeDoer(p) && canAssignTo(me, p)} placeholder={t('task.subtaskGive')} />
-          </li>
-        ))}
-      </ul>
-      {canAdd && (
-        <div className="flex items-center gap-2.5 rounded-md px-1 hover:bg-raised">
-          <Plus className="size-4 text-muted" />
-          <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}
-            placeholder={t('task.addSubtask')} className="bidi h-10 flex-1 bg-transparent text-sm outline-none" />
-        </div>
-      )}
-    </section>
   )
 }
 

@@ -44,7 +44,7 @@ export function LifecycleActions({ project, rounds, tasks, menuItems }: { projec
   const [dialog, setDialog] = useState<'close' | 'pause' | null>(null)
   const [note, setNote] = useState('')
   const current = rounds[rounds.length - 1]
-  const openInRound = tasks.filter((x) => x.round_id === current?.id && x.status !== 'done' && !x.parent_id)
+  const openInRound = tasks.filter((x) => x.round_id === current?.id && x.status !== 'done')
   const closed = project.status === 'completed'
   const paused = project.status === 'on_hold'
 

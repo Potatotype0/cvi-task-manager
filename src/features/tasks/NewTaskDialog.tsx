@@ -80,7 +80,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const load = useMemo(() => {
     const m = new Map<string, { open: number; late: number }>()
     for (const x of allTasks) {
-      if (x.status === 'done' || x.parent_id) continue
+      if (x.status === 'done') continue
       for (const id of assigneeIds(x)) {
         const v = m.get(id) ?? { open: 0, late: 0 }
         v.open++

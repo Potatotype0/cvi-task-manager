@@ -41,13 +41,14 @@ describe('My Tasks tabs (three)', () => {
   })
 })
 
-describe('sub-tasks in My Tasks', () => {
-  it('a sub-task given to me is in Mine; one given to someone else is not', () => {
+describe('old sub-tasks are normal tasks', () => {
+  it('one given to me is in Mine; one I gave away is in Follow, like any task', () => {
     const v = buildViews([
       task('parent', { assignee_id: 'x', created_by: 'boss' }),
       task('mine', { parent_id: 'parent', assignee_id: 'me' }),
-      task('theirs', { parent_id: 'parent', assignee_id: 'x' }),
+      task('given', { parent_id: 'parent', assignee_id: 'x', created_by: 'me' }),
     ], 'me')
     expect(v.views.mine.map((x) => x.id)).toEqual(['mine'])
+    expect(v.views.follow.map((x) => x.id)).toEqual(['given'])
   })
 })

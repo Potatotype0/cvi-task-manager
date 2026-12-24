@@ -10,10 +10,8 @@ export const VIEWS: View[] = ['mine', 'follow', 'review']
  *   review  work waiting for my approval
  */
 export function buildViews(all: Task[], meId: string) {
-  const top = all.filter((x) => !x.parent_id)
-  // A sub-task given to me is mine too (it shows with its parent's name).
   const mine = all.filter((x) => assigneeIds(x).includes(meId))
-  const follow = top.filter((x) => !assigneeIds(x).includes(meId)
+  const follow = all.filter((x) => !assigneeIds(x).includes(meId)
     && (x.created_by === meId || x.given_by === meId || ownerIds(x).includes(meId) || taggedIds(x).includes(meId)))
   const review = all.filter((x) => x.status === 'in_review' && ownerIds(x).includes(meId))
   const open = (l: Task[]) => l.filter((x) => x.status !== 'done').length

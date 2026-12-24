@@ -52,7 +52,7 @@ export function useCompanyTasks(companyId: string | undefined, projects: Project
     queryKey: ['company-tasks', companyId, projectIds.join(',')], enabled: !!companyId,
     queryFn: async () => {
       const or = [`company_id.eq.${companyId}`, ...(projectIds.length ? [`project_id.in.(${projectIds.join(',')})`] : [])].join(',')
-      const rows = ok(await supabase.from('tasks').select(LIST_SELECT).is('deleted_at', null).is('parent_id', null)
+      const rows = ok(await supabase.from('tasks').select(LIST_SELECT).is('deleted_at', null)
         .or(or).order('created_at', { ascending: false }).limit(1000)) as Task[]
       return rows.filter((x) => x.company_id ? x.company_id === companyId : !!x.project_id && projectIds.includes(x.project_id))
     },
