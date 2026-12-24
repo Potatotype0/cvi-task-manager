@@ -1,6 +1,5 @@
-import { FileText, Loader2, Trash2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { DropOverlay, uploadable, useFileDrop } from '@/components/ui/drop'
+import { FileText, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
 import { MarkupEditor, type MarkupSource } from '@/features/markup/MarkupEditor'
@@ -9,6 +8,10 @@ import { openImages } from '@/components/ImageViewer'
 import { useAttachments, useDeleteAttachment, useSignedUrls, useUploadAttachments } from './api'
 const size = (n: number | null) => (n == null ? '' : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`)
 
+/**
+ * Files already on the task (sent with it, or from before). New ones go through التسليم or the chat:
+ * the upload box here was taken out on 2026-12-24 at the owner's request, so with no files nothing shows.
+ */
 export function Files({ taskId, canManage }: { taskId: string; canManage: boolean }) {
   const { t } = useT()
   const me = useMe()
@@ -16,20 +19,14 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
   const upload = useUploadAttachments(taskId)
   const del = useDeleteAttachment(taskId)
   const urls = useSignedUrls(files.map((f) => f.path))
-  const input = useRef<HTMLInputElement>(null)
   // Drawing on a picture saves a new file next to it ("… - marked.jpg"); the original stays.
   const [marking, setMarking] = useState<MarkupSource | null>(null)
 
-  const send = (list: FileList | File[] | null) => { const ok = uploadable([...(list ?? [])]); if (ok.length) upload.mutate(ok) }
-  // The whole files section takes dropped files, not only the small button.
-  const { over, dropProps } = useFileDrop(send)
-
+  if (!files.length) return null
   return (
-    <section className="relative" {...dropProps}>
-      <DropOverlay show={over} label={t('drop.files')} />
+    <section>
       <h3 className="mb-2 text-sm font-semibold">{t('task.attachments')}</h3>
-      {files.length > 0 && (
-        <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {files.map((f) => {
             const url = urls.data?.[f.path]
             return (
@@ -59,14 +56,6 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
             )
           })}
         </div>
-      )}
-      <input ref={input} type="file" multiple hidden onChange={(e) => { send(e.target.files); e.target.value = '' }} />
-      <button
-        onClick={() => input.current?.click()}
-        className="press flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-4 text-sm text-muted hover:border-subtle hover:text-fg">
-        {upload.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-        {t('task.dropHint')}
-      </button>
       <MarkupEditor source={marking} onClose={() => setMarking(null)} onSave={(file) => upload.mutateAsync([file]).then(() => {})} />
     </section>
   )
