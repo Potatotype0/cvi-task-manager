@@ -5,6 +5,7 @@ import path from 'node:path'
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
   build: {
     rollupOptions: {
       output: {

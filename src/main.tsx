@@ -7,6 +7,7 @@ import { applyTheme, AuthProvider } from '@/features/auth/AuthProvider'
 import '@/i18n'
 import '@/styles/theme.css'
 import { registerWorker } from '@/features/pwa/push'
+import { watchForUpdates } from '@/features/pwa/update'
 import { MAX_AGE_MS, restoreCache, startPersisting } from '@/features/offline/persist'
 import { startSync } from '@/features/offline/sync'
 import { startLive } from '@/features/realtime/live'
@@ -32,6 +33,7 @@ restoreCache(queryClient)
 startPersisting(queryClient)
 startSync(queryClient)
 startLive(queryClient)
+watchForUpdates(queryClient)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

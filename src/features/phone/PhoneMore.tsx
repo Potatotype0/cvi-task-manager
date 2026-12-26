@@ -9,8 +9,10 @@ import { pickImage, useSetAvatar } from '@/features/people/avatar'
 import { FreeButton } from '@/features/people/FreeButton'
 import { PersonDialog } from '@/features/people/PersonDialog'
 import { NotifyButton } from '@/features/pwa/NotifyButton'
+import { builtAt } from '@/features/pwa/update'
 import { StorageMeter } from '@/features/tasks/StorageMeter'
 import { applyLocale, useT } from '@/i18n'
+import { formatDateTime } from '@/lib/dates'
 import { isManagerRole } from '@/lib/permissions'
 import { Head, MenuLine, PAGE, Top } from './parts'
 
@@ -47,6 +49,7 @@ export function PhoneMore() {
         <MenuLine label={t('avatar.change')} onClick={() => pickImage((file) => setAvatar.mutate({ userId: me.id, file, old: person?.avatar_path }))} />
         <MenuLine label={t('phone.theme')} value={t(dark ? 'phone.dark' : 'phone.light')} onClick={theme} />
         <MenuLine label={t('phone.language')} value={locale === 'ar' ? 'العربية' : 'English'} onClick={language} />
+        <MenuLine label={t('update.app')} value={builtAt ? formatDateTime(builtAt, locale) : undefined} onClick={() => window.location.reload()} />
         <MenuLine label={t('nav.signOut')} danger onClick={signOut} />
         {me.role === 'admin' && <div className="-mx-2.5 pt-5"><StorageMeter /></div>}
         <div className="pt-6 [&>button]:h-12 [&>button]:w-full"><FreeButton /></div>

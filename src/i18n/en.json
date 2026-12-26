@@ -928,6 +928,11 @@
     "editText": "Edit",
     "delete": "Delete"
   },
+  "update": {
+    "ready": "A new version of the app is ready",
+    "now": "Update now",
+    "app": "Update the app"
+  },
   "phone": {
     "now": "Now",
     "tasks": "Tasks",
