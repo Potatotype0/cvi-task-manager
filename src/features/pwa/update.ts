@@ -13,6 +13,7 @@ export const bundleOf = (html: string) => /assets\/index-[\w-]+\.js/.exec(html)?
 
 const GAP = 60_000
 const EVERY = 15 * 60_000
+const RETRY = 20_000
 const TRIED = 'cvi-update-tried'
 
 /** Is someone in the middle of something a reload would lose? */
@@ -40,6 +41,10 @@ export function watchForUpdates(qc: QueryClient) {
     last = Date.now()
     const next = await fetch('./', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then(bundleOf).catch(() => null)
     if (!next || next === mine) return
+    // While a version is being put on the site, its page can arrive some seconds before its files (seen
+    // 2026-12-26): reloading then would show an empty screen. Wait until the main file itself is there.
+    const there = await fetch(`./${next}`, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && /javascript/.test(r.headers.get('content-type') ?? '')).catch(() => false)
+    if (!there) { setTimeout(() => { last = 0; void check() }, RETRY); return }
     if (!busy(qc)) { reload(next); return }
     toast(i18n.t('update.ready'), { id: 'update', duration: Infinity, action: { label: i18n.t('update.now'), onClick: () => window.location.reload() } })
   }
