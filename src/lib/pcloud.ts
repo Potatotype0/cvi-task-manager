@@ -127,6 +127,13 @@ export interface ExportTest { path: string; steps: { step: 'folder' | 'upload' |
 /** Admin: may the company connection copy files and make share links? Uses only its own test folder. */
 export const testExport = () => call<ExportTest>({ action: 'export-test' })
 
+/** Managers: copy a finished task's handed-in files to the project's EXP folder and make a share link. */
+export const exportTask = (taskid: string, ids: string[]) => call<{ ok: true; id: string }>({ action: 'export', taskid, ids })
+/** Managers: stop an export's share link. The copied folder stays. */
+export const stopExport = (id: string) => call<{ ok: true }>({ action: 'export-stop', id })
+/** A finished task was opened again: the server stops its links. If this call is lost, the next one does it. */
+export const sweepExports = () => call({ action: 'export-sweep' }).catch(() => {})
+
 /** One folder (no id = the top folder; fromRoot = the real root, admin only). */
 export const browse = (folderid?: number, fromRoot = false) =>
   call<PcloudListing>({ action: 'list', ...(folderid !== undefined ? { folderid } : {}), fromRoot })

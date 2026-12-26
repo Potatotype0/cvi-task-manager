@@ -20,6 +20,7 @@ const MAP: Record<string, string[]> = {
   extension_requests: ['extensions', 'task'],
   task_overtime: ['overtime'],
   task_pcloud_files: ['pcloud-files'],
+  task_exports: ['exports'],
   task_labels: ['task-labels', 'summary'],
   profiles: ['profiles', 'summary'],
 }

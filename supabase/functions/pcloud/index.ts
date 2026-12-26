@@ -5,6 +5,12 @@
 //   POST { action: 'link', fileid }                -> a short-lived download link
 //   POST { action: 'image', fileid }               -> the picture itself (to draw on it in the app)
 //   POST { action: 'export-test' }                 -> admin: may this connection copy files and make links?
+//   POST { action: 'export', taskid, ids }         -> managers: copy a finished task's files to EXP, make a link
+//   POST { action: 'export-stop', id }             -> managers: stop an export's link
+//   POST { action: 'export-sweep' }                -> stop the links of tasks that were opened again
+//
+// In pCloud this only reads, copies, makes folders and makes / stops share links. It never deletes,
+// moves or overwrites a file.
 //
 // Needs a signed-in, active CVI Tasks person (deploy WITH JWT verification). Everything stays inside
 // the admin's top folder; only the admin may browse from the real root (to choose that top folder).
@@ -122,6 +128,66 @@ export async function runExportTest(top: number, p: {
   await run('stop', () => p.call('deletepublink', { linkid: link.linkid }))
   return out
 }
+
+// ── exporting a finished task for the client ──
+
+/** Codes pCloud answers when a link is already gone. */
+export const LINK_GONE = 2027
+export const EXPORT_FOLDER = 'EXP'
+/** Who may export and see the links. */
+export const EXPORT_ROLES = ['admin', 'top_manager', 'manager']
+
+/** A name both pCloud and Windows accept: no \ / : * ? " < > |, no dots or spaces at the end. */
+export const cleanName = (name: string, max = 200) =>
+  // eslint-disable-next-line no-control-regex
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[. ]+$/, '') || 'file'
+
+/** '001 - 2026-12-26 - Ground floor plan' */
+export const exportFolderName = (n: number, day: string, title: string) =>
+  `${String(n).padStart(3, '0')} - ${day} - ${cleanName(title, 80)}`
+
+/** The highest number already there (in the folder, or ever given out: used) + 1. */
+export const nextExportNumber = (names: string[], used = 0) =>
+  Math.max(used, 0, ...names.map((n) => Number(/^(\d{1,6})\s*-/.exec(n)?.[1] ?? 0))) + 1
+
+/** Two files with the same name are both kept: 'Plan.pdf', 'Plan (2).pdf'. */
+export function uniqueName(name: string, taken: Set<string>) {
+  const dot = name.lastIndexOf('.')
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+  let out = name
+  for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${base} (${i})${ext}`
+  taken.add(out.toLowerCase())
+  return out
+}
+
+/** A saved Windows path → its pCloud path: 'P:\CVI\Meow' → '/CVI/Meow'. Null when it is not one. */
+export function cloudPath(win: string | null | undefined) {
+  const m = /^[A-Za-z]:[\\/](.*)$/.exec((win ?? '').trim())
+  const parts = m ? m[1].split(/[\\/]+/).filter(Boolean) : []
+  return parts.length ? `/${parts.join('/')}` : null
+}
+
+export type ExportItem = { kind: 'file' | 'folder'; id: number; name: string } | { kind: 'upload'; path: string; name: string }
+
+/**
+ * Copy everything into the new export folder. Copies only: nothing is moved, deleted or written over
+ * (noover makes pCloud refuse instead). Files lie flat; a handed-in folder stays a folder.
+ */
+export async function copyForExport(dest: number, items: ExportItem[], p: {
+  call(method: string, params: Record<string, string | number>): Promise<any>
+  upload(folderid: number, name: string, path: string): Promise<any>
+}) {
+  const taken = new Set<string>()
+  for (const it of items) {
+    const name = uniqueName(it.name, taken)
+    if (it.kind === 'upload') await p.upload(dest, name, it.path)
+    else if (it.kind === 'file') await p.call('copyfile', { fileid: it.id, tofolderid: dest, toname: name, noover: 1 })
+    else {
+      const f = await p.call('createfolder', { folderid: dest, name })
+      await p.call('copyfolder', { folderid: it.id, tofolderid: Number(f.metadata.folderid), copycontentonly: 1, noover: 1 })
+    }
+  }
+}
 // ── end of core ──
 
 const cors = {
@@ -169,8 +235,25 @@ Deno.serve(async (req) => {
   const api = async (method: string, params: Record<string, string | number>) => {
     const q = new URLSearchParams({ access_token: cfg.token, ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) })
     const j = await (await fetch(`https://${cfg.host}/${method}?${q}`)).json()
-    if (j.result !== 0) throw Object.assign(new Error(`pcloud-${j.result}`), { code: j.result })
+    if (j.result !== 0) throw Object.assign(new Error(`pcloud-${j.result}`), { code: j.result, detail: `${j.result} ${j.error ?? ''}`.trim() })
     return j
+  }
+  const later = async (p: Promise<unknown>) => { if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(p); else await p }
+
+  /** Stop one export's link in pCloud, then write it down. Written down only once pCloud says it is gone. */
+  const stopLink = async (row: { id: string; link_id: number | null }, by: string | null) => {
+    if (row.link_id) {
+      try { await api('deletepublink', { linkid: Number(row.link_id) }) }
+      catch (e) { if ((e as { code?: number }).code !== LINK_GONE) throw e }
+    }
+    const { error } = await server.from('task_exports').update({ stopped_at: new Date().toISOString(), ...(by ? { stopped_by: by } : {}) }).eq('id', row.id)
+    if (error) throw new Error(error.message)
+  }
+  /** Links the database marked to be stopped (a task opened again), and any stop that failed before. */
+  const stopDue = async () => {
+    const { data } = await server.from('task_exports').select('id, link_id')
+      .eq('state', 'ready').not('stop_wanted_at', 'is', null).is('stopped_at', null).limit(20)
+    for (const row of data ?? []) await stopLink(row, null).catch((e) => console.error('export stop', row.id, (e as Error).message))
   }
 
   /** A folder's pCloud path: from the copy when known, else by asking pCloud for its parents' names. */
@@ -188,7 +271,7 @@ Deno.serve(async (req) => {
     return `/${names.join('/')}`
   }
 
-  let body: { action?: string; folderid?: number; fileid?: number; fromRoot?: boolean }
+  let body: { action?: string; folderid?: number; fileid?: number; fromRoot?: boolean; taskid?: string; ids?: string[]; id?: string }
   try { body = await req.json() } catch { return reply({ error: 'bad-request' }, 400) }
 
   try {
@@ -213,6 +296,148 @@ Deno.serve(async (req) => {
         })().catch((e) => console.error('pcloud index', e))
         if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(job)
       }
+    }
+
+    if (body.action === 'export-sweep') { await stopDue(); return reply({ ok: true }) }
+    await later(stopDue().catch((e) => console.error('export sweep', e)))
+
+    if (body.action === 'export-stop') {
+      if (!EXPORT_ROLES.includes(me.role)) return reply({ error: 'not-allowed' }, 403)
+      const { data: row } = await server.from('task_exports').select('id, link_id, state, stopped_at').eq('id', String(body.id ?? '')).maybeSingle()
+      if (!row || row.state !== 'ready') return reply({ error: 'missing' }, 404)
+      if (!row.stopped_at) {
+        // Marked first: if pCloud does not answer now, the next call tries again.
+        await server.from('task_exports').update({ stop_wanted_at: new Date().toISOString() }).eq('id', row.id)
+        await stopLink(row, who.user.id)
+      }
+      return reply({ ok: true })
+    }
+
+    if (body.action === 'export') {
+      if (!EXPORT_ROLES.includes(me.role)) return reply({ error: 'not-allowed' }, 403)
+      const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(String))]
+      if (!ids.length || ids.length > 200) return reply({ error: 'no-files' }, 400)
+      const { data: task } = await server.from('tasks').select('id, title, status, deleted_at, project_id').eq('id', String(body.taskid ?? '')).maybeSingle()
+      if (!task || task.deleted_at) return reply({ error: 'missing' }, 404)
+      if (task.status !== 'done') return reply({ error: 'not-done' }, 409)
+      const { data: handed, error: handedErr } = await server.from('task_deliverables')
+        .select('id, kind, pcloud_id, pcloud_is_folder, attachments(name, path)').eq('task_id', task.id).in('id', ids)
+      if (handedErr) throw new Error(handedErr.message)
+      if (handed?.length !== ids.length) return reply({ error: 'files-changed' }, 409)
+
+      // A folder's path asked from pCloud now, not from the copy: what goes to a client must be certain.
+      const known = new Map<number, string>([[0, '/']])
+      const livePath = async (id: number, depth = 0): Promise<string> => {
+        const had = known.get(id)
+        if (had) return had
+        if (depth > 64) throw new Error('too-deep')
+        const { metadata: m } = await api('listfolder', { folderid: id, nofiles: 1 })
+        const path = childPath(await livePath(Number(m.parentfolderid ?? 0), depth + 1), m.name)
+        known.set(id, path)
+        return path
+      }
+      /** The folder at a path, going down from the root by name. Null when it is not there. */
+      const folderAt = async (path: string | null): Promise<number | null> => {
+        if (!path) return null
+        let id = 0
+        for (const name of path.split('/').filter(Boolean)) {
+          const { metadata: m } = await api('listfolder', { folderid: id, nofiles: 1 })
+          const subs = ((m.contents ?? []) as PcloudItem[]).filter((c) => c.isfolder)
+          const next = subs.find((c) => c.name === name) ?? subs.find((c) => c.name.toLowerCase() === name.toLowerCase())
+          if (!next) return null
+          id = next.folderid!
+        }
+        return id
+      }
+
+      // Where EXP goes: the project's folder, or P:\CVI for a task without a project.
+      let home: number | null
+      if (task.project_id) {
+        const { data: project } = await server.from('projects').select('folder_id, folder_path').eq('id', task.project_id).maybeSingle()
+        home = Number(project?.folder_id) || null
+        if (home) { try { await livePath(home) } catch (e) { if ((e as { code?: number }).code !== 2005) throw e; home = null } }
+        home ??= await folderAt(cloudPath(project?.folder_path))
+        if (!home) return reply({ error: 'no-project-folder' }, 409)
+        if (!withinTop(await livePath(home), topPath)) return reply({ error: 'outside' }, 403)
+      } else {
+        home = await folderAt('/CVI')
+        if (!home) return reply({ error: 'no-cvi-folder' }, 409)
+      }
+      const expPath = childPath(await livePath(home), EXPORT_FOLDER)
+
+      // Every item is checked before anything is made: it exists, and it is inside the top folder.
+      const items: ExportItem[] = []
+      for (const d of handed as unknown as { pcloud_id: number | null; pcloud_is_folder: boolean; attachments: { name: string; path: string } | null }[]) {
+        const id = Number(d.pcloud_id)
+        if (d.attachments) items.push({ kind: 'upload', path: d.attachments.path, name: cleanName(d.attachments.name) })
+        else if (id > 0 && d.pcloud_is_folder) {
+          const path = await livePath(id)
+          if (!withinTop(path, topPath)) return reply({ error: 'outside' }, 403)
+          // A folder that has EXP inside it would copy every old export too.
+          if (withinTop(expPath, path)) return reply({ error: 'folder-holds-exports', detail: path }, 409)
+          items.push({ kind: 'folder', id, name: path.slice(path.lastIndexOf('/') + 1) })
+        } else if (id > 0) {
+          const { metadata: m } = await api('stat', { fileid: id })
+          if (!withinTop(await livePath(Number(m.parentfolderid ?? 0)), topPath)) return reply({ error: 'outside' }, 403)
+          items.push({ kind: 'file', id, name: m.name })
+        } else return reply({ error: 'no-files' }, 400)
+      }
+
+      const exp = Number((await api('createfolderifnotexists', { folderid: home, name: EXPORT_FOLDER })).metadata.folderid)
+      const there = ((await api('listfolder', { folderid: exp, nofiles: 1 })).metadata.contents ?? []) as PcloudItem[]
+      const { data: last } = await server.from('task_exports').select('number').eq('exp_folder_id', exp).order('number', { ascending: false }).limit(1)
+      let number = nextExportNumber(there.map((c) => c.name), last?.[0]?.number ?? 0)
+
+      // An export that never came back (the server was cut off) does not block the task for ever.
+      await server.from('task_exports').update({ state: 'failed', error: 'timeout' })
+        .eq('task_id', task.id).eq('state', 'running').lt('created_at', new Date(Date.now() - 10 * 60e3).toISOString())
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format(new Date())
+      let row: { id: string; name: string } | null = null
+      for (let i = 0; i < 5 && !row; i++, number++) {
+        const { data, error } = await server.from('task_exports').insert({
+          task_id: task.id, project_id: task.project_id, exp_folder_id: exp, number, items: items.length,
+          name: exportFolderName(number, day, task.title), created_by: who.user.id,
+        }).select('id, name').single()
+        if (data) row = data
+        else if (error?.code !== '23505') throw new Error(error?.message ?? 'insert')
+        else if (error.message.includes('running')) return reply({ error: 'busy' }, 409)
+      }
+      if (!row) return reply({ error: 'busy' }, 409)
+
+      let linkid: number | null = null
+      try {
+        const dest = Number((await api('createfolder', { folderid: exp, name: row.name })).metadata.folderid)
+        await server.from('task_exports').update({ folder_id: dest, folder_path: childPath(expPath, row.name) }).eq('id', row.id)
+        await copyForExport(dest, items, {
+          call: api,
+          upload: async (folderid, filename, path) => {
+            const { data: file, error } = await server.storage.from('task-files').download(path)
+            if (error || !file) throw new Error(`upload: ${filename}`)
+            const form = new FormData()
+            form.append('file', file, filename)
+            const q = new URLSearchParams({ access_token: cfg.token, folderid: String(folderid), filename, nopartial: '1', renameifexists: '1' })
+            const j = await (await fetch(`https://${cfg.host}/uploadfile?${q}`, { method: 'POST', body: form })).json()
+            if (j.result !== 0) throw Object.assign(new Error(`pcloud-${j.result}`), { code: j.result, detail: `${j.result} ${j.error ?? ''}`.trim() })
+          },
+        })
+        const l = await api('getfolderpublink', { folderid: dest })
+        linkid = Number(l.linkid)
+        const { error } = await server.from('task_exports').update({ state: 'ready', link: l.link, link_id: linkid }).eq('id', row.id)
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        // A link nobody can see in the app must not stay open. The copied files are left where they are.
+        if (linkid) await api('deletepublink', { linkid }).catch((x) => console.error('export link', x))
+        const detail = (e as { detail?: string }).detail ?? (e as Error).message
+        await server.from('task_exports').update({ state: 'failed', error: detail.slice(0, 300) }).eq('id', row.id)
+        console.error('export', row.id, detail)
+        const code = (e as { code?: number }).code
+        return reply({ error: code === 2008 ? 'pcloud-full' : 'export-failed', detail }, 502)
+      }
+      // The new link is ready: the older ones of this task stop (and this one, if the task was opened again meanwhile).
+      await server.from('task_exports').update({ stop_wanted_at: new Date().toISOString() })
+        .eq('task_id', task.id).eq('state', 'ready').is('stopped_at', null).is('stop_wanted_at', null).neq('id', row.id)
+      await stopDue()
+      return reply({ ok: true, id: row.id })
     }
 
     if (body.action === 'list') {

@@ -5,6 +5,7 @@
  * Sending for review has no window: the button in the task sends what is in the التسليم box.
  */
 import { Copy, ExternalLink, FileText, Folder, Image, Link2, MessageSquareQuote, PenLine, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { openImages } from '@/components/ImageViewer'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
@@ -22,7 +23,7 @@ const isPicture = (name: string) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(name)
 const row = 'mb-2 flex w-full items-center gap-2.5 rounded-lg bg-surface px-3 py-2.5 text-start text-sm shadow-[0_0_0_1px_hsl(var(--line))]'
 
 /** What was handed in: the note, the files, links and answers. Nothing when there is none. */
-export function HandInSummary({ task, className }: { task: Task; className?: string }) {
+export function HandInSummary({ task, className, action }: { task: Task; className?: string; /** A button beside the title. */ action?: ReactNode }) {
   const { t } = useT()
   const { data: handed = [] } = useDeliverables(task.id)
   const show = useShowInPcloud()
@@ -42,7 +43,10 @@ export function HandInSummary({ task, className }: { task: Task; className?: str
   if (!task.handin_note && !handed.length) return null
   return (
     <div className={className}>
-      <div className="mb-1.5 text-[11px] font-medium text-muted">{t('handin.handedIn')}</div>
+      <div className="mb-1.5 flex items-center gap-3">
+        <span className="flex-1 text-[11px] font-medium text-muted">{t('handin.handedIn')}</span>
+        {action}
+      </div>
       {task.handin_note && (
         <p className="mb-2 flex gap-2 rounded-lg bg-surface px-3 py-2 text-sm leading-6 shadow-[0_0_0_1px_hsl(var(--line))]">
           <MessageSquareQuote className="mt-1 size-4 shrink-0 text-muted" /><span className="bidi whitespace-pre-wrap">{task.handin_note}</span>

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
+import { sweepExports } from '@/lib/pcloud'
 import { errorKey, FILES_BUCKET, supabase } from '@/lib/supabase'
 import type { Activity, Attachment, ChecklistItem, Review, Task } from '@/lib/types'
 import { prepareUpload } from './shrink'
@@ -108,6 +109,8 @@ export function useUpdateTask() {
       return { undo: patchCaches(qc, id, patch) }
     },
     onError: (e, _v, ctx) => { ctx?.undo(); fail(e) },
+    // Maybe a finished task was opened again: its client link must stop now, not at the next pCloud call.
+    onSuccess: (_d, v) => { if (v.patch.status && v.patch.status !== 'done') void sweepExports().then(() => qc.invalidateQueries({ queryKey: ['exports'] })) },
     onSettled: (_d, _e, v) => refreshTasks(qc, [v.id]),
   })
 }

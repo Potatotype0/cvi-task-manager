@@ -14,6 +14,7 @@ import { useTasks } from '@/features/tasks/api'
 import { Board } from '@/features/tasks/Board'
 import { NewTaskDialog, type NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
 import { TaskTable } from '@/features/tasks/TaskTable'
+import { ProjectExports } from '@/features/tasks/Export'
 import { useT } from '@/i18n'
 import { useCompanies } from '@/features/companies/api'
 import { cn } from '@/lib/cn'
@@ -142,6 +143,7 @@ export function ProjectPage() {
             <option value="">{t('projects.allPhases')}</option>
             {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
           </Select>
+          <ProjectExports projectId={id} projectName={project.name} />
         </div>
       </div>
 

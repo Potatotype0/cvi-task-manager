@@ -110,3 +110,63 @@ export async function runExportTest(top: number, p: {
   await run('stop', () => p.call('deletepublink', { linkid: link.linkid }))
   return out
 }
+
+// ── exporting a finished task for the client ──
+
+/** Codes pCloud answers when a link is already gone. */
+export const LINK_GONE = 2027
+export const EXPORT_FOLDER = 'EXP'
+/** Who may export and see the links. */
+export const EXPORT_ROLES = ['admin', 'top_manager', 'manager']
+
+/** A name both pCloud and Windows accept: no \ / : * ? " < > |, no dots or spaces at the end. */
+export const cleanName = (name: string, max = 200) =>
+  // eslint-disable-next-line no-control-regex
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[. ]+$/, '') || 'file'
+
+/** '001 - 2026-12-26 - Ground floor plan' */
+export const exportFolderName = (n: number, day: string, title: string) =>
+  `${String(n).padStart(3, '0')} - ${day} - ${cleanName(title, 80)}`
+
+/** The highest number already there (in the folder, or ever given out: used) + 1. */
+export const nextExportNumber = (names: string[], used = 0) =>
+  Math.max(used, 0, ...names.map((n) => Number(/^(\d{1,6})\s*-/.exec(n)?.[1] ?? 0))) + 1
+
+/** Two files with the same name are both kept: 'Plan.pdf', 'Plan (2).pdf'. */
+export function uniqueName(name: string, taken: Set<string>) {
+  const dot = name.lastIndexOf('.')
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+  let out = name
+  for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${base} (${i})${ext}`
+  taken.add(out.toLowerCase())
+  return out
+}
+
+/** A saved Windows path → its pCloud path: 'P:\CVI\Meow' → '/CVI/Meow'. Null when it is not one. */
+export function cloudPath(win: string | null | undefined) {
+  const m = /^[A-Za-z]:[\\/](.*)$/.exec((win ?? '').trim())
+  const parts = m ? m[1].split(/[\\/]+/).filter(Boolean) : []
+  return parts.length ? `/${parts.join('/')}` : null
+}
+
+export type ExportItem = { kind: 'file' | 'folder'; id: number; name: string } | { kind: 'upload'; path: string; name: string }
+
+/**
+ * Copy everything into the new export folder. Copies only: nothing is moved, deleted or written over
+ * (noover makes pCloud refuse instead). Files lie flat; a handed-in folder stays a folder.
+ */
+export async function copyForExport(dest: number, items: ExportItem[], p: {
+  call(method: string, params: Record<string, string | number>): Promise<any>
+  upload(folderid: number, name: string, path: string): Promise<any>
+}) {
+  const taken = new Set<string>()
+  for (const it of items) {
+    const name = uniqueName(it.name, taken)
+    if (it.kind === 'upload') await p.upload(dest, name, it.path)
+    else if (it.kind === 'file') await p.call('copyfile', { fileid: it.id, tofolderid: dest, toname: name, noover: 1 })
+    else {
+      const f = await p.call('createfolder', { folderid: dest, name })
+      await p.call('copyfolder', { folderid: it.id, tofolderid: Number(f.metadata.folderid), copycontentonly: 1, noover: 1 })
+    }
+  }
+}

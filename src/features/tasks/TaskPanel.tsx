@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, ChevronDown, CircleDot, ClipboardCheck, Clock, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, Send, Tag, Trash2, Undo2, UserRound, UserRoundPen, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, ChevronDown, CircleDot, ClipboardCheck, Clock, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, Send, Share2, Tag, Trash2, Undo2, UserRound, UserRoundPen, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -19,11 +19,13 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatDue, TIME_ZONE } from '@/lib/dates'
 import { describeActivity, dayHeading, type Icon, type Tone } from './activityText'
 import { taskMessage, whatsappLink } from './whatsapp'
-import { canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview } from '@/lib/permissions'
+import { canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview, isManagerRole } from '@/lib/permissions'
 import { assigneeIds, ownerIds, taskKey, type Profile, type Task } from '@/lib/types'
 import { useActivity, useChecklist, useOthersLeft, useReview, useReviews, useSetTeam, useTask, useUpdateTask, useUploadAttachments } from './api'
 import { ReturnedPictures, ReviewPictures } from '@/features/markup/pieces'
 import { HandInSummary } from './HandIn'
+import { ExportDialog, ExportStatus } from './Export'
+import { canExport, useExportTask } from './exportsApi'
 import { useDeliverables, useHandIn, usePullBack } from './workApi'
 import { DeadlineBanner, Deliverables, DueInput, NeedsPicker } from './TaskWork'
 import { TaskParts } from './TaskParts'
@@ -309,6 +311,15 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
   const [confirming, setConfirming] = useState(false)
   const { data: handed = [], isSuccess: handedKnown } = useDeliverables(task.id)
   const upload = useUploadAttachments(task.id)
+  // Exporting for the client: any manager level, once the task is finished (or together with the approval).
+  const exporter = useExportTask(task.id)
+  const [exporting, setExporting] = useState(false)
+  const mayExport = isManagerRole(me) && handed.some(canExport)
+  const approveAndExport = async (ids: string[]) => {
+    // Approved first; if pCloud then fails, the approval stands and the export can be tried again.
+    await review.mutateAsync({ taskId: task.id, decision: 'approved' })
+    exporter.mutate(ids)
+  }
   const sendBack = async () => {
     const images = pictures.length ? await upload.mutateAsync(pictures) : []
     await review.mutateAsync({ taskId: task.id, decision: 'changes_requested', comment, images })
@@ -340,10 +351,12 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
                 () => update.mutateAsync({ id: task.id, patch: { status: 'in_review' } }).then(() => {}))}>
                 <CheckCircle2 /> {t('task.approve')}
               </Button>
+              {mayExport && <Button disabled={review.isPending} onClick={() => setExporting(true)}><Share2 /> {t('export.approveAnd')}</Button>}
               <Button onClick={() => setAsking(true)}><Undo2 className="rtl:-scale-x-100" /> {t('task.requestChanges')}</Button>
             </>
           )}
         </div>
+        <ExportDialog task={task} open={exporting} onOpenChange={setExporting} approve onConfirm={(ids) => void approveAndExport(ids).catch(() => {})} />
         {isDoer && <PullBack taskId={task.id} />}
         {!isDoer && <HandInSummary task={task} />}
         {!isDoer && handedKnown && !handed.length && <p className="text-xs text-muted">{t('handin.nothing')}</p>}
@@ -381,7 +394,11 @@ function ReviewBar({ task, canReview, isWorker, isDoer, reviewerName }: { task: 
           <StatusIcon status="done" size={20} /> <span className="flex-1">{t('task.isDone')}</span>
           {isWorker && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: task.id, patch: { status: 'in_progress' } })}>{t('task.reopen')}</Button>}
         </span>
-        <HandInSummary task={task} />
+        {isManagerRole(me) && <ExportStatus task={task} run={exporter} onAgain={() => setExporting(true)} />}
+        <HandInSummary task={task} action={mayExport && (
+          <Button size="sm" variant="primary" disabled={exporter.isPending} onClick={() => setExporting(true)}><Share2 /> {t('export.button')}</Button>
+        )} />
+        {mayExport && <ExportDialog task={task} open={exporting} onOpenChange={setExporting} onConfirm={(ids) => exporter.mutate(ids)} />}
       </div>
     )
   }
