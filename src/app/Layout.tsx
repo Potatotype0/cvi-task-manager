@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
 import { InstallGuide, NotifyPrompt, PushBar } from '@/features/pwa/PhoneSetup'
+import { InstallBar, useInstallBar } from '@/features/pwa/InstallApp'
 import { OfflineBadge } from '@/features/offline/OfflineBadge'
 import logo from '@/assets/logo.png'
 import { Avatar, projectTint } from '@/components/ui/bits'
@@ -95,6 +96,7 @@ export function Layout() {
   const { openId: openTask } = useTaskPanel()
   const fold = useFold()
   const beside = fold && !!openTask && besideList(pathname)
+  const install = useInstallBar()
   // Every page opens at its top, not where the last one was scrolled to.
   const main = useRef<HTMLElement>(null)
   useEffect(() => { main.current?.scrollTo(0, 0) }, [pathname])
@@ -141,7 +143,10 @@ export function Layout() {
         {!collapsed && <><span className="flex-1 text-start">{t('task.new')}</span><span dir="ltr" className="hidden font-num text-[11px] opacity-70 md:inline">N</span></>}
       </button>
 
-      <nav className="flex flex-col gap-1">
+      {/* On a short screen the places scroll here, and the options under them stay where they are.
+          On a tall one nothing scrolls but the project list. */}
+      <div className="scrollbar-thin -mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-1">
+      <nav className="flex shrink-0 flex-col gap-1">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.end} title={collapsed ? l.label : undefined}
             className={({ isActive }) => navItem(isActive, collapsed)}>
@@ -169,7 +174,7 @@ export function Layout() {
 
       {/* Members get just their tasks and the Projects link; the project list is for managers. */}
       {isMgr && (
-        <div className="flex min-h-0 flex-col gap-0.5">
+        <div className="flex min-h-[132px] flex-1 basis-0 flex-col gap-0.5">
           {!collapsed && <div className="px-2.5 pb-1 text-xs text-muted">{t('nav.pinned')}</div>}
           <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">
             {pinned.map((p) => (
@@ -191,8 +196,9 @@ export function Layout() {
           </div>
         </div>
       )}
+      </div>
 
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-border pt-2">
         {!collapsed && me.role === 'admin' && <StorageMeter />}
         {!collapsed && <div className="hidden md:block"><NotifyButton variant="row" /></div>}
         {!collapsed && <div className="hidden md:block [&>button]:w-full"><FreeButton /></div>}
@@ -233,10 +239,15 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <OfflineBadge />
-        <PushBar />
-        {isMgr && <StorageBar />}
-        <div className="flex min-h-0 flex-1">
+        <div className="top-bars shrink-0">
+          <OfflineBadge />
+          {/* One request at a time: install first, notifications after. */}
+          {install.show && <InstallBar onLater={install.hide} />}
+          <PushBar quiet={install.show} />
+          {isMgr && <StorageBar />}
+        </div>
+        {/* The notch is cleared once, here, for every page; the pages inside then add nothing. */}
+        <div className="flex min-h-0 flex-1 pt-[var(--sat)] [&>*]:[--sat:0px]">
           <main ref={main} className={cn('scrollbar-thin min-h-0 min-w-0 overflow-auto', beside ? 'w-[300px] shrink-0 border-e border-border' : 'flex-1')}>
             <Outlet />
           </main>
@@ -244,7 +255,7 @@ export function Layout() {
           {beside && <div className="min-h-0 min-w-0 flex-1"><TaskPanel key={openTask} id={openTask} pane /></div>}
         </div>
         {/* Phone: the places used all day, a big + for a new task, and the rest of the menu. */}
-        <nav aria-label={t('nav.menu')} className="relative z-40 grid shrink-0 grid-cols-5 items-stretch border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label={t('nav.menu')} className="relative z-40 grid shrink-0 grid-cols-5 items-stretch border-t border-border bg-surface pb-[var(--sab)] md:hidden">
           <TabLink to={nowTo} on={at(nowTo)} label={t('phone.now')} icon={<NowIcon />} count={isMgr ? toApprove : lateCount} />
           <TabLink to="/tasks" on={at('/tasks', '/done') || (isMgr && at('/my'))} label={t('phone.tasks')} icon={<ListChecks />} count={isMgr ? lateCount : 0} />
           <button type="button" onClick={() => { setNewDefaults(onProject ? { projectId: onProject } : {}); setNewTask(true) }} aria-label={t('task.new')} className="press grid place-items-center">

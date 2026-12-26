@@ -1,8 +1,9 @@
-import { Info, Loader2 } from 'lucide-react'
+import { Download, Info, Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import logo from '@/assets/logo.png'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
+import { InstallEntry } from '@/features/pwa/InstallApp'
 import { applyLocale, useT } from '@/i18n'
 import { errorKey, supabaseConfigured } from '@/lib/supabase'
 import { useAuth } from './AuthProvider'
@@ -29,7 +30,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4">
+    <div className="flex min-h-screen min-h-dvh items-center justify-center bg-bg px-4 pb-[calc(24px+var(--sab))] pt-[calc(24px+var(--sat))]">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
           <img src={logo} alt="CVI Arch" className="h-12 w-auto dark:invert" />
@@ -54,7 +55,8 @@ export function LoginPage() {
             {t('auth.passwordNote')}
           </p>
         </form>
-        <button className="mx-auto mt-4 block text-sm text-muted hover:text-fg" onClick={() => applyLocale(locale === 'ar' ? 'en' : 'ar')}>
+        <InstallEntry line={(start, label) => <Button className="mt-3 h-12 w-full text-[15px]" onClick={start}><Download /> {label}</Button>} />
+        <button className="mx-auto mt-2 block min-h-11 px-4 text-sm text-muted hover:text-fg" onClick={() => applyLocale(locale === 'ar' ? 'en' : 'ar')}>
           {t('nav.language')}
         </button>
       </div>

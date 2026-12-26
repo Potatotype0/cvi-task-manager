@@ -9,6 +9,7 @@ import { pickImage, useSetAvatar } from '@/features/people/avatar'
 import { FreeButton } from '@/features/people/FreeButton'
 import { PersonDialog } from '@/features/people/PersonDialog'
 import { NotifyButton } from '@/features/pwa/NotifyButton'
+import { InstallEntry } from '@/features/pwa/InstallApp'
 import { builtAt } from '@/features/pwa/update'
 import { StorageMeter } from '@/features/tasks/StorageMeter'
 import { applyLocale, useT } from '@/i18n'
@@ -45,6 +46,7 @@ export function PhoneMore() {
         {mgr && <MenuLine to="/trash" label={t('nav.trash')} />}
         {me.role === 'admin' && <MenuLine to="/people" label={t('nav.people')} />}
         <Head>{t('phone.settings')}</Head>
+        <InstallEntry line={(start, label) => <MenuLine label={label} onClick={start} />} />
         <div className="border-b border-border [&>button]:!h-14 [&>button]:!px-0 [&>button]:!text-base [&>button]:font-medium [&_svg]:hidden"><NotifyButton variant="row" /></div>
         <MenuLine label={t('avatar.change')} onClick={() => pickImage((file) => setAvatar.mutate({ userId: me.id, file, old: person?.avatar_path }))} />
         <MenuLine label={t('phone.theme')} value={t(dark ? 'phone.dark' : 'phone.light')} onClick={theme} />

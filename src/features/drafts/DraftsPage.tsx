@@ -66,7 +66,7 @@ export function DraftsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4 px-3 py-6 pb-28 sm:px-6">
+    <div className="mx-auto flex min-h-full max-w-4xl flex-col gap-4 px-3 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-xl font-semibold"><EyeOff className="size-5" /> {t('drafts.title')}</h1>
         <div className="flex flex-wrap gap-2">
@@ -111,14 +111,14 @@ export function DraftsPage() {
       })}
 
       {chosen.length > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-30 mx-auto flex w-fit items-center gap-2 rounded-xl bg-fg px-3 py-2 text-bg shadow-pop">
+        <div className="sticky bottom-3 z-30 mx-auto mt-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-fg px-3 py-2 text-bg shadow-pop [&_button]:min-h-11 [&_button]:min-w-11 md:[&_button]:min-h-0 md:[&_button]:min-w-0">
           <span className="px-2 text-sm">{t('drafts.picked', { count: chosen.length })}</span>
           <Button size="sm" className="bg-bg text-fg hover:bg-bg/90" onClick={() => setPublishing(true)}><Send className="size-4" />{t('drafts.publish')}</Button>
           <Button size="sm" variant="ghost" className="text-bg hover:bg-white/10" onClick={() => {
             if (!confirm(t('drafts.deleteConfirm', { count: chosen.length }))) return
             del.mutate(chosen.map((d) => d.id), { onSuccess: () => setPicked(new Set()) })
           }}><Trash2 className="size-4" />{t('common.delete')}</Button>
-          <button onClick={() => setPicked(new Set())} className="rounded-md p-1.5 hover:bg-white/10" title={t('common.close')}><X className="size-4" /></button>
+          <button onClick={() => setPicked(new Set())} className="grid place-items-center rounded-md p-1.5 hover:bg-white/10" title={t('common.close')}><X className="size-4" /></button>
         </div>
       )}
 

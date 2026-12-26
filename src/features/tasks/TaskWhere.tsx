@@ -49,7 +49,7 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
         <div className="min-w-0 flex-1">
           <div className="text-[11px] text-muted">{t('task.project')}</div>
           {project ? (
-            <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-2 hover:underline">
+            <Link to={`/projects/${project.id}`} className="flex min-h-11 min-w-0 items-center md:min-h-0 gap-2 hover:underline">
               <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: projectTint(project.id) }} />
               <span className="bidi truncate text-[15px] font-semibold">{project.name}</span>
               {project.code && <span dir="ltr" className="font-num text-xs text-muted">{project.code}</span>}

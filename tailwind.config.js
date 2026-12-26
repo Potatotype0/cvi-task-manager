@@ -4,6 +4,8 @@ import animate from 'tailwindcss-animate'
 const v = (name) => `hsl(var(--${name}) / <alpha-value>)`
 
 export default {
+  // On a touch screen a tap leaves hover colours stuck on the button: hover only where there is a mouse.
+  future: { hoverOnlyWhenSupported: true },
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {

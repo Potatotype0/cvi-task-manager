@@ -163,7 +163,7 @@ export function InfoTip({ text, className }: { text: ReactNode; className?: stri
   const { t } = useT()
   return (
     <span className={cn('group relative inline-flex align-middle', className)}>
-      <button type="button" aria-label={t('common.info')}
+      <button type="button" data-tip="" aria-label={t('common.info')}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLButtonElement).focus() }}
         className="relative grid size-5 place-items-center rounded-full text-subtle after:absolute after:-inset-3 md:after:hidden outline-none hover:text-fg focus-visible:text-fg">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">

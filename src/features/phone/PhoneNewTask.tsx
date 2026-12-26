@@ -43,7 +43,7 @@ export function PhoneNewTask({ open, onOpenChange, title, onTitle, onSpoken, due
   const chip = (on: boolean) => cn('press min-h-12 rounded-xl border px-4 text-[15px] font-semibold', on ? 'border-fg bg-fg text-bg' : 'border-subtle bg-surface')
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t('task.new')}>
-      <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-1 pt-[calc(12px+env(safe-area-inset-top))]">
+      <header className="flex shrink-0 items-center justify-between gap-3 px-5 pb-1 pt-[calc(12px+var(--sat))]">
         <h2 className="text-[22px] font-bold">{t('task.new')}</h2>
         <SheetClose aria-label={t('common.close')} className="grid size-12 place-items-center rounded-xl bg-chip"><X className="size-[22px]" /></SheetClose>
       </header>

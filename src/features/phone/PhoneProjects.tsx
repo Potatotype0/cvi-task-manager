@@ -94,7 +94,7 @@ export function PhoneProject({ project, columns, tasks, phases, phase, onPhase, 
   const icon = 'press grid size-12 shrink-0 place-items-center rounded-xl [&_svg]:size-6'
   return (
     <>
-      <div className="flex items-center gap-1 px-2 pt-[calc(8px+env(safe-area-inset-top))]">
+      <div className="flex items-center gap-1 px-2 pt-[calc(8px+var(--sat))]">
         <Link to="/projects" aria-label={t('common.back')} className={icon}><ArrowRight className="ltr:rotate-180" /></Link>
         <span dir="ltr" className="flex-1 truncate text-start text-[15px] font-medium text-muted">{project.code}</span>
         <button type="button" onClick={() => togglePin(project.id)} aria-pressed={pinned} aria-label={t(pinned ? 'nav.unpin' : 'nav.pin')} className={icon}><Star className={cn('!size-[21px]', pinned && 'fill-fg')} /></button>

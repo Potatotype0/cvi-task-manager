@@ -73,6 +73,10 @@
   color-scheme: dark;
 }
 
+/* The notch and the home bar. Variables, because a bar on top of the page takes the notch over (below)
+   and an open keyboard covers the home bar (lib/viewport.ts). */
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
   /* No wait for a second tap, and no accidental zoom when a button is tapped twice. */
@@ -185,12 +189,21 @@ input:is(:not([type]), [type='text'], [type='search'], [type='url'], [type='emai
 
 /* iPhone Safari zooms into any text box under 16px; keep phones at 16px. */
 @media (max-width: 767px), (pointer: coarse) {
-  input, textarea, select { font-size: 16px !important; }
+  input, textarea, select, .ProseMirror[contenteditable='true'] { font-size: 16px !important; }
 }
 
 /* Phone: messages show above the tab bar, never over its buttons. */
 @media (max-width: 767.98px), (max-height: 479.98px) {
-  [data-sonner-toaster][data-y-position='bottom'] { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+  [data-sonner-toaster][data-y-position='bottom'] { bottom: calc(76px + var(--sab)) !important; }
+}
+
+/* Thin bars over the page (no signal, install, notifications): the first one clears the notch, the page under it need not. */
+.top-bars:not(:empty) > :first-child { padding-top: calc(8px + var(--sat)); }
+.top-bars:not(:empty) ~ * { --sat: 0px; }
+
+/* Holding a button should press it, not select its words. */
+@media (pointer: coarse) {
+  button, [role='button'], [role='tab'] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
 /* A phone turned sideways: keep clear of the camera notch. */

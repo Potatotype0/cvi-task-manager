@@ -28,6 +28,16 @@ export const isTouch = () => matches('(pointer: coarse)')
  * iPhone and Android lay the keyboard over the page without telling CSS, so windows
  * sized with these keep their buttons above it.
  */
+export function screenVars({ inner, height, top }: { inner: number; height: number; top: number }): Record<string, string | null> {
+  const open = inner - height > 60
+  // After the keyboard closes, iPhone (iOS 26) can keep reporting a small offset: only trust it while something covers the page.
+  const offset = open ? Math.max(0, Math.round(top)) : 0
+  return {
+    '--vvh': `${Math.round(height)}px`, '--vvt': `${offset}px`, '--kb': `${open ? Math.max(0, Math.round(inner - height - offset)) : 0}px`,
+    '--sab': open ? '0px' : null, // the keyboard covers the home bar; null: back to the stylesheet
+  }
+}
+
 export function followKeyboard() {
   const v = window.visualViewport
   if (!v) return
@@ -35,13 +45,22 @@ export function followKeyboard() {
     // Zoomed in with two fingers: the visible part is small, but nothing is covered.
     if (v.scale > 1.05) return
     const s = document.documentElement.style
-    s.setProperty('--vvh', `${Math.round(v.height)}px`)
-    s.setProperty('--vvt', `${Math.max(0, Math.round(v.offsetTop))}px`)
-    s.setProperty('--kb', `${Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop))}px`)
+    const vars = screenVars({ inner: window.innerHeight, height: v.height, top: v.offsetTop })
+    for (const [k, x] of Object.entries(vars)) { if (x === null) s.removeProperty(k); else s.setProperty(k, x) }
+    // The app fills the screen exactly; Safari can leave it pushed up after typing.
+    if (vars['--kb'] === '0px' && window.scrollY > 0 && document.documentElement.scrollHeight <= window.innerHeight + 1) window.scrollTo(0, 0)
   }
   set()
   v.addEventListener('resize', set)
   v.addEventListener('scroll', set)
+}
+
+/** Safari keeps an ⓘ line open after a tap elsewhere (it never takes the focus away), and shows :active only when someone listens for touches. */
+export function followTouch() {
+  document.addEventListener('touchstart', (e) => {
+    const on = document.activeElement
+    if (on instanceof HTMLElement && on.dataset.tip !== undefined && !on.contains(e.target as Node)) on.blur()
+  }, { passive: true })
 }
 
 /**

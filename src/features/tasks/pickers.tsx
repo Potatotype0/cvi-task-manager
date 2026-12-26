@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { PRIORITIES, STATUSES, type Priority, type Profile, type TaskStatus } from '@/lib/types'
 
 const option = 'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-raised'
-const trigger = 'inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm hover:bg-raised disabled:pointer-events-none'
+const trigger = 'inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm [@media(pointer:coarse)]:min-h-10 hover:bg-raised disabled:pointer-events-none'
 
 function Choice<T extends string>({ value, options, render, onChange, disabled, label }: {
   value: T; options: T[]; render: (v: T) => ReactNode; onChange: (v: T) => void; disabled?: boolean; label?: string

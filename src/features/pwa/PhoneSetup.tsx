@@ -1,9 +1,10 @@
-import { Bell, PlusSquare, Share } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useT } from '@/i18n'
+import { IPhoneSteps } from './InstallApp'
 import { shouldShowGuide } from './installGuide'
 import { enablePush, isInstalled, isIOS, pushState, refreshPush, type PushState } from './push'
 
@@ -21,17 +22,13 @@ export function InstallGuide() {
     <Dialog open={open} onOpenChange={(o) => !o && skip()} title={t('pwa.guideTitle')}
       footer={<Button variant="primary" onClick={skip}>{t('pwa.later')}</Button>}>
       <p className="mb-4 text-sm text-muted">{t('pwa.guideWhy')}</p>
-      <ol className="space-y-3 text-sm">
-        <li className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-md bg-raised"><Share className="size-5" /></span>{t('pwa.step1')}</li>
-        <li className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-md bg-raised"><PlusSquare className="size-5" /></span>{t('pwa.step2')}</li>
-        <li className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-md bg-raised"><Bell className="size-5" /></span>{t('pwa.step3')}</li>
-      </ol>
+      <IPhoneSteps />
     </Dialog>
   )
 }
 
-/** A bar asking to turn notifications on, until they are on (or impossible here). */
-export function PushBar() {
+/** A bar asking to turn notifications on, until they are on (or impossible here). quiet: something else is being asked. */
+export function PushBar({ quiet = false }: { quiet?: boolean }) {
   const { t, locale } = useT()
   const navigate = useNavigate()
   const [state, setState] = useState<PushState | null>(null)
@@ -43,13 +40,13 @@ export function PushBar() {
     navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [locale]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (state !== 'off' && state !== 'blocked') return null
+  if (quiet || (state !== 'off' && state !== 'blocked')) return null
   return (
     <div className="flex flex-wrap items-center gap-3 bg-fg px-4 py-2 text-[13px] text-bg">
       <Bell className="size-4" />
       <span className="flex-1">{state === 'blocked' ? t('pwa.blocked') : t('pwa.turnOn')}</span>
       {state === 'off' && (
-        <button className="rounded-md bg-bg px-3 py-1 font-medium text-fg" onClick={() => void enablePush(locale).then(() => pushState().then(setState))}>
+        <button className="press rounded-md bg-bg px-3 py-1 font-medium text-fg min-h-11 md:min-h-0" onClick={() => void enablePush(locale).then(() => pushState().then(setState))}>
           {t('pwa.enable')}
         </button>
       )}

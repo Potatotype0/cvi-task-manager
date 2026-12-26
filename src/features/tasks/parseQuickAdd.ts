@@ -127,7 +127,7 @@ export function parseQuickAdd(
   const num = '(\\d{1,2}|[\\p{L}]+)'
   const toHour = (s: string) => (/^\d+$/.test(s) ? Number(s) : NUMBER_WORDS[norm(s)])
   const half = '(?:\\s*(و\\s?نص|و\\s?نصف|و\\s?ربع|الا\\s?ربع|إلا\\s?ربع))?'
-  const part = '(?:\\s+(الصبح|الصباح|صباحا|صباحاً|الظهر|ظهرا|ظهراً|العصر|عصرا|عصراً|المغرب|المسا|مساء|مساءً|بالليل|الليل|am|pm))?'
+  const part = '(?:\\s+(الصبح|الصباح|صباحا|صباحاً|صباحًا|الظهر|ظهرا|ظهراً|ظهرًا|العصر|عصرا|عصراً|عصرًا|المغرب|المسا|مساء|مساءً|بالليل|الليل|am|pm))?'
   const minutes = (h: number, m: number, extra?: string) => {
     const e = extra ? norm(extra).replace(/\s/g, '') : ''
     if (e === 'ونص' || e === 'ونصف') return [h, 30]
@@ -158,7 +158,7 @@ export function parseQuickAdd(
     () => { const e = weekEndOf(today); due = e < today ? addDays(e, 7) : e; return true })
   take(/(?<=\s)(?:الأسبوع|الاسبوع)\s+(?:الجاي|القادم)(?=\s)|(?<=\s)next week(?=\s)/giu,
     () => { due = weekEndOf(addDays(weekEndOf(today), 2)); return true })
-  take(/(?<=\s)(بكر[ةه]|باچر|باجر|باكر|غدا|غداً|tomorrow)(?=\s)/giu, () => { due = nextWorkday(addDays(today, 1)); return true })
+  take(/(?<=\s)(بكر[ةه]|باچر|باجر|باكر|غدا|غداً|غدًا|tomorrow)(?=\s)/giu, () => { due = nextWorkday(addDays(today, 1)); return true })
   take(/(?<=\s)(اليوم|هسه|today)(?=\s)/giu, () => { due = today; return true })
   take(/(?<=\s)(?:يوم\s+)?([\p{L}]+)(?:\s+(?:الجاي|القادم|الجاية|next))?(?=\s)/gu, (m) => {
     const d = DAYS[m[1].toLowerCase()]

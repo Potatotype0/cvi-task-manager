@@ -342,7 +342,7 @@ export function MarkupEditor({ source, onClose, onSave }: {
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-[60] bg-black/80" />
         <D.Content onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => { if (editing) { e.preventDefault(); cancelEdit() } else if (sel !== null) { e.preventDefault(); setSel(null) } }}
-          className="fixed inset-0 z-[61] flex flex-col bg-[#161616] text-white outline-none">
+          className="safe-x fixed inset-0 z-[61] flex flex-col bg-[#161616] pt-[var(--sat)] text-white outline-none">
           <D.Title className="sr-only">{t('markup.title')}</D.Title>
           <D.Description className="sr-only">{t('markup.title')}</D.Description>
 
@@ -409,7 +409,7 @@ export function MarkupEditor({ source, onClose, onSave }: {
           </div>
 
           {/* Bottom: tools, colours, line width. Big targets for a thumb. */}
-          <footer className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-white/10 px-3 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+          <footer className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-white/10 px-3 py-2.5 pb-[max(10px,var(--sab))]">
             <div className="flex items-center gap-1">
               {TOOLS.map(({ tool: k, icon: Icon }) => (
                 <button key={k} type="button" onClick={() => { if (editing) finishEdit(); setSel(null); setTool(k) }} aria-pressed={tool === k} {...tip(`tool_${k}`)}

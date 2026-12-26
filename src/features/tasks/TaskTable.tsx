@@ -59,7 +59,7 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
   )
 
   return (
-    <div className="px-3 pb-20 sm:px-6">
+    <div className="px-3 pb-6 sm:px-6">
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-border text-xs text-muted">
@@ -104,7 +104,7 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
       </div>
 
       {selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-5 z-30 mx-auto flex w-fit flex-wrap items-center gap-2 rounded-2xl bg-fg px-3 py-2 text-bg shadow-2xl [&_select]:text-fg [&_input]:text-fg">
+        <div className="sticky bottom-4 z-30 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl bg-fg px-3 py-2 text-bg shadow-2xl [&_select]:text-fg [&_input]:text-fg">
           <span className="text-sm font-medium">{t('bulk.selected', { n: selected.size })}</span>
           <select defaultValue="" onChange={(e) => e.target.value && applyBulk({ status: e.target.value as TaskStatus })}
             className="h-8 rounded border border-border bg-surface px-2 text-sm">

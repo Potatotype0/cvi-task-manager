@@ -73,3 +73,9 @@ describe('quick add', () => {
     expect(r.project).toBeNull()
   })
 })
+
+it('reads غدًا and صباحًا in both spellings of the tanween', () => {
+  const day = (s: string) => parseQuickAdd(s, [], [], '2026-12-28')
+  expect(day('زيارة الموقع غدًا')).toMatchObject({ title: 'زيارة الموقع', due: '2026-12-29' })
+  expect(day('زيارة الموقع غدًا الساعة 9 صباحًا')).toEqual(day('زيارة الموقع غداً الساعة 9 صباحاً'))
+})

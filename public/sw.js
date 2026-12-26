@@ -3,6 +3,9 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
+// Some Android browsers offer to install the app only if this is here. It changes nothing: pages load as usual.
+self.addEventListener('fetch', () => {})
+
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {}
   event.waitUntil(self.registration.showNotification(data.title || 'مهام CVI', {

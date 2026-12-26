@@ -13,7 +13,8 @@ export function RichText({ value, onSave, editable, placeholder }: {
     extensions: [StarterKit.configure({ heading: { levels: [2, 3] } }), Placeholder.configure({ placeholder })],
     content: (value as object) ?? '',
     editable,
-    editorProps: { attributes: { dir: 'auto', class: 'bidi' } },
+    // Empty: the page's own direction, so the grey hint starts on the right in Arabic.
+    editorProps: { attributes: (state): Record<string, string> => (state.doc.textContent ? { dir: 'auto', class: 'bidi' } : {}) },
     onBlur: ({ editor: e }) => {
       const json = e.isEmpty ? null : e.getJSON()
       if (JSON.stringify(json) !== JSON.stringify(value ?? null)) onSave(json)

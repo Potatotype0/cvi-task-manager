@@ -647,10 +647,11 @@
   "whatsapp": {
     "send": "Send on WhatsApp"
   },
+  "install": {"title": "Install the app on this phone", "button": "Install", "bar": "Install the app to open it from an icon on your screen", "android1": "Open the browser menu (three dots, or three lines in Samsung Internet)", "android2": "Choose \"Install app\" or \"Add to Home screen\"", "android3": "Open \"مهام CVI\" from the new icon. If it was installed before, its icon is already among your apps"},
   "pwa": {
     "guideTitle": "Add the app to your Home Screen",
     "guideWhy": "On iPhone, notifications only arrive when you open the app from the Home Screen. One step:",
-    "step1": "Tap Share in Safari (the square with an arrow)",
+    "step1": "Tap Share in Safari (the square with an arrow). If you do not see it, tap the three dots first",
     "step2": "Choose \"Add to Home Screen\"",
     "step3": "Open the app from the new icon and turn on notifications",
     "later": "Later",

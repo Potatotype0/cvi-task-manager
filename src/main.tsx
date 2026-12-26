@@ -11,7 +11,8 @@ import { watchForUpdates } from '@/features/pwa/update'
 import { MAX_AGE_MS, restoreCache, startPersisting } from '@/features/offline/persist'
 import { startSync } from '@/features/offline/sync'
 import { startLive } from '@/features/realtime/live'
-import { followKeyboard } from '@/lib/viewport'
+import { followKeyboard, followTouch } from '@/lib/viewport'
+import { watchInstall } from '@/features/pwa/install'
 
 // A WhatsApp link (/?task=…) opens the task like an in-app link (#/?task=…).
 const deepLink = hashLinkFromQuery(location)
@@ -19,8 +20,10 @@ if (deepLink) history.replaceState(null, '', deepLink)
 
 try { applyTheme((localStorage.getItem('cvi-theme') as 'dark' | 'light' | 'system') ?? 'light') } catch { applyTheme('light') }
 
+watchInstall()
 registerWorker()
 followKeyboard()
+followTouch()
 
 const queryClient = new QueryClient({
   // offlineFirst: show the saved copy with no signal instead of waiting.

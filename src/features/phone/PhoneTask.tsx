@@ -94,7 +94,7 @@ export function PhoneTask(p: PhoneTaskProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
-      <header className={cn('flex shrink-0 items-center gap-1 pt-[calc(8px+env(safe-area-inset-top))]', p.pane ? 'px-5' : 'px-2')}>
+      <header className={cn('flex shrink-0 items-center gap-1 pt-[calc(8px+var(--sat))]', p.pane ? 'px-5' : 'px-2')}>
         {!p.pane && <button type="button" onClick={p.onBack} aria-label={t('common.back')} className={icon}><ArrowRight className="ltr:rotate-180" /></button>}
         <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-muted"><bdi>{project?.name ?? t('task.noProject')}</bdi></span>
         <Menu trigger={<button type="button" aria-label={t('common.more')} className={icon}><MoreHorizontal /></button>}>
@@ -266,7 +266,7 @@ function NextStep({ task, manage, review: mayReview, isAssignee, exporter, onExp
   }
   if (!body) return null
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3">
+    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-5 pb-3.5 pt-3 [@media(max-height:479px)]:flex-row [@media(max-height:479px)]:py-2 [@media(max-height:479px)]:[&>*]:flex-1">
       {body}
       <BottomSheet open={asking} onOpenChange={setAsking} title={t('phone.whatToChange')} sub={task.title}
         footer={<Act big disabled={!comment.trim() || review.isPending || upload.isPending} onClick={() => void undoable(t('task.sentBackUndo'), sendBack, () => to('in_review')).catch(() => {})}>{t('task.requestChanges')}</Act>}>

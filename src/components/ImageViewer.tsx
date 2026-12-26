@@ -151,7 +151,7 @@ export function ImageViewer() {
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-[70] bg-black/90" />
         <D.Content aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}
-          className="fixed inset-0 z-[71] flex flex-col outline-none">
+          className="safe-x fixed inset-0 z-[71] flex flex-col pb-[var(--sab)] pt-[var(--sat)] outline-none">
           <D.Title className="sr-only">{cur?.name || t('viewer.title')}</D.Title>
           <div className="flex shrink-0 items-center gap-2 px-3 py-2.5 text-white">
             <D.Close aria-label={t('viewer.close')} className={btn}><X /></D.Close>
