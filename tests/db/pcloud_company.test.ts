@@ -47,6 +47,14 @@ describe('company pCloud connection', () => {
     expect(Number(s.top_folder_id)).toBe(55)
     expect(s.top_path).toBe('P:\\Projects')
   })
+  it('connecting again replaces only the key: the top folder stays', async () => {
+    await expect(as(db, u.office, `select public.admin_set_pcloud('new-1234567890', 'eapi.pcloud.com')`)).rejects.toThrow(/Admin only/)
+    await as(db, u.admin, `select public.admin_set_pcloud('new-1234567890', 'eapi.pcloud.com')`)
+    const [row] = await as<{ token: string; top_folder_id: string; top_path: string; top_cloud_path: string }>(db, null,
+      `select token, top_folder_id, top_path, top_cloud_path from public.pcloud_config`)
+    expect({ ...row, top_folder_id: Number(row.top_folder_id) })
+      .toEqual({ token: 'new-1234567890', top_folder_id: 55, top_path: 'P:\\Projects', top_cloud_path: '/Projects' })
+  })
   it('only the admin can disconnect', async () => {
     await expect(as(db, u.office, `select public.admin_disconnect_pcloud()`)).rejects.toThrow(/Admin only/)
     await as(db, u.admin, `select public.admin_disconnect_pcloud()`)

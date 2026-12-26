@@ -8,7 +8,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDown, ArrowRight, ArrowUp, Box, Check, ChevronLeft, ChevronRight, Copy, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo,
-  Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, Search, Share2, Unplug, X,
+  Folder, FolderOpen, FolderSearch, Layers, Loader2, Palette, Presentation, RefreshCw, Search, Share2, Unplug, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -169,10 +169,13 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
 
   const signIn = async () => {
     setBusy(true); setSignInError(null)
-    try { await connectCompany(); await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] }) }
-    catch (e) { setSignInError((e as Error).message) }
+    try { await connectCompany(); await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] }); return true }
+    catch (e) { setSignInError((e as Error).message); return false }
     finally { setBusy(false) }
   }
+  const signInErrorText = signInError && t(`folder.err.${['popup-blocked', 'closed', 'denied', 'save-failed'].includes(signInError) ? signInError : 'other'}`)
+  /** Sign in again while connected: only the key is replaced (the top folder and the search copy stay). */
+  const reconnect = async () => { if (await signIn()) toast.success(t('folder.reconnected')) }
   const makeTop = async () => {
     try {
       await setTop(here ?? hereId, here || hereId ? herePath : null, hereCloud)
@@ -182,6 +185,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
     } catch { toast.error(t('folder.err.other')) }
   }
   const unplug = async () => {
+    if (!confirm(t('folder.disconnectConfirm'))) return
     try { await disconnectCompany(); await qc.invalidateQueries({ queryKey: ['pcloud-status'] }); qc.removeQueries({ queryKey: ['pcloud'] }) }
     catch { toast.error(t('folder.err.other')) }
   }
@@ -229,7 +233,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
               <p className="max-w-sm text-sm text-muted">{t(expired ? 'folder.expiredAdmin' : 'folder.connectNote')}</p>
               {expired && errDetail && <p dir="ltr" className="font-mono text-[11px] text-muted">{errDetail}</p>}
               <Button variant="primary" onClick={signIn} disabled={busy}>{busy && <Loader2 className="animate-spin" />}{t('folder.connect')}</Button>
-              {signInError && <p className="text-xs text-accent-ink">{t(`folder.err.${['popup-blocked', 'closed', 'denied', 'save-failed'].includes(signInError) ? signInError : 'other'}`)}</p>}
+              {signInErrorText && <p className="text-xs text-accent-ink">{signInErrorText}</p>}
             </div>
           )
         ) : (
@@ -371,7 +375,13 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
               </label>
               <button type="button" onClick={makeTop} className="inline-flex items-center gap-1 hover:text-fg"><Layers className="size-3.5" />{t('folder.makeTop')}</button>
               <span className="flex-1" />
+              {pcloudConfigured && (
+                <button type="button" onClick={reconnect} disabled={busy} title={t('folder.reconnectNote')} className="inline-flex items-center gap-1 hover:text-fg">
+                  {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{t('folder.reconnect')}
+                </button>
+              )}
               <button type="button" onClick={unplug} className="inline-flex items-center gap-1 hover:text-fg"><Unplug className="size-3.5" />{t('folder.disconnect')}</button>
+              {signInErrorText && <p className="w-full text-accent-ink">{signInErrorText}</p>}
               <ExportTestLine />
             </div>
           )}
