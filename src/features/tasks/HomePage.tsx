@@ -37,15 +37,28 @@ function useMyMentions(meId: string) {
   })
 }
 
+/** The chats that mention me, and opening one (which reads it). */
+export function useMentions() {
+  const me = useMe()
+  const qc = useQueryClient()
+  const panel = useTaskPanel()
+  const { data: mentions = [] } = useMyMentions(me.id)
+  const open = async (m: Mention) => {
+    if (m.task_id) panel.open(m.task_id)
+    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', m.id)
+    qc.invalidateQueries({ queryKey: ['mentions', me.id] })
+  }
+  return { mentions, open }
+}
+
 export function FocusPanel() {
   const { t, locale } = useT()
   const me = useMe()
-  const qc = useQueryClient()
   const panel = useTaskPanel()
   const { data: tasks, isLoading } = useTasks()
   const { data: projects = [] } = useProjects()
   const { byId } = usePeople()
-  const { data: mentions = [] } = useMyMentions(me.id)
+  const { mentions, open: openMention } = useMentions()
   const today = todayISO()
   const now = useNow()
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
@@ -69,12 +82,6 @@ export function FocusPanel() {
   const giver = (x: Task) => (x.given_by && x.given_by !== me.id ? byId.get(x.given_by)?.full_name : null)
   const proj = (x: Task) => (x.project_id ? projectName.get(x.project_id) : null)
   const Go = locale === 'ar' ? ArrowLeft : ArrowRight
-
-  const openMention = async (m: Mention) => {
-    if (m.task_id) panel.open(m.task_id)
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', m.id)
-    qc.invalidateQueries({ queryKey: ['mentions', me.id] })
-  }
 
   if (isLoading) return <Skeleton className="h-32 rounded-2xl" />
   // Nothing to point at: My tasks shows its own empty state.

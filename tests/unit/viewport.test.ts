@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error a plain JS file without types
 import tailwind from '../../tailwind.config.js'
-import { NARROW, openFetched, PHONE } from '@/lib/viewport'
+import { FOLD, openFetched, PHONE } from '@/lib/viewport'
 
 const browser = (touch: boolean, popup = true) => {
   const tab = { opener: {}, location: { replace: vi.fn() }, close: vi.fn() }
@@ -33,10 +33,9 @@ describe('opening a file whose address is fetched first', () => {
   })
 })
 
-it('the phone rules in code are the opposite of the md: and wide: classes', () => {
+it('the phone rules in code are the opposite of the md: classes, and an open Fold is a phone', () => {
   const s = (tailwind as any).theme.screens
   expect(s.md.raw).toBe('(min-width: 768px) and (min-height: 480px)')
   expect(PHONE).toBe('(max-width: 767.98px), (max-height: 479.98px)')
-  expect(s.wide.raw).toBe('(min-width: 640px) and (min-height: 480px)')
-  expect(NARROW).toBe('(max-width: 639.98px), (max-height: 479.98px)')
+  expect(FOLD).toBe('(min-width: 640px) and (max-width: 767.98px) and (min-height: 480px)')
 })

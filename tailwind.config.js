@@ -9,8 +9,6 @@ export default {
   theme: {
     screens: {
       sm: '640px',
-      // Big enough for board columns side by side: an open Fold too, a phone turned sideways not (lib/viewport.ts NARROW).
-      wide: { raw: '(min-width: 640px) and (min-height: 480px)' },
       // The computer layout. A phone turned sideways is wide but not tall: it keeps the phone layout (lib/viewport.ts PHONE).
       md: { raw: '(min-width: 768px) and (min-height: 480px)' },
       lg: '1024px', xl: '1280px', '2xl': '1536px',

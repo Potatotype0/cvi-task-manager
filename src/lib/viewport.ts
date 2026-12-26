@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 
 /** The opposite of the `md:` classes (tailwind.config.js): narrow, or a phone turned sideways. */
 export const PHONE = '(max-width: 767.98px), (max-height: 479.98px)'
-/** The opposite of the `wide:` classes: too small for lists side by side (an open Fold is big enough). */
+/** Too narrow for a table (an open Fold is wide enough). */
 export const NARROW = '(max-width: 639.98px), (max-height: 479.98px)'
 
 const matches = (q: string) => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches
@@ -16,11 +16,15 @@ export function useMedia(query: string) {
     return () => m.removeEventListener('change', changed)
   }, () => matches(query), () => false)
 }
+/** An open folding phone held upright: room for a list beside the open task. */
+export const FOLD = '(min-width: 640px) and (max-width: 767.98px) and (min-height: 480px)'
 export const useNarrow = () => useMedia(NARROW)
+export const usePhone = () => useMedia(PHONE)
+export const useFold = () => useMedia(FOLD)
 export const isTouch = () => matches('(pointer: coarse)')
 
 /**
- * The part of the screen the keyboard leaves free, as --vvh (height) and --vvt (top).
+ * The part of the screen the keyboard leaves free, as --vvh (height) and --vvt (top), and what it covers at the bottom, --kb.
  * iPhone and Android lay the keyboard over the page without telling CSS, so windows
  * sized with these keep their buttons above it.
  */
@@ -33,6 +37,7 @@ export function followKeyboard() {
     const s = document.documentElement.style
     s.setProperty('--vvh', `${Math.round(v.height)}px`)
     s.setProperty('--vvt', `${Math.max(0, Math.round(v.offsetTop))}px`)
+    s.setProperty('--kb', `${Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop))}px`)
   }
   set()
   v.addEventListener('resize', set)

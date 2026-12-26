@@ -31,6 +31,9 @@ import { DueInput, NeedsPicker } from './TaskWork'
 import type { DeliverableKind } from './workApi'
 import { cn } from '@/lib/cn'
 import { useTaskPanel } from './TaskPanel'
+import { parseQuickAdd } from './parseQuickAdd'
+import { PhoneNewTask } from '@/features/phone/PhoneNewTask'
+import { usePhone } from '@/lib/viewport'
 
 export interface NewTaskDefaults { projectId?: string | null; companyId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null; assignees?: string[] }
 
@@ -40,6 +43,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const { byId, active } = usePeople()
   const create = useCreateTask()
   const panel = useTaskPanel()
+  const phone = usePhone()
   const { data: projects = [] } = useProjects()
   const [title, setTitle] = useState('')
   const [subject, setSubject] = useState('')
@@ -130,6 +134,14 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const startLate = !!start && !!due && start > due
   const missingAssignee = !assignees[0]
 
+  const chooseProject = (id: string | null) => {
+    setProjectId(id)
+    if (!folderTyped) {
+      setFolder(projects.find((p) => p.id === id)?.folder_path ?? '')
+      setFolderId(projects.find((p) => p.id === id)?.folder_id ?? null)
+    }
+  }
+
   const addDraft = useAddDrafts()
   const saveDraft = () => {
     if (!title.trim()) return
@@ -167,24 +179,11 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     })
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
-      footer={<>
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-        {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
-        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0 || steps.length > 0}
-          title={local.length || files.length ? t('drafts.noFiles') : steps.length ? t('drafts.noChecklist') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
-        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || startLate || create.isPending}>{t('common.create')}</Button>
-      </>}>
-      <div className="relative" {...dropProps}>
-      <DropOverlay show={over} label={t('drop.newTask')} />
-      <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
-        <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
-          value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-        <Field label={t('task.subject')} hint={t('task.subjectHint')}>
+  // The form's parts, laid out one way on the computer and another on the phone.
+  const subjectField = <Field label={t('task.subject')} hint={t('task.subjectHint')}>
           <Input dir="auto" className="bidi" maxLength={60} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t('task.subjectPlaceholder')} />
         </Field>
-        <Field label={t('task.assignees')}>
+  const whoField = (<>
           <PeopleChips people={doers} value={assignees} onChange={setAssignees}
             meta={assignOthers ? (id) => {
               const l = load.get(id)
@@ -212,41 +211,33 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               )}
             </div>
           )}
-        </Field>
-        {/* Not a Field: its label would swallow clicks meant for the buttons inside. */}
-        <div>
+  </>)
+  const stepsField = <div>
           <div className="mb-1.5 flex items-center gap-1 text-xs font-medium text-muted">{t('task.checklist')} <InfoTip text={t('task.checklistHint')} /></div>
           <StepLists items={steps} doers={assignees} canAdd={() => true} canEdit={() => true} canWork={() => true}
             onAdd={(member, text) => setSteps((old) => [...old, { id: crypto.randomUUID(), text, member_id: member }])}
             onText={(s, text) => patchStep(s, { text })} onPlaces={(s, places) => patchStep(s, placesPatch(s, places))}
             onRemove={(s) => setSteps((old) => old.filter((x) => x.id !== s.id))} />
         </div>
-        <Field label={t('task.project')}>
-          <ProjectSearchPicker value={projectId ?? ''} projects={usable} placeholder={t('task.noProject')} label={t('task.project')} onChange={(v) => {
-            const id = v || null
-            setProjectId(id)
-            if (!folderTyped) {
-              setFolder(projects.find((p) => p.id === id)?.folder_path ?? '')
-              setFolderId(projects.find((p) => p.id === id)?.folder_id ?? null)
-            }
-          }} />
+  const projectField = <Field label={t('task.project')}>
+          <ProjectSearchPicker value={projectId ?? ''} projects={usable} placeholder={t('task.noProject')} label={t('task.project')} onChange={(v) => chooseProject(v || null)} />
         </Field>
-        {companies.length > 0 && (
+  const companyField = companies.length > 0 && (
           <Field label={t('companies.field')}>
             <Select value={companyId ?? ''} onChange={(e) => setCompanyId(e.target.value || null)}>
               <option value="">{projectCompany ? t('companies.fromProject', { name: projectCompany.name }) : t('companies.none')}</option>
               {companies.filter((c) => !c.archived_at || c.id === companyId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-        )}
-        <Field label={t('folder.label')}>
+        )
+  const folderField = <Field label={t('folder.label')}>
           <FolderField value={{ path: folder, id: folderId }} placeholder={t('folder.placeholder')}
             onChange={(v) => { setFolder(v.path); setFolderId(v.id); setFolderTyped(true) }}
             onFiles={(picked) => setFiles((old) => [...old, ...picked.filter((p) => !old.some((o) => o.file_id === p.file_id))])} />
           <PcloudFileList files={files} className="mt-2" onRemove={(f) => setFiles((old) => old.filter((o) => o.file_id !== f.file_id))} />
           <span className="mt-1 block text-xs text-muted">{t('folder.taskHint')}</span>
         </Field>
-        <Field label={t('task.attachments')}>
+  const attachField = <Field label={t('task.attachments')}>
           {local.length > 0 && (
             <ul className="mb-2 flex flex-col gap-1">
               {local.map((f, i) => (
@@ -266,29 +257,19 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
             <Upload className="size-4" />{t('task.dropHint')}
           </button>
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={<span className="inline-flex items-center gap-1">{t('task.start')}<InfoTip text={t('task.startHint')} /></span>}>
+  const startField = <Field label={<span className="inline-flex items-center gap-1">{t('task.start')}<InfoTip text={t('task.startHint')} /></span>}>
             <DueInput compact value={start} onChange={setStart} defaultTime="08:00" placeholder={t('task.startPick')} />
           </Field>
-          <Field label={t('task.deadline')}>
+  const deadlineField = <Field label={t('task.deadline')}>
             <DueInput compact value={due} onChange={setDue} />
             {missingDue && <span className="mt-1 block text-xs text-accent-ink">{t('errors.deadlineRequired')}</span>}
           </Field>
-        </div>
-        {startLate && <span className="-mt-2 block text-xs text-accent-ink">{t('errors.startAfterDeadline')}</span>}
-        {managers.length > 0 && (
+  const ownersField = managers.length > 0 && (
           <Field label={<span className="inline-flex items-center gap-1">{t('task.owners')}{owners.length > 1 && <InfoTip text={t('task.ownersHint')} />}</span>}>
             <PeopleChips people={managers} value={owners} onChange={setOwners} />
           </Field>
-        )}
-
-        {/* Everything else: rarely changed, so one tap away instead of always on screen */}
-        <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
-          className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-          <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} />{t('task.moreOptions')}
-        </button>
-        {more && (
-          <div className="space-y-4 rounded-xl bg-raised/60 p-3">
+        )
+  const rareFields = (<>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
               <Field label={t('task.priority')}>
                 <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={cn('font-medium', PRIORITY_STYLE[priority])}>
@@ -301,7 +282,68 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} className="accent-[hsl(var(--gold))]" />
               {t('task.approval')} <InfoTip text={t('task.approvalHint')} />
             </label>
-          </div>
+  </>)
+
+  const canSubmit = !!title.trim() && !missingDue && !missingAssignee && !startLate && !create.isPending
+  const canDraft = !!title.trim() && !addDraft.isPending && !local.length && !files.length && !steps.length
+
+  if (phone) {
+    const first = byId.get(assignees[0] ?? '')?.full_name.split(/\s+/)[0]
+    // A spoken line fills the form: "تصميم اللوبي لكرار بكرة" sets the title, the person and the day.
+    const spoken = (said: string) => {
+      const p = parseQuickAdd(said, doers, usable, todayISO(), { spoken: true })
+      if (p.title) setTitle(p.title)
+      if (p.assignees.length) setAssignees(p.assignees.map((a) => a.id))
+      if (p.due) setDue(toDueAt(p.due, p.time ?? undefined))
+      if (p.priority) setPriority(p.priority)
+      if (p.project) chooseProject(p.project.id)
+    }
+    return (
+      <PhoneNewTask open={open} onOpenChange={onOpenChange} title={title} onTitle={setTitle} onSpoken={spoken} due={due} onDue={setDue}
+        who={whoField} project={<>{projectField}{companyField}</>} files={<>{attachField}{folderField}</>} steps={stepsField}
+        more={<>{subjectField}{ownersField}{startField}{rareFields}</>} dueField={<DueInput compact value={due} onChange={setDue} />}
+        warn={missingDue ? t('errors.deadlineRequired') : startLate ? t('errors.startAfterDeadline') : null}
+        projectName={projects.find((p) => p.id === projectId)?.name ?? t('task.noProject')} fileCount={files.length + local.length} stepCount={steps.length}
+        submitLabel={!assignees.length ? t('phone.chooseWho') : !forOther ? t('phone.addMine') : assignees.length > 1 ? t('phone.giveMany', { count: assignees.length }) : t('phone.giveOne', { name: first })}
+        canSubmit={canSubmit} onSubmit={submit} onDraft={canDraft ? saveDraft : undefined} />
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
+      footer={<>
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+        {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
+        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0 || steps.length > 0}
+          title={local.length || files.length ? t('drafts.noFiles') : steps.length ? t('drafts.noChecklist') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
+        <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || startLate || create.isPending}>{t('common.create')}</Button>
+      </>}>
+      <div className="relative" {...dropProps}>
+      <DropOverlay show={over} label={t('drop.newTask')} />
+      <div className="space-y-4" onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && submit()}>
+        <Input autoFocus dir="auto" className="bidi h-11 text-base" placeholder={t('task.titlePlaceholder')}
+          value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        {subjectField}
+        <Field label={t('task.assignees')}>{whoField}</Field>
+        {stepsField}
+        {projectField}
+        {companyField}
+        {folderField}
+        {attachField}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {startField}
+          {deadlineField}
+        </div>
+        {startLate && <span className="-mt-2 block text-xs text-accent-ink">{t('errors.startAfterDeadline')}</span>}
+        {ownersField}
+
+        {/* Everything else: rarely changed, so one tap away instead of always on screen */}
+        <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
+          className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+          <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} />{t('task.moreOptions')}
+        </button>
+        {more && (
+          <div className="space-y-4 rounded-xl bg-raised/60 p-3">{rareFields}</div>
         )}
       </div>
       </div>

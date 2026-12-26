@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { Avatar, InfoTip, PRIORITY_COLOR, Skeleton } from '@/components/ui/bits'
 import { undoable } from '@/components/UndoToast'
 import { useReview, useUpdateTask } from '@/features/tasks/api'
+import { PhoneDaily } from '@/features/phone/PhoneDaily'
 import { openNewTask } from '@/features/tasks/newTaskBus'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
@@ -18,7 +19,7 @@ import { useTasks } from '@/features/tasks/api'
 import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { useNarrow } from '@/lib/viewport'
+import { usePhone } from '@/lib/viewport'
 import { addDays, formatDue, isPastDue, todayISO, weekStartOf } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
 import { TaskUnread } from '@/features/comments/unread'
@@ -96,7 +97,7 @@ export function DailyPage() {
     return { days: list, grid: m }
   }, [allTasks, weekStart, now])
   const scroller = useRef<HTMLDivElement>(null)
-  const narrow = useNarrow()
+  const phone = usePhone()
   // Phone: the person whose week is open in the list.
   const [openPerson, setOpenPerson] = useState<string | null>(null)
   // Open on today: scroll so today's column sits just after the names.
@@ -107,7 +108,7 @@ export function DailyPage() {
     const e = el.getBoundingClientRect(), r = box.getBoundingClientRect()
     // 362 px = the fixed name + open + late columns.
     box.scrollLeft += document.dir === 'rtl' ? e.right - (r.right - 362) : e.left - (r.left + 362)
-  }, [days.length, isLoading, narrow]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [days.length, isLoading, phone]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
@@ -122,6 +123,56 @@ export function DailyPage() {
   const dayFmt = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })
   const dayNum = (iso: string) => String(Number(iso.slice(8, 10)))
 
+  // Phone: the names, how many tasks are open and late, and a tap shows the person's coming days.
+  const teamList = (
+    <ul className="overflow-hidden rounded-xl border border-border">
+      {people.map((p) => {
+        const idle = p.asked || p.open === 0
+        const isOpen = openPerson === p.profile_id
+        const row = grid.get(p.profile_id)
+        // Each task once, on its deadline day.
+        const work = row ? days.flatMap((d, i) => row[i].filter((x) => x.kind === 'single' || x.kind === 'end').map((x) => ({ ...x, day: d }))) : []
+        return (
+          <li key={p.profile_id} data-team={teamOf(p.profile_id)} className={cn('team-edge border-b border-border/70 last:border-0', idle && 'bg-info-soft', focus === 'free' && !idle && 'opacity-35')}>
+            <div className="flex items-center gap-2 pe-2">
+              <button type="button" onClick={() => setOpenPerson(isOpen ? null : p.profile_id)} aria-expanded={isOpen} disabled={!work.length}
+                className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-start">
+                <Avatar person={byId.get(p.profile_id)} size={32} />
+                <span className="flex min-w-0 flex-1 flex-col leading-snug">
+                  <span className="truncate text-sm font-medium">{name(p.profile_id)}</span>
+                  <span className="text-xs text-muted">
+                    {p.asked ? <span className="text-info">{t('daily.asked')}</span> : p.open === 0 ? <span className="text-info">{t('daily.noTasks')}</span>
+                      : <>{t('daily.open')} <b className="font-num font-semibold text-fg">{p.open}</b></>}
+                    {p.late > 0 && <span className="font-medium text-accent-ink"> · {t('daily.late')} <b className="font-num">{p.late}</b></span>}
+                  </span>
+                </span>
+                {work.length > 0 && <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} />}
+              </button>
+              {idle && p.profile_id !== me.id && (
+                <button type="button" onClick={() => openNewTask({ assignees: [p.profile_id] })}
+                  className="press flex h-10 shrink-0 items-center gap-1 rounded-md bg-fg px-3 text-xs font-medium text-bg"><Plus className="size-4" />{t('daily.giveTask')}</button>
+              )}
+            </div>
+            {isOpen && (
+              <ul className="flex flex-col gap-1 px-3 pb-3">
+                {work.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => panel.open(x.id)} style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
+                      className={cn('flex min-h-10 w-full items-center gap-2 rounded-md border-s-[3px] px-2.5 py-1.5 text-start text-[13px]', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip')}>
+                      <span className="bidi min-w-0 flex-1 truncate">{x.title}</span>
+                      <TaskUnread taskId={x.id} className="h-4 min-w-4 px-1 text-[10px]" />
+                      <span className="shrink-0 text-xs opacity-80">{x.day === today ? t('daily.todayShort') : dayFmt.format(new Date(`${x.day}T00:00:00Z`))} <span className="font-num">{dayNum(x.day)}/{Number(x.day.slice(5, 7))}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+
   const share = () => {
     const lines = [
       `${t('daily.title')} — ${date}`,
@@ -131,6 +182,13 @@ export function DailyPage() {
       ...(asked.length ? [`${t('daily.free')}: ${asked.join('، ')}`] : []),
     ]
     window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank')
+  }
+
+  if (phone) {
+    return (
+      <PhoneDaily s={s} dueToday={dueToday} name={name} doers={doers} inReview={inReview} onShare={share} team={team} onTeam={setTeam}
+        teams={teams.map((l) => ({ id: l.id, label: pick(l) }))} people={people.length > 0 && teamList} />
+    )
   }
 
   return (
@@ -182,55 +240,7 @@ export function DailyPage() {
           <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
           <InfoTip text={t('daily.weekHint')} />
         </div>
-        {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : narrow ? (
-          // Phone: the names, how many tasks are open and late, and a tap shows the person's coming days.
-          <ul className="overflow-hidden rounded-xl border border-border">
-            {people.map((p) => {
-              const idle = p.asked || p.open === 0
-              const isOpen = openPerson === p.profile_id
-              const row = grid.get(p.profile_id)
-              // Each task once, on its deadline day.
-              const work = row ? days.flatMap((d, i) => row[i].filter((x) => x.kind === 'single' || x.kind === 'end').map((x) => ({ ...x, day: d }))) : []
-              return (
-                <li key={p.profile_id} data-team={teamOf(p.profile_id)} className={cn('team-edge border-b border-border/70 last:border-0', idle && 'bg-info-soft', focus === 'free' && !idle && 'opacity-35')}>
-                  <div className="flex items-center gap-2 pe-2">
-                    <button type="button" onClick={() => setOpenPerson(isOpen ? null : p.profile_id)} aria-expanded={isOpen} disabled={!work.length}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-start">
-                      <Avatar person={byId.get(p.profile_id)} size={32} />
-                      <span className="flex min-w-0 flex-1 flex-col leading-snug">
-                        <span className="truncate text-sm font-medium">{name(p.profile_id)}</span>
-                        <span className="text-xs text-muted">
-                          {p.asked ? <span className="text-info">{t('daily.asked')}</span> : p.open === 0 ? <span className="text-info">{t('daily.noTasks')}</span>
-                            : <>{t('daily.open')} <b className="font-num font-semibold text-fg">{p.open}</b></>}
-                          {p.late > 0 && <span className="font-medium text-accent-ink"> · {t('daily.late')} <b className="font-num">{p.late}</b></span>}
-                        </span>
-                      </span>
-                      {work.length > 0 && <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} />}
-                    </button>
-                    {idle && p.profile_id !== me.id && (
-                      <button type="button" onClick={() => openNewTask({ assignees: [p.profile_id] })}
-                        className="press flex h-10 shrink-0 items-center gap-1 rounded-md bg-fg px-3 text-xs font-medium text-bg"><Plus className="size-4" />{t('daily.giveTask')}</button>
-                    )}
-                  </div>
-                  {isOpen && (
-                    <ul className="flex flex-col gap-1 px-3 pb-3">
-                      {work.map((x) => (
-                        <li key={x.id}>
-                          <button type="button" onClick={() => panel.open(x.id)} style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
-                            className={cn('flex min-h-10 w-full items-center gap-2 rounded-md border-s-[3px] px-2.5 py-1.5 text-start text-[13px]', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip')}>
-                            <span className="bidi min-w-0 flex-1 truncate">{x.title}</span>
-                            <TaskUnread taskId={x.id} className="h-4 min-w-4 px-1 text-[10px]" />
-                            <span className="shrink-0 text-xs opacity-80">{x.day === today ? t('daily.todayShort') : dayFmt.format(new Date(`${x.day}T00:00:00Z`))} <span className="font-num">{dayNum(x.day)}/{Number(x.day.slice(5, 7))}</span></span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
+        {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
           <div ref={scroller} className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
             <div className="grid w-max" style={{ gridTemplateColumns: `250px 56px 56px repeat(${days.length}, 132px)` }}>
               <span className="sticky start-0 z-20 border-b border-border bg-raised px-3.5 py-2.5 text-xs text-muted">{t('daily.person')}</span>

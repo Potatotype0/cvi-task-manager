@@ -29,7 +29,7 @@ export function DueInput(props: { value: string | null; onChange: (dueAt: string
 }
 
 /** The deadline shown large, "Got it" for the assignee, "not opened" for the giver, extensions. */
-export function DeadlineBanner({ task }: { task: Task }) {
+export function DeadlineBanner({ task, hideGotIt = false }: { task: Task; /** The phone has "Got it" at the bottom of the screen. */ hideGotIt?: boolean }) {
   const { t, locale } = useT()
   const me = useMe()
   const { byId } = usePeople()
@@ -53,7 +53,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
 
   if (!task.due_at && !task.assignee_id) return null
   // The date itself lives in the side column; this box appears only when there is something to do or it is late.
-  const needsGotIt = isAssignee && !task.acknowledged_at
+  const needsGotIt = isAssignee && !task.acknowledged_at && !hideGotIt
   const notOpened = !isAssignee && !!task.assignee_id && !task.acknowledged_at
   const canAsk = isAssignee && !!task.due_at && task.status !== 'done' && !asking && pending.length === 0
   if (!late && !needsGotIt && !notOpened && !canAsk && !asking && pending.length === 0) return null
@@ -66,7 +66,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
             ? <div className="font-num text-base font-semibold">{t('task.deadline')} · {formatDue(task.due_at!, locale)}</div>
             : <div className="text-[13px] text-muted">{t('task.deadline')}</div>}
         </div>
-        {isAssignee && !task.acknowledged_at && (
+        {needsGotIt && (
           <Button variant="primary" onClick={() => ack.mutate(task.id)} disabled={ack.isPending}><Check /> {t('task.gotIt')}</Button>
         )}
         {!isAssignee && task.assignee_id && !task.acknowledged_at && (
@@ -85,7 +85,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
           onSend={(v) => edit.mutate({ id: e.id, ...v }, { onSuccess: () => setEditing(null) })} />
       ) : (
         <div key={e.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface p-3 text-sm text-fg">
-          <span className="basis-full leading-6 sm:flex-1 sm:basis-0">
+          <span className="basis-full leading-6 md:flex-1 md:basis-0">
             {t('task.extensionPending', { name: byId.get(e.requested_by ?? '')?.full_name ?? '—', date: formatDue(e.new_due_at, locale) })}
             <span className="bidi block text-xs text-muted">{e.reason}</span>
           </span>

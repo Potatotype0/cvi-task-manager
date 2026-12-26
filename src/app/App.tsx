@@ -17,6 +17,10 @@ import { CompaniesPage } from '@/features/companies/CompaniesPage'
 import { CompanyPage } from '@/features/companies/CompanyPage'
 import { DraftsPage } from '@/features/drafts/DraftsPage'
 import { useT } from '@/i18n'
+import { usePhone } from '@/lib/viewport'
+import { PhoneHome } from '@/features/phone/PhoneHome'
+import { PhoneMore } from '@/features/phone/PhoneMore'
+import { PhoneTasks } from '@/features/phone/PhoneTasks'
 import { Intro } from './Intro'
 import { Layout } from './Layout'
 
@@ -27,6 +31,8 @@ function Landing({ to }: { to: string }) {
 }
 
 export function App() {
+  // The phone has its own first screens; the computer's pages stay as they are.
+  const phone = usePhone()
   const { session, me, loading, signOut } = useAuth()
   const { t, locale } = useT()
 
@@ -50,11 +56,13 @@ export function App() {
           <Route element={<Layout />}>
             {/* Managers start the day on Today; members on their own tasks. */}
             <Route index element={<Landing to={isManagerRole(me) ? '/daily' : '/my'} />} />
-            <Route path="my" element={<MyTasksPage />} />
+            <Route path="my" element={!phone ? <MyTasksPage /> : isManagerRole(me) ? <Landing to="/tasks" /> : <PhoneHome />} />
+            <Route path="tasks" element={phone ? <PhoneTasks /> : <Landing to="/my" />} />
+            <Route path="more" element={phone ? <PhoneMore /> : <Landing to="/" />} />
             <Route path="projects" element={<ProjectsPage />} />
             <Route path="projects/:id" element={<ProjectPage />} />
             <Route path="archive" element={<ArchivePage />} />
-            <Route path="done" element={<DonePage />} />
+            <Route path="done" element={phone ? <Navigate to="/tasks?view=done" replace /> : <DonePage />} />
             <Route path="companies" element={<CompaniesPage />} />
             <Route path="companies/:id" element={<CompanyPage />} />
             <Route path="drafts" element={<DraftsPage />} />

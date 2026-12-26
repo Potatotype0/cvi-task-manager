@@ -60,7 +60,7 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
       </div>
 
       {/* Where are the files (phone: the copy button goes under the path, not over it) */}
-      <div className="flex flex-wrap items-start gap-2.5 sm:flex-nowrap">
+      <div className="flex flex-wrap items-start gap-2.5 md:flex-nowrap">
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface text-muted"><FolderOpen className="size-4" /></span>
         <div className="min-w-0 flex-1">
           <div className="text-[11px] text-muted">{t('folder.label')}</div>
@@ -82,9 +82,9 @@ export function TaskWhere({ task, project, phase, manage, projectField, onSave }
           )}
         </div>
         {folder && (
-          <div className="flex w-full shrink-0 items-center gap-1.5 ps-[42px] sm:w-auto sm:ps-0 sm:pt-3.5">
+          <div className="flex w-full shrink-0 items-center gap-1.5 ps-[42px] md:w-auto md:ps-0 md:pt-3.5">
             <button type="button" onClick={() => copyText(folder, t('folder.copied'))}
-              className="press inline-flex h-10 items-center gap-1.5 rounded-md bg-fg px-3.5 text-xs sm:h-8 sm:px-2.5 font-medium text-bg hover:bg-fg/85 [&_svg]:size-3.5">
+              className="press inline-flex h-10 items-center gap-1.5 rounded-md bg-fg px-3.5 text-xs md:h-8 md:px-2.5 font-medium text-bg hover:bg-fg/85 [&_svg]:size-3.5">
               <Copy />{t('folder.copy')}
             </button>
           </div>

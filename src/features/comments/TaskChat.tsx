@@ -127,8 +127,11 @@ export function TaskChat({ task }: { task: Task }) {
           </div>
         )
       })}
+      {/* Phone: the message box stays in reach while the messages scroll. */}
+      <div className="sticky bottom-0 z-10 -mx-1 bg-surface px-1 pb-2 pt-1 md:static md:mx-0 md:p-0">
       <Composer task={task} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} pending={pending} setPending={setPending}
         onSent={() => setReplyTo(null)} />
+      </div>
       {/* Drawing on a picture in the chat: the marked copy goes into the message box as an answer to it. */}
       <MarkupEditor source={marking} onClose={() => setMarking(null)}
         onSave={(f) => { setPending((p) => [...p, f]); if (markFor.current) setReplyTo(markFor.current) }} />
@@ -200,7 +203,7 @@ function Message({ m, task, mine, grouped, flash, parent, urls, locale, onReply,
   return (
     <div id={`msg-${m.id}`} className={cn('group flex gap-2 rounded-xl transition-colors', mine && 'flex-row-reverse', grouped ? 'mt-0.5' : 'mt-3', flash && 'bg-info-soft')}>
       <div className="w-9 shrink-0">{!mine && !grouped && <Avatar person={author} size={28} />}</div>
-      <div className={cn('flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%]', mine ? 'items-end' : 'items-start')}>
+      <div className={cn('flex min-w-0 max-w-[85%] flex-col md:max-w-[72%]', mine ? 'items-end' : 'items-start')}>
         {!mine && !grouped && <span className="mb-0.5 px-1 text-xs font-medium text-muted">{author?.full_name ?? '—'}</span>}
         <div className={cn('min-w-0 max-w-full overflow-hidden rounded-2xl px-3 py-2',
           mine ? 'rounded-se-[4px] bg-fg text-bg' : 'rounded-ss-[4px] bg-raised', m.deleted_at && 'bg-transparent text-muted shadow-[0_0_0_1px_hsl(var(--line))]')}>
@@ -406,11 +409,11 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
           <button type="button" onClick={() => pickFile.current?.click()} aria-label={t('chat.addFile')} title={t('chat.addFile')}
             className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg"><Paperclip className="size-[18px]" /></button>
           <button type="button" onClick={() => cam.current?.click()} aria-label={t('chat.camera')} title={t('chat.camera')}
-            className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg sm:hidden"><Camera className="size-[18px]" /></button>
+            className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg md:hidden"><Camera className="size-[18px]" /></button>
           <button type="button" onClick={() => startToken('#')} aria-label={t('chat.tagFile')} title={t('chat.tagFile')}
             className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg"><Hash className="size-[18px]" /></button>
           <button type="button" onClick={() => startToken('@')} aria-label={t('chat.mention')} title={t('chat.mention')}
-            className="press hidden size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg sm:grid"><AtSign className="size-[18px]" /></button>
+            className="press hidden size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg md:grid"><AtSign className="size-[18px]" /></button>
         </div>
         <textarea ref={ref} value={text} rows={1} dir="auto" placeholder={t('chat.placeholder')}
           onChange={(e) => onChange(e.target.value)}
@@ -425,9 +428,9 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
             // A computer: Enter sends, Shift+Enter starts a new line. A phone: Enter is a new line; the button sends.
             if (e.key === 'Enter' && !e.shiftKey && !coarse) { e.preventDefault(); submit() }
           }}
-          className="bidi order-first max-h-[180px] min-h-[36px] basis-full resize-none bg-transparent px-1.5 py-2 text-sm outline-none sm:order-none sm:flex-1 sm:basis-0" />
+          className="bidi order-first max-h-[180px] min-h-[36px] basis-full resize-none bg-transparent px-1.5 py-2 text-sm outline-none md:order-none md:flex-1 md:basis-0" />
         <button type="button" onClick={submit} disabled={!canSend} aria-label={t('task.send')} title={t('task.send')}
-          className="press ms-auto grid size-10 shrink-0 place-items-center rounded-full bg-fg text-bg disabled:opacity-30 sm:ms-0 sm:size-9">
+          className="press ms-auto grid size-10 shrink-0 place-items-center rounded-full bg-fg text-bg disabled:opacity-30 md:ms-0 md:size-9">
           {send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />}
         </button>
         {suggestions.length > 0 && (

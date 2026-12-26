@@ -12,8 +12,7 @@ import { useBulkUpdate, useUpdateTask } from './api'
 import { DateInput, PriorityPicker, StatusPicker } from './pickers'
 import { useTaskPanel } from './TaskPanel'
 import { TaskUnread } from '@/features/comments/unread'
-import { DueChip, TaskRow } from './TaskRow'
-import { useNarrow } from '@/lib/viewport'
+import { DueChip } from './TaskRow'
 
 type SortKey = 'number' | 'title' | 'status' | 'priority' | 'due_date' | 'phase'
 const STATUS_RANK = Object.fromEntries(STATUSES.map((s, i) => [s, i]))
@@ -27,7 +26,6 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
   const panel = useTaskPanel()
   const update = useUpdateTask()
   const bulk = useBulkUpdate()
-  const narrow = useNarrow()
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'status', dir: 1 })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const phaseById = useMemo(() => new Map(phases.map((p) => [p.id, p])), [phases])
@@ -59,22 +57,6 @@ export function TaskTable({ tasks, phases }: { tasks: Task[]; project: Project; 
       </button>
     </th>
   )
-
-  // Phone: a table this wide would hide most of its columns; a row per task shows it all, and a tap opens it.
-  if (narrow) {
-    return (
-      <div className="px-3 pb-6 sm:px-6">
-        <label className="mb-2 flex items-center gap-2 text-xs text-muted">{t('folder.sortBy')}
-          <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, dir: 1 })} className="h-10 rounded-md border border-line bg-surface px-2 text-fg">
-            {([['status', 'task.status'], ['due_date', 'task.due'], ['priority', 'task.priority'], ['title', 'task.title'], ['phase', 'task.phase']] as const).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
-          </select>
-        </label>
-        <div className="card overflow-hidden [&>*:first-child]:border-t-0">
-          {rows.map((x) => <TaskRow key={x.id} task={x} onOpen={() => panel.open(x.id)} />)}
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="px-3 pb-20 sm:px-6">

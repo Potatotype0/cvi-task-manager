@@ -1,7 +1,7 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, ChevronDown, CircleDot, ClipboardCheck, Clock, CornerUpLeft, Link2, Loader2, MessageCircle, MoreHorizontal, Pencil, Plus, Send, Share2, Tag, Trash2, Undo2, UserRound, UserRoundPen, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Avatar, Code, StatusIcon } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,10 @@ import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useCompanies } from '@/features/companies/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { PHONE, useMedia } from '@/lib/viewport'
-import { formatDateTime, formatDue, isPastDue, TIME_ZONE } from '@/lib/dates'
+import { useFold, usePhone } from '@/lib/viewport'
+import { besideList } from '@/features/phone/logic'
+import { PhoneTask } from '@/features/phone/PhoneTask'
+import { formatDateTime, formatDue, TIME_ZONE } from '@/lib/dates'
 import { describeActivity, dayHeading, type Icon, type Tone } from './activityText'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview, isManagerRole } from '@/lib/permissions'
@@ -51,6 +53,8 @@ export function useTaskPanel() {
 }
 
 export function TaskPanelHost() {
+  const fold = useFold()
+  const { pathname } = useLocation()
   const { openId, close } = useTaskPanel()
   const { t } = useT()
   // Keep showing the last task while the page eases out.
@@ -60,6 +64,8 @@ export function TaskPanelHost() {
   // Opening a task reads its chat: the red number on it goes away.
   useEffect(() => { if (openId) void markChatRead(qc, openId) }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = openId ?? last
+  // Open Fold: the layout shows the task beside the list instead.
+  if (fold && besideList(pathname)) return null
   return (
     <Sheet open={!!openId} onOpenChange={(o) => !o && close()} title={t('task.title')}>
       {shown && <TaskPanel id={shown} />}
@@ -77,7 +83,8 @@ function Prop({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function TaskPanel({ id }: { id: string }) {
+/** pane: beside the list on an open folding phone. */
+export function TaskPanel({ id, pane = false }: { id: string; pane?: boolean }) {
   const { t, locale } = useT()
   const me = useMe()
   const { data: task, isLoading } = useTask(id)
@@ -91,10 +98,7 @@ function TaskPanel({ id }: { id: string }) {
   const { open, close } = useTaskPanel()
   const [title, setTitle] = useState('')
   const [more, setMore] = useState(false)
-  // Phone: who, when and status sit folded under the title, not below the chat at the far end.
-  const phone = useMedia(PHONE)
-  const [details, setDetails] = useState(false)
-  useEffect(() => setDetails(false), [id])
+  const phone = usePhone()
   // Untagged while the panel is open: the next fetch comes back empty.
   const [hadTask, setHadTask] = useState(false)
   useEffect(() => {
@@ -191,6 +195,31 @@ function TaskPanel({ id }: { id: string }) {
     </>
   )
 
+  const trash = () => void undoable(t('task.trashedUndo'),
+              // Deleted: close the panel and go back to the tasks window.
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => { close() }),
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))
+  const titleField = manage ? (
+              <AutoTextarea value={title} dir="auto"
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+                className="bidi -mx-2 w-[calc(100%+16px)] rounded-md bg-transparent px-2 py-1 !text-[25px] font-bold leading-snug md:font-semibold outline-none hover:bg-raised focus:bg-raised md:!text-[26px]" />
+            ) : <h2 className="bidi text-[25px] font-bold leading-snug md:text-[26px] md:font-semibold" dir="auto">{task.title}</h2>
+  const where = (
+            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v, id) => patch({ folder_path: v, folder_id: id })}
+              projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
+  )
+
+  if (phone) {
+    return (
+      <PhoneTask task={task} project={project} manage={manage} review={review} isAssignee={isAssignee} canWork={canWork} pane={pane}
+        titleField={titleField} properties={properties} where={where} activity={<ActivityList taskId={task.id} />}
+        parent={task.parent_id ? <ParentLink id={task.parent_id} onOpen={open} /> : null}
+        onDescription={(json) => patch({ description: json })} onTrash={trash} onCopyLink={copyLink} onBack={close} />
+    )
+  }
+
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
@@ -219,10 +248,7 @@ function TaskPanel({ id }: { id: string }) {
           target="_blank" rel="noreferrer" title={t('whatsapp.send')} className={iconBtn}><MessageCircle /></a>
         {manage && (
           <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
-            <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),
-              // Deleted: close the panel and go back to the tasks window.
-              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => { close() }),
-              () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))}>
+            <MenuItem danger onSelect={trash}>
               <Trash2 /> {t('common.moveToTrash')}
             </MenuItem>
           </Menu>
@@ -234,32 +260,9 @@ function TaskPanel({ id }: { id: string }) {
         <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-4 pb-12 pt-5 sm:px-8 md:pt-8">
             {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
-            {manage ? (
-              <AutoTextarea value={title} dir="auto"
-                onChange={(e) => setTitle(e.target.value)}
-                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-                className="bidi -mx-2 w-[calc(100%+16px)] rounded-md bg-transparent px-2 py-1 !text-[21px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised md:!text-[26px]" />
-            ) : <h2 className="bidi text-[21px] font-semibold leading-snug md:text-[26px]" dir="auto">{task.title}</h2>}
+            {titleField}
 
-            {phone && (
-              <section className="-mt-2 rounded-[10px] bg-side px-3.5 shadow-[0_0_0_1px_hsl(var(--line))]">
-                <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} className="flex min-h-12 w-full items-center gap-2 py-2 text-start text-[13px]">
-                  <StatusIcon status={task.status} size={18} />
-                  <span className="flex min-w-0 flex-1 flex-wrap gap-x-1.5 leading-5">
-                    <b className="font-semibold">{t(`status.${task.status}`)}</b>
-                    {task.due_at && <span className={cn(isPastDue(task) && task.status !== 'done' ? 'font-medium text-accent-ink' : 'text-muted')}>· {formatDue(task.due_at, locale)}</span>}
-                    <span className="bidi text-muted">· {assignees.map((id) => byId.get(id)?.full_name.split(/\s+/)[0]).filter(Boolean).join('، ') || t('common.unassigned')}</span>
-                  </span>
-                  <span className="shrink-0 text-xs text-info">{t('task.details')}</span>
-                  <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', details && 'rotate-180')} />
-                </button>
-                {details && <div className="border-t border-border pb-2">{properties}</div>}
-              </section>
-            )}
-
-            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v, id) => patch({ folder_path: v, folder_id: id })}
-              projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
+            {where}
 
             <DeadlineBanner task={task} />
 
@@ -302,9 +305,7 @@ function TaskPanel({ id }: { id: string }) {
         </div>
 
         {/* Properties column */}
-        {!phone && (
-          <aside className="w-[340px] shrink-0 overflow-y-auto border-s border-border bg-side px-5 py-4">{properties}</aside>
-        )}
+        <aside className="w-[340px] shrink-0 overflow-y-auto border-s border-border bg-side px-5 py-4">{properties}</aside>
       </div>
     </div>
   )

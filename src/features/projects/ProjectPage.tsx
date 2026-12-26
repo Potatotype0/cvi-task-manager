@@ -25,6 +25,8 @@ import { ProjectDialog } from './ProjectDialog'
 import { useRounds } from './lifecycleApi'
 import { LifecycleActions, RoundTabs, SinceYouLeftCard, StallBanner } from './ProjectLife'
 import { useTaskPanel } from '@/features/tasks/TaskPanel'
+import { PhoneProject } from '@/features/phone/PhoneProjects'
+import { usePhone } from '@/lib/viewport'
 
 export function ProjectPage() {
   const { id = '' } = useParams()
@@ -54,6 +56,7 @@ export function ProjectPage() {
   const visible = useMemo(() => inRound.filter((x) => show === 'all' || (show === 'done') === (x.status === 'done')), [inRound, show])
   const showCount = { all: inRound.length, done: inRound.filter((x) => x.status === 'done').length, active: inRound.filter((x) => x.status !== 'done').length }
   const pins = usePins()
+  const phone = usePhone()
   const { byId } = usePeople()
   const team = useMemo(() => {
     const m = new Map<string, number>()
@@ -71,8 +74,24 @@ export function ProjectPage() {
   const done = showCount.done
   const setView = (v: string) => setParams((p) => { p.set('view', v); return p })
 
+  if (phone) {
+    return (
+      <>
+        <PhoneProject project={project} columns={columns} tasks={inRound} phases={phases} phase={phase} onPhase={setPhase} team={team}
+          rounds={rounds.length > 1 ? <RoundTabs rounds={rounds} value={round} onChange={setRoundPick} /> : null}
+          menu={manage && <div className="flex items-center gap-1 pe-1 [&>button]:min-h-11 [&>button]:min-w-11"><LifecycleActions project={project} rounds={rounds} tasks={tasks} menuItems={<>
+            <MenuItem onSelect={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</MenuItem>
+            <MenuItem onSelect={() => setEditing(true)}><Settings /> {t('projects.settings')}</MenuItem>
+          </>} /></div>}
+          banner={<><StallBanner project={project} canRun={manage} /><SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} /></>} />
+        <ProjectDialog open={editing} onOpenChange={setEditing} project={project} />
+        <StructureDialog open={structure} onOpenChange={setStructure} projectId={id} />
+      </>
+    )
+  }
+
   return (
-    <div className="flex flex-col wide:h-full">
+    <div className="flex h-full flex-col">
       <div className="px-3 pb-3 pt-5 sm:px-8">
         <nav aria-label={t('projects.title')} className="mb-2.5 flex items-center gap-1.5 text-[13px] text-muted">
           <Link to="/projects" className="inline-flex items-center gap-1 text-info hover:underline">
@@ -150,7 +169,7 @@ export function ProjectPage() {
       <StallBanner project={project} canRun={manage} />
       <SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} />
 
-      <div className="wide:min-h-0 wide:flex-1">
+      <div className="min-h-0 flex-1">
         {view === 'board'
           ? <Board columns={columns} tasks={visible} onAdd={(col) => setNewTask({ projectId: id, status: col.status, columnId: col.id, phaseId: phase || null })} />
           : <TaskTable tasks={visible} project={project} phases={phases} />}

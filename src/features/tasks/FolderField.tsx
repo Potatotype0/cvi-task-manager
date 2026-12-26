@@ -293,7 +293,7 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
               </button>
             ))}
           </div>
-          <div className="scrollbar-thin h-[max(220px,40dvh)] overflow-y-auto rounded-lg border sm:h-[340px] border-border">
+          <div className="scrollbar-thin h-[max(220px,40dvh)] overflow-y-auto rounded-lg border md:h-[340px] border-border">
             {searching ? (
               results.isLoading ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
               : results.error ? <p className="p-4 text-sm text-accent-ink">{t('folder.loadFailed')}</p>
@@ -460,8 +460,8 @@ function FileRow({ file, checked, onToggle, sub, marked = false }: { file: Pclou
         </span>
       ) : <span dir="ltr" className={cn('bidi flex-1 truncate text-start', checked ? 'text-fg' : 'text-muted')}>{file.name}</span>}
       <FileBadge ext={file.ext} />
-      <span dir="ltr" className="hidden w-16 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(file.size)}</span>
-      <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{shortDate(file.modified)}</span>
+      <span dir="ltr" className="hidden w-16 shrink-0 text-end font-num text-[11.5px] text-subtle md:block">{fileSize(file.size)}</span>
+      <span dir="ltr" className="hidden w-[74px] shrink-0 text-end font-num text-[11.5px] text-subtle md:block">{shortDate(file.modified)}</span>
     </Row>
   )
 }
@@ -495,12 +495,12 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
           <li key={f.file_id} className="flex flex-wrap items-center gap-x-2.5 border-b border-border/70 px-3 py-2 last:border-0">
             <Icon className={cn('size-4 shrink-0', isDrawing(kind) ? 'text-fg' : 'text-subtle')} />
             <div className="min-w-0 flex-1">
-              <div dir="ltr" className="line-clamp-2 break-words text-start text-sm font-medium sm:line-clamp-1 sm:break-all">{f.name}</div>
+              <div dir="ltr" className="line-clamp-2 break-words text-start text-sm font-medium md:line-clamp-1 md:break-all">{f.name}</div>
               <div dir="ltr" className="truncate text-start font-mono text-[11px] text-subtle" title={f.path}>{f.path}</div>
             </div>
             <FileBadge ext={f.ext} />
-            <span dir="ltr" className="hidden w-14 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(f.size)}</span>
-            <div className="flex basis-full items-center justify-end gap-1.5 sm:basis-auto sm:gap-2.5 [&>button]:size-10 sm:[&>button]:size-8">
+            <span dir="ltr" className="hidden w-14 shrink-0 text-end font-num text-[11.5px] text-subtle md:block">{fileSize(f.size)}</span>
+            <div className="flex basis-full flex-wrap items-center justify-end gap-1.5 md:basis-auto md:gap-2.5 [&>button]:size-10 md:[&>button]:size-8">
             {onMarkup && isPicture(f.ext) && <MarkButton onClick={() => onMarkup(f)} className="shrink-0" />}
             <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')}
               onClick={() => navigator.clipboard.writeText(f.path).then(() => toast.success(t('folder.pathCopied')))}

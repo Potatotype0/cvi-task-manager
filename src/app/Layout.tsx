@@ -1,4 +1,4 @@
-import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, Menu as MenuIcon, Moon, Plus, Sun, Users, X, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, CheckCheck, Briefcase, EyeOff, Camera, ImageOff, UserRound } from 'lucide-react'
+import { Building2, ChevronsLeft, ChevronsRight, CircleCheck, Languages, LogOut, ListChecks, Menu as MenuIcon, Moon, Plus, Sun, Users, Archive, Trash2, Sunrise, CalendarRange, Ellipsis, ChevronDown, CheckCheck, Briefcase, EyeOff, Camera, ImageOff, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isManagerRole } from '@/lib/permissions'
@@ -11,7 +11,8 @@ import { applyTheme, useAuth, useMe } from '@/features/auth/AuthProvider'
 import { saveMySettings } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useTasks } from '@/features/tasks/api'
-import { TaskPanelHost } from '@/features/tasks/TaskPanel'
+import { besideList } from '@/features/phone/logic'
+import { TaskPanel, TaskPanelHost, useTaskPanel } from '@/features/tasks/TaskPanel'
 import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { FreeButton } from '@/features/people/FreeButton'
 import { ImageViewer } from '@/components/ImageViewer'
@@ -31,6 +32,7 @@ import { onOpenNewTask } from '@/features/tasks/newTaskBus'
 import type { NewTaskDefaults } from '@/features/tasks/NewTaskDialog'
 import { isPastDue } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
+import { useFold } from '@/lib/viewport'
 
 const COLLAPSE_KEY = 'cvi-sidebar-collapsed'
 
@@ -42,7 +44,6 @@ export function Layout() {
   const { t, locale } = useT()
   const { data: projects = [] } = useProjects()
   const { data: tasks = [] } = useTasks()
-  const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') } catch { /* private mode */ } }, [collapsed])
@@ -91,15 +92,12 @@ export function Layout() {
   const draftCount = drafts.length
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
+  const { openId: openTask } = useTaskPanel()
+  const fold = useFold()
+  const beside = fold && !!openTask && besideList(pathname)
   // Every page opens at its top, not where the last one was scrolled to.
   const main = useRef<HTMLElement>(null)
   useEffect(() => { main.current?.scrollTo(0, 0) }, [pathname])
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
   // The things people use every day.
   const links = [
     ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, tone: 'info' as const, hint: t('daily.toApprove') }] : []),
@@ -119,13 +117,10 @@ export function Layout() {
     ...(me.role === 'admin' ? [{ to: '/people', label: t('nav.people'), icon: <Users /> }] : []),
   ]
 
-  // Phone tab bar: today (managers), my tasks, projects, finished.
-  const tabs = [
-    ...(isMgr ? [{ to: '/daily', label: t('nav.daily'), icon: <Sunrise />, count: toApprove, end: false }] : []),
-    { to: '/my', label: t('nav.myTasks'), icon: <CircleCheck />, count: lateCount, end: true },
-    { to: '/projects', label: t('nav.projects'), icon: <Building2 />, count: 0, end: false },
-    { to: '/done', label: t('nav.done'), icon: <CheckCheck />, count: 0, end: false },
-  ]
+  // Phone: now (what needs me), all tasks, a new task, projects, the rest.
+  const nowTo = isMgr ? '/daily' : '/my'
+  const at = (...paths: string[]) => paths.some((x) => pathname === x || pathname.startsWith(`${x}/`))
+  const onProject = /^\/projects\/([^/]+)/.exec(pathname)?.[1]
   const inMore = moreLinks.some((l) => pathname.startsWith(l.to))
 
   const navItem = (isActive: boolean, collapsed: boolean) => cn(
@@ -134,14 +129,13 @@ export function Layout() {
     collapsed && 'justify-center px-0',
   )
 
-  // The phone menu always shows labels; only the desktop sidebar collapses.
   const renderSidebar = (collapsed: boolean) => (
     <div className="flex h-full flex-col gap-4">
       <div className={cn('flex items-center justify-between gap-2.5 px-2 pt-1', collapsed && 'justify-center px-0')}>
         <img src={logo} alt="CVI Arch" className={cn('w-auto dark:invert', collapsed ? 'h-4' : 'h-[18px]')} />
         {!collapsed && <span className="text-[13px] text-muted">{t('app.short')}</span>}
       </div>
-      <button onClick={() => { setOpen(false); setNewTask(true) }} title={collapsed ? t('task.new') : undefined}
+      <button onClick={() => setNewTask(true)} title={collapsed ? t('task.new') : undefined}
         className={cn('press flex h-11 shrink-0 items-center gap-2 rounded-md bg-fg px-3 text-sm font-medium text-bg hover:bg-fg/85 [&_svg]:size-4', collapsed && 'justify-center px-0')}>
         <Plus />
         {!collapsed && <><span className="flex-1 text-start">{t('task.new')}</span><span dir="ltr" className="hidden font-num text-[11px] opacity-70 md:inline">N</span></>}
@@ -149,7 +143,7 @@ export function Layout() {
 
       <nav className="flex flex-col gap-1">
         {links.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} onClick={() => setOpen(false)} title={collapsed ? l.label : undefined}
+          <NavLink key={l.to} to={l.to} end={l.end} title={collapsed ? l.label : undefined}
             className={({ isActive }) => navItem(isActive, collapsed)}>
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
@@ -165,7 +159,7 @@ export function Layout() {
           {!collapsed && <><span className="flex-1 text-start">{t('common.more')}</span><ChevronDown className={cn('!size-4 transition-transform', moreOpen && 'rotate-180')} /></>}
         </button>
         {(moreOpen || inMore) && moreLinks.map((l) => (
-          <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} title={collapsed ? l.label : undefined}
+          <NavLink key={l.to} to={l.to} title={collapsed ? l.label : undefined}
             className={({ isActive }) => cn(navItem(isActive, collapsed), !collapsed && 'ps-4 text-[13px] md:h-8')}>
             {l.icon}
             {!collapsed && <span className="flex-1">{l.label}</span>}
@@ -179,7 +173,7 @@ export function Layout() {
           {!collapsed && <div className="px-2.5 pb-1 text-xs text-muted">{t('nav.pinned')}</div>}
           <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto">
             {pinned.map((p) => (
-              <NavLink key={p.id} to={`/projects/${p.id}`} onClick={() => setOpen(false)} title={p.name}
+              <NavLink key={p.id} to={`/projects/${p.id}`} title={p.name}
                 className={({ isActive }) => cn('flex h-10 shrink-0 items-center gap-2 rounded-md px-2.5 text-[13px] hover:bg-black/[.04] md:h-8 dark:hover:bg-white/[.06]', isActive && 'bg-black/[.07] font-medium dark:bg-white/[.10]', collapsed && 'justify-center px-0')}>
                 {collapsed
                   ? <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: projectTint(p.id) }} />
@@ -190,7 +184,7 @@ export function Layout() {
               </NavLink>
             ))}
             {!collapsed && isMgr && (
-              <NavLink to="/projects?scope=all" onClick={() => setOpen(false)} className="flex h-8 items-center px-2.5 text-[12px] text-info hover:underline">
+              <NavLink to="/projects?scope=all" className="flex h-8 items-center px-2.5 text-[12px] text-info hover:underline">
                 {t('nav.allProjects')}
               </NavLink>
             )}
@@ -239,37 +233,25 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phone: top bar (thin when the phone is turned sideways) */}
-        <header className="flex h-14 shrink-0 items-center [@media(max-height:479px)]:h-11 justify-between border-b border-border bg-surface px-4 md:hidden">
-          <img src={logo} alt="CVI Arch" className="h-5 w-auto dark:invert" />
-          <span className="flex-1" />
-          <NotifyButton variant="icon" />
-        </header>
-
         <OfflineBadge />
         <PushBar />
         {isMgr && <StorageBar />}
-        <main ref={main} className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-          <Outlet />
-        </main>
+        <div className="flex min-h-0 flex-1">
+          <main ref={main} className={cn('scrollbar-thin min-h-0 min-w-0 overflow-auto', beside ? 'w-[300px] shrink-0 border-e border-border' : 'flex-1')}>
+            <Outlet />
+          </main>
+          {/* An open folding phone: the task stands beside its list. */}
+          {beside && <div className="min-h-0 min-w-0 flex-1"><TaskPanel key={openTask} id={openTask} pane /></div>}
+        </div>
         {/* Phone: the places used all day, a big + for a new task, and the rest of the menu. */}
-        {/* The menu rises from the tab bar, by the thumb that opened it. */}
-        {open && <div aria-hidden onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-black/30 md:hidden" />}
-        <nav aria-label={t('nav.menu')} className="relative z-40 grid shrink-0 grid-flow-col auto-cols-fr items-stretch border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
-          {open && (
-            <div className="scrollbar-thin absolute inset-x-0 bottom-full max-h-[calc(100dvh-140px)] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border bg-side p-4 shadow-[0_-12px_32px_rgba(0,0,0,.14)] animate-in slide-in-from-bottom-4 fade-in-0 motion-reduce:animate-none [@media(max-height:479px)]:max-h-[calc(100dvh-60px)]">
-              {renderSidebar(false)}
-            </div>
-          )}
-          {tabs.slice(0, 2).map((l) => <TabLink key={l.to} {...l} onNavigate={() => setOpen(false)} />)}
-          <button onClick={() => { setOpen(false); setNewDefaults({}); setNewTask(true) }} aria-label={t('task.new')} className="press grid place-items-center">
-            <span className="grid size-11 place-items-center rounded-full bg-fg text-bg shadow-md"><Plus className="size-5" /></span>
+        <nav aria-label={t('nav.menu')} className="relative z-40 grid shrink-0 grid-cols-5 items-stretch border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+          <TabLink to={nowTo} on={at(nowTo)} label={t('phone.now')} icon={<NowIcon />} count={isMgr ? toApprove : lateCount} />
+          <TabLink to="/tasks" on={at('/tasks', '/done') || (isMgr && at('/my'))} label={t('phone.tasks')} icon={<ListChecks />} count={isMgr ? lateCount : 0} />
+          <button type="button" onClick={() => { setNewDefaults(onProject ? { projectId: onProject } : {}); setNewTask(true) }} aria-label={t('task.new')} className="press grid place-items-center">
+            <span className="grid size-[52px] place-items-center rounded-[14px] bg-fg text-bg [@media(max-height:479px)]:size-10"><Plus className="size-6" strokeWidth={2.4} /></span>
           </button>
-          {tabs.slice(2).map((l) => <TabLink key={l.to} {...l} onNavigate={() => setOpen(false)} />)}
-          <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('nav.menu')}
-            className={cn('press flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] text-muted [&_svg]:size-5 [@media(max-height:479px)]:min-h-11', open && 'text-fg')}>
-            {open ? <X /> : <MenuIcon />}<span>{t('common.more')}</span>
-          </button>
+          <TabLink to="/projects" on={at('/projects')} label={t('nav.projects')} icon={<Building2 />} count={0} />
+          <TabLink to="/more" on={at('/more', '/weekly', '/companies', '/drafts', '/archive', '/trash', '/people')} label={t('common.more')} icon={<MenuIcon />} count={0} />
         </nav>
       </div>
       <TaskPanelHost />
@@ -296,15 +278,18 @@ function StorageBar() {
   )
 }
 
-function TabLink({ to, label, icon, count, end, onNavigate }: { to: string; label: string; icon: React.ReactNode; count: number; end: boolean; onNavigate: () => void }) {
+function TabLink({ to, label, icon, count, on }: { to: string; label: string; icon: React.ReactNode; count: number; on: boolean }) {
   return (
-    <NavLink to={to} end={end} onClick={onNavigate}
-      className={({ isActive }) => cn('press relative flex min-h-14 min-w-0 flex-col [@media(max-height:479px)]:min-h-11 items-center justify-center gap-0.5 text-[11px] text-muted [&_svg]:size-5', isActive && 'font-semibold text-fg')}>
+    <NavLink to={to} aria-current={on ? 'page' : undefined}
+      className={cn('press relative flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 text-xs [&_svg]:size-[23px] [@media(max-height:479px)]:min-h-12 [@media(max-height:479px)]:gap-0', on ? 'font-bold text-fg [&_svg]:stroke-[2.3]' : 'font-medium text-muted')}>
       <span className="relative">
         {icon}
-        {count > 0 && <span className="absolute -top-1 start-3 min-w-4 rounded-full bg-accent px-1 text-center font-num text-[10px] leading-4 text-white">{count}</span>}
+        {count > 0 && <span className="absolute -top-1.5 start-3.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-[18px] text-white tabular-nums">{count}</span>}
       </span>
       <span className="max-w-full truncate px-0.5">{label}</span>
     </NavLink>
   )
 }
+
+/** The level mark of a section drawing: here, now. */
+const NowIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 13h18" /><path d="M12 13L8 7h8z" /></svg>

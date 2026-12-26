@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
-import { PHONE } from '@/lib/viewport'
+import { usePhone } from '@/lib/viewport'
+import { PhoneProjects } from '@/features/phone/PhoneProjects'
 import { cn } from '@/lib/cn'
 import { canCreateProject } from '@/lib/permissions'
 import type { Project, ProjectStatus } from '@/lib/types'
@@ -32,8 +33,8 @@ export function ProjectsPage() {
   const { byId } = usePeople()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const wide = typeof window !== 'undefined' && !window.matchMedia(PHONE).matches
-  const view = (params.get('view') ?? (wide ? 'table' : 'board')) as 'table' | 'board'
+  const phone = usePhone()
+  const view = (params.get('view') ?? 'table') as 'table' | 'board'
   const filter = (params.get('status') ?? 'all') as Filter
   const setParam = (k: string, v: string) => setParams((p) => { p.set(k, v); return p }, { replace: true })
 
@@ -83,6 +84,19 @@ export function ProjectsPage() {
       {isStalled ? t('projects.stalledShort') : t(`projectStatus.${p.status}`)}
     </span>
   )
+
+  if (phone) {
+    return (
+      <>
+        <PhoneProjects rows={list.map(shape)} q={q} onQ={setQ} mgr={mgr} scope={scope} onScope={(v) => setParam('scope', v)}
+          allCount={(projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed'))).length}
+          filters={filters} filter={filter} onFilter={(f) => setParam('status', f)} urgent={urgent} onUrgent={() => setParam('sort', urgent ? '' : 'urgent')}
+          archived={showArchived} onArchived={setShowArchived} onCreate={canCreateProject(me) ? () => setCreating(true) : undefined}
+          empty={isLoading ? <Skeleton className="h-40" /> : <p className="text-[15px] leading-7 text-muted">{qs || filter !== 'all' ? t('projects.noneInFilter') : scope === 'mine' ? t('projects.noneMine') : t('projects.empty')}</p>} />
+        <ProjectDialog open={creating} onOpenChange={setCreating} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+      </>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-[18px] px-3 py-6 sm:px-8">
