@@ -21,6 +21,7 @@ import { useAttachments, useSignedUrls } from '@/features/tasks/api'
 import { useTaskPcloudFiles } from '@/features/tasks/pcloudFilesApi'
 import { useDeliverables } from '@/features/tasks/workApi'
 import i18n, { useT } from '@/i18n'
+import { openFetched } from '@/lib/viewport'
 import { cn } from '@/lib/cn'
 import { TIME_ZONE } from '@/lib/dates'
 import { downloadLink } from '@/lib/pcloud'
@@ -45,13 +46,16 @@ async function openRef(ref: FileRef) {
   try {
     if (ref.kind === 'attachment') {
       if (!ref.path) return
-      const { data } = await supabase.storage.from(FILES_BUCKET).createSignedUrl(ref.path, 3600)
-      if (!data?.signedUrl) return
-      if (/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(ref.name)) openImages([{ url: data.signedUrl, name: ref.name }])
-      else window.open(data.signedUrl, '_blank', 'noopener')
+      const path = ref.path
+      const signed = async () => {
+        const { data } = await supabase.storage.from(FILES_BUCKET).createSignedUrl(path, 3600)
+        if (!data?.signedUrl) throw new Error('no link')
+        return data.signedUrl
+      }
+      if (/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(ref.name)) openImages([{ url: await signed(), name: ref.name }])
+      else await openFetched(signed)
     } else {
-      const { url } = await downloadLink(Number(ref.id))
-      window.open(url, '_blank', 'noopener')
+      await openFetched(async () => (await downloadLink(Number(ref.id))).url, true)
     }
   } catch { toast.error(i18n.t('folder.downloadFailed')) }
 }
@@ -239,24 +243,24 @@ function Message({ m, task, mine, grouped, flash, parent, urls, locale, onReply,
           {reactions.map(([emoji, users]) => (
             <button key={emoji} type="button" onClick={() => react.mutate({ commentId: m.id, emoji, mine: users.includes(me.id) })}
               title={users.map((u) => byId.get(u)?.full_name).join('، ')}
-              className={cn('rounded-full border px-1.5 text-xs', users.includes(me.id) ? 'border-fg bg-sand' : 'border-line bg-surface')}>
+              className={cn('rounded-full border px-1.5 text-xs [@media(pointer:coarse)]:min-h-8 [@media(pointer:coarse)]:px-2.5', users.includes(me.id) ? 'border-fg bg-sand' : 'border-line bg-surface')}>
               {emoji} {users.length}
             </button>
           ))}
           {!m.deleted_at && (
             <span className="flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
               <Popover className="flex w-auto gap-1 p-1" trigger={
-                <button type="button" aria-label={t('chat.react')} className="rounded p-1 text-muted hover:bg-raised hover:text-fg"><SmilePlus className="size-3.5" /></button>}>
+                <button type="button" aria-label={t('chat.react')} className="tap rounded p-1 text-muted hover:bg-raised hover:text-fg"><SmilePlus className="size-3.5" /></button>}>
                 {EMOJIS.map((e) => (
                   <button key={e} type="button" className="rounded p-1 text-lg hover:bg-raised"
                     onClick={() => react.mutate({ commentId: m.id, emoji: e, mine: !!m.comment_reactions?.some((r) => r.emoji === e && r.user_id === me.id) })}>{e}</button>
                 ))}
               </Popover>
               <button type="button" onClick={onReply} aria-label={t('task.reply')} title={t('task.reply')}
-                className="rounded p-1 text-muted hover:bg-raised hover:text-fg"><CornerUpLeft className="size-3.5 rtl:-scale-x-100" /></button>
+                className="tap rounded p-1 text-muted hover:bg-raised hover:text-fg"><CornerUpLeft className="size-3.5 rtl:-scale-x-100" /></button>
               {mine && (
                 <button type="button" onClick={() => { if (confirm(t('chat.deleteConfirm'))) remove.mutate(m.id) }} aria-label={t('chat.delete')} title={t('chat.delete')}
-                  className="rounded p-1 text-muted hover:bg-raised hover:text-accent-ink"><Trash2 className="size-3.5" /></button>
+                  className="tap rounded p-1 text-muted hover:bg-raised hover:text-accent-ink"><Trash2 className="size-3.5" /></button>
               )}
             </span>
           )}
@@ -394,7 +398,8 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
           ))}
         </div>
       )}
-      <div className="relative flex items-end gap-1 rounded-2xl border border-line bg-surface px-1.5 py-1 focus-within:border-fg">
+      {/* Phone: the text has the whole width, the buttons sit under it. */}
+      <div className="relative flex flex-wrap items-end gap-1 rounded-2xl border border-line bg-surface px-1.5 py-1 focus-within:border-fg">
         <div className="flex shrink-0 items-center">
           <button type="button" onClick={() => pick.current?.click()} aria-label={t('chat.addPicture')} title={t('chat.addPicture')}
             className="press grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-fg"><ImagePlus className="size-[18px]" /></button>
@@ -420,9 +425,9 @@ function Composer({ task, replyTo, onCancelReply, pending, setPending, onSent }:
             // A computer: Enter sends, Shift+Enter starts a new line. A phone: Enter is a new line; the button sends.
             if (e.key === 'Enter' && !e.shiftKey && !coarse) { e.preventDefault(); submit() }
           }}
-          className="bidi max-h-[180px] min-h-[36px] flex-1 resize-none bg-transparent px-1.5 py-2 text-sm outline-none" />
+          className="bidi order-first max-h-[180px] min-h-[36px] basis-full resize-none bg-transparent px-1.5 py-2 text-sm outline-none sm:order-none sm:flex-1 sm:basis-0" />
         <button type="button" onClick={submit} disabled={!canSend} aria-label={t('task.send')} title={t('task.send')}
-          className="press grid size-9 shrink-0 place-items-center rounded-full bg-fg text-bg disabled:opacity-30">
+          className="press ms-auto grid size-10 shrink-0 place-items-center rounded-full bg-fg text-bg disabled:opacity-30 sm:ms-0 sm:size-9">
           {send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4 rtl:-scale-x-100" />}
         </button>
         {suggestions.length > 0 && (

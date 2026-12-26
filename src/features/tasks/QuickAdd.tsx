@@ -181,7 +181,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
             className="press hidden size-11 shrink-0 items-center justify-center rounded-xl bg-sand hover:bg-line sm:flex"><Plus className="size-5" /></button>
           <label className="min-w-0 flex-1">
             <span className="sr-only">{t('quick.label')}</span>
-            <input ref={input} value={text} dir="auto"
+            <input ref={input} value={text} dir={text ? 'auto' : undefined}
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); if (!e.target.value) setSpoken(false) }}
               onSelect={(e) => setCaret((e.target as HTMLInputElement).selectionStart ?? 0)}
               onPaste={(e) => {

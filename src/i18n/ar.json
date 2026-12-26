@@ -40,6 +40,7 @@
     "notConfigured": "التطبيق غير متصل بقاعدة البيانات بعد. أضف VITE_SUPABASE_URL و VITE_SUPABASE_KEY."
   },
   "common": {
+    "noTasks": "لا توجد مهام هنا.",
     "save": "حفظ",
     "cancel": "إلغاء",
     "create": "إنشاء",
@@ -217,6 +218,7 @@
     "noneMine": "لا مشاريع تديرها أو ثبّتها. اضغط «الكل»."
   },
   "task": {
+    "details": "التفاصيل",
     "new": "مهمة جديدة",
     "title": "العنوان",
     "titlePlaceholder": "ما المطلوب إنجازه؟",

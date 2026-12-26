@@ -1,5 +1,5 @@
 import {
-  closestCorners, DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors,
+  closestCorners, DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragOverEvent, type DragStartEvent,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -7,10 +7,15 @@ import { CSS } from '@dnd-kit/utilities'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { STATUS_ICON } from '@/components/ui/bits'
+import { useMe } from '@/features/auth/AuthProvider'
 import { useT } from '@/i18n'
-import type { BoardColumn, Task } from '@/lib/types'
+import { cn } from '@/lib/cn'
+import { canManageTask } from '@/lib/permissions'
+import { assigneeIds, type BoardColumn, type Task } from '@/lib/types'
+import { useNarrow } from '@/lib/viewport'
 import { useUpdateTask } from './api'
 import { useTaskPanel } from './TaskPanel'
+import { StatusPicker } from './pickers'
 import { TaskCard } from './TaskRow'
 
 type Lanes = Record<string, Task[]>
@@ -20,6 +25,7 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
   const { pick } = useT()
   const panel = useTaskPanel()
   const update = useUpdateTask()
+  const narrow = useNarrow()
   const coreByStatus = useMemo(() => new Map(columns.filter((c) => c.is_core).map((c) => [c.status, c.id])), [columns])
 
   const build = (): Lanes => {
@@ -36,8 +42,9 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
   useEffect(() => { if (!active) setLanes(build()) }, [tasks, columns]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+    // A mouse drags at once; a finger must hold first, so moving it scrolls the list as people expect.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   const laneOf = (id: string) => (id in lanes ? id : Object.keys(lanes).find((k) => lanes[k].some((t) => t.id === id)))
@@ -81,6 +88,8 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
     }
   }
 
+  if (narrow) return <PhoneBoard columns={columns} lanes={lanes} onOpen={panel.open} onAdd={onAdd} />
+
   return (
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd}
       onDragCancel={() => { setActive(null); setLanes(build()) }}>
@@ -94,6 +103,50 @@ export function Board({ columns, tasks, onAdd }: { columns: BoardColumn[]; tasks
   )
 }
 
+/**
+ * Phone: one status at a time, chosen from the tabs, and the page scrolls as a whole. No dragging:
+ * the status button on each card moves it.
+ */
+function PhoneBoard({ columns, lanes, onOpen, onAdd }: { columns: BoardColumn[]; lanes: Lanes; onOpen: (id: string) => void; onAdd: (col: BoardColumn) => void }) {
+  const { t, pick } = useT()
+  const me = useMe()
+  const update = useUpdateTask()
+  const [chosen, setChosen] = useState<string | null>(null)
+  // Opens on work under way, or else on the first status that has tasks.
+  const has = (c: BoardColumn) => (lanes[c.id]?.length ?? 0) > 0
+  const col = columns.find((c) => c.id === chosen) ?? columns.find((c) => c.status === 'in_progress' && has(c)) ?? columns.find(has) ?? columns[0]
+  if (!col) return null
+  const list = lanes[col.id] ?? []
+  return (
+    <div className="px-3 pb-6 sm:px-8">
+      <div role="tablist" className="scrollbar-thin sticky top-0 z-10 -mx-3 flex gap-1.5 overflow-x-auto bg-bg px-3 py-2 sm:-mx-8 sm:px-8">
+        {columns.map((c) => (
+          <button key={c.id} type="button" role="tab" aria-selected={c.id === col.id} onClick={() => setChosen(c.id)}
+            className={cn('flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px]', c.id === col.id ? 'border-fg bg-fg text-bg' : 'border-line bg-surface')}>
+            <span className="bidi">{pick(c)}</span><span className="font-num text-xs opacity-75">{lanes[c.id]?.length ?? 0}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3 pt-2">
+        {list.map((x) => (
+          <div key={x.id}>
+            <TaskCard task={x} onOpen={() => onOpen(x.id)} />
+            {(canManageTask(me, x) || assigneeIds(x).includes(me.id)) && (
+              <div className="flex items-center justify-end gap-1 px-1 pt-1 text-xs text-muted">{t('task.status')}:
+                <StatusPicker value={x.status} onChange={(status) => update.mutate({ id: x.id, patch: { status } })} />
+              </div>
+            )}
+          </div>
+        ))}
+        {!list.length && <p className="py-8 text-center text-sm text-muted">{t('common.noTasks')}</p>}
+        <button type="button" onClick={() => onAdd(col)} className="press flex h-11 items-center justify-center gap-2 rounded-[10px] border border-dashed border-line text-sm text-muted">
+          <Plus className="size-4" /> {t('task.new')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: string; tasks: Task[]; onOpen: (id: string) => void; onAdd: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id })
   return (
@@ -103,7 +156,7 @@ function Lane({ col, title, tasks, onOpen, onAdd }: { col: BoardColumn; title: s
         <span className="bidi text-[13px] font-semibold">{title}</span>
         <span className="font-num text-xs text-muted">{tasks.length}</span>
         <span className="flex-1" />
-        <button onClick={onAdd} aria-label={title} className="rounded-md p-1 text-muted hover:bg-chip hover:text-fg"><Plus className="size-4" /></button>
+        <button onClick={onAdd} aria-label={title} className="tap rounded-md p-1 text-muted hover:bg-chip hover:text-fg"><Plus className="size-4" /></button>
       </div>
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div ref={setNodeRef} className={`scrollbar-thin flex min-h-[80px] flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? 'rounded-b-xl bg-chip' : ''}`}>

@@ -9,7 +9,7 @@ import { Check, ChevronDown, Copy, FolderCheck, FolderPlus, FolderSearch, Plus, 
 import { useEffect, useState } from 'react'
 import { Avatar } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { AutoTextarea, Input } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
@@ -134,10 +134,10 @@ function StepRow({ step, canEdit, canWork, onTick, onText, onPlaces, onRemove }:
           </button>
         )}
         {edit ? (
-          <textarea value={text} rows={1} maxLength={500} dir="auto" aria-label={t('task.addItem')}
+          <AutoTextarea value={text} maxLength={500} dir="auto" aria-label={t('task.addItem')}
             onChange={(e) => setText(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.currentTarget.blur() } }}
-            className="bidi min-w-0 flex-1 resize-none rounded bg-transparent px-1 py-1 text-sm leading-6 outline-none focus:bg-surface [field-sizing:content]" />
+            className="bidi min-w-0 flex-1 rounded bg-transparent px-1 py-1 text-sm leading-6 outline-none focus:bg-surface" />
         ) : (
           <span dir="auto" className="bidi min-w-0 flex-1 px-1 py-1 text-sm leading-6">{step.text}</span>
         )}

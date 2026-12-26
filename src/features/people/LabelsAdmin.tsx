@@ -41,7 +41,7 @@ export function TeamChips({ person }: { person: Profile }) {
         const on = links.some((x) => x.profile_id === person.id && x.label_id === l.id)
         return (
           <button key={l.id} onClick={() => toggle.mutate({ labelId: l.id, on })} aria-pressed={on}
-            className={cn('h-7 rounded-full px-2.5 text-xs', on ? 'bg-fg text-bg' : 'bg-raised text-muted')}>{pick(l)}</button>
+            className={cn('h-10 rounded-full px-3.5 text-xs md:h-7 md:px-2.5', on ? 'bg-fg text-bg' : 'bg-raised text-muted')}>{pick(l)}</button>
         )
       })}
     </div>

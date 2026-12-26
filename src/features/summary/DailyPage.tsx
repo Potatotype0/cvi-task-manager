@@ -3,7 +3,7 @@
  * office; a lower manager starts on their own team). Big numbers first, then who is
  * doing what, then the lists. Large text, names before details.
  */
-import { Check, CheckCircle2, MessageCircle, Plus, Undo2 } from 'lucide-react'
+import { Check, CheckCircle2, ChevronDown, MessageCircle, Plus, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, InfoTip, PRIORITY_COLOR, Skeleton } from '@/components/ui/bits'
@@ -18,6 +18,7 @@ import { useTasks } from '@/features/tasks/api'
 import { useLabels } from '@/features/tasks/workApi'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
+import { useNarrow } from '@/lib/viewport'
 import { addDays, formatDue, isPastDue, todayISO, weekStartOf } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
 import { TaskUnread } from '@/features/comments/unread'
@@ -95,6 +96,9 @@ export function DailyPage() {
     return { days: list, grid: m }
   }, [allTasks, weekStart, now])
   const scroller = useRef<HTMLDivElement>(null)
+  const narrow = useNarrow()
+  // Phone: the person whose week is open in the list.
+  const [openPerson, setOpenPerson] = useState<string | null>(null)
   // Open on today: scroll so today's column sits just after the names.
   useEffect(() => {
     const el = scroller.current?.querySelector<HTMLElement>('[data-today]')
@@ -103,7 +107,7 @@ export function DailyPage() {
     const e = el.getBoundingClientRect(), r = box.getBoundingClientRect()
     // 362 px = the fixed name + open + late columns.
     box.scrollLeft += document.dir === 'rtl' ? e.right - (r.right - 362) : e.left - (r.left + 362)
-  }, [days.length, isLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [days.length, isLoading, narrow]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading || !s) return <div className="mx-auto max-w-3xl space-y-4 p-6"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
 
@@ -141,7 +145,7 @@ export function DailyPage() {
             <div className="flex rounded-[9px] bg-chip p-[3px]">
               {[{ id: null, label: t('summary.allOffice') }, ...teams.map((l) => ({ id: l.id, label: pick(l) }))].map((o) => (
                 <button key={o.id ?? 'all'} onClick={() => setTeam(o.id)} data-team={o.id ? teamIndex(o.id) : undefined}
-                  className={cn('team-chip h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
+                  className={cn('team-chip h-10 md:h-[30px] rounded-[7px] px-3.5 text-[13px]', team === o.id && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>{o.label}</button>
               ))}
             </div>
           )}
@@ -158,7 +162,7 @@ export function DailyPage() {
       </section>
 
       {/* The two lists a manager acts on first, right under the numbers. */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card id="daily-late" lit={focus === 'late'} title={t('daily.late')} count={s.late.length} empty={t('daily.noneLate')} alert={s.late.length > 0}>
           {/* Past the deadline: work not finished first (red), work already handed in and waiting for approval after (blue). */}
           {[...s.late].sort((a, b) => Number(inReview.has(a.id)) - Number(inReview.has(b.id))).map((x) => (
@@ -178,7 +182,55 @@ export function DailyPage() {
           <h2 className="text-lg font-semibold">{t('daily.weekTitle')}</h2>
           <InfoTip text={t('daily.weekHint')} />
         </div>
-        {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : (
+        {people.length === 0 ? <p className="text-muted">{t('daily.noPeople')}</p> : narrow ? (
+          // Phone: the names, how many tasks are open and late, and a tap shows the person's coming days.
+          <ul className="overflow-hidden rounded-xl border border-border">
+            {people.map((p) => {
+              const idle = p.asked || p.open === 0
+              const isOpen = openPerson === p.profile_id
+              const row = grid.get(p.profile_id)
+              // Each task once, on its deadline day.
+              const work = row ? days.flatMap((d, i) => row[i].filter((x) => x.kind === 'single' || x.kind === 'end').map((x) => ({ ...x, day: d }))) : []
+              return (
+                <li key={p.profile_id} data-team={teamOf(p.profile_id)} className={cn('team-edge border-b border-border/70 last:border-0', idle && 'bg-info-soft', focus === 'free' && !idle && 'opacity-35')}>
+                  <div className="flex items-center gap-2 pe-2">
+                    <button type="button" onClick={() => setOpenPerson(isOpen ? null : p.profile_id)} aria-expanded={isOpen} disabled={!work.length}
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-start">
+                      <Avatar person={byId.get(p.profile_id)} size={32} />
+                      <span className="flex min-w-0 flex-1 flex-col leading-snug">
+                        <span className="truncate text-sm font-medium">{name(p.profile_id)}</span>
+                        <span className="text-xs text-muted">
+                          {p.asked ? <span className="text-info">{t('daily.asked')}</span> : p.open === 0 ? <span className="text-info">{t('daily.noTasks')}</span>
+                            : <>{t('daily.open')} <b className="font-num font-semibold text-fg">{p.open}</b></>}
+                          {p.late > 0 && <span className="font-medium text-accent-ink"> · {t('daily.late')} <b className="font-num">{p.late}</b></span>}
+                        </span>
+                      </span>
+                      {work.length > 0 && <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', isOpen && 'rotate-180')} />}
+                    </button>
+                    {idle && p.profile_id !== me.id && (
+                      <button type="button" onClick={() => openNewTask({ assignees: [p.profile_id] })}
+                        className="press flex h-10 shrink-0 items-center gap-1 rounded-md bg-fg px-3 text-xs font-medium text-bg"><Plus className="size-4" />{t('daily.giveTask')}</button>
+                    )}
+                  </div>
+                  {isOpen && (
+                    <ul className="flex flex-col gap-1 px-3 pb-3">
+                      {work.map((x) => (
+                        <li key={x.id}>
+                          <button type="button" onClick={() => panel.open(x.id)} style={{ borderInlineStartColor: PRIORITY_COLOR[x.priority] }}
+                            className={cn('flex min-h-10 w-full items-center gap-2 rounded-md border-s-[3px] px-2.5 py-1.5 text-start text-[13px]', x.late ? 'bg-accent-soft text-accent-ink' : 'bg-chip')}>
+                            <span className="bidi min-w-0 flex-1 truncate">{x.title}</span>
+                            <TaskUnread taskId={x.id} className="h-4 min-w-4 px-1 text-[10px]" />
+                            <span className="shrink-0 text-xs opacity-80">{x.day === today ? t('daily.todayShort') : dayFmt.format(new Date(`${x.day}T00:00:00Z`))} <span className="font-num">{dayNum(x.day)}/{Number(x.day.slice(5, 7))}</span></span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
           <div ref={scroller} className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
             <div className="grid w-max" style={{ gridTemplateColumns: `250px 56px 56px repeat(${days.length}, 132px)` }}>
               <span className="sticky start-0 z-20 border-b border-border bg-raised px-3.5 py-2.5 text-xs text-muted">{t('daily.person')}</span>
@@ -243,7 +295,7 @@ export function DailyPage() {
         )}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card id="daily-today" lit={focus === 'today'} title={t('daily.today')} count={dueToday.length} empty={t('daily.noneToday')}>
           {dueToday.map((x) => <Row key={x.id} onClick={() => panel.open(x.id)} who={doers(x)} what={x.title} />)}
         </Card>
@@ -300,8 +352,8 @@ function ApproveRow({ id, who, what, note, onOpen }: { id: string; who: string; 
   const busy = review.isPending
   return (
     <li className="flex flex-col gap-2 py-2.5">
-      <div className="flex items-center gap-2">
-        <button onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start hover:underline">
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={onOpen} className="flex min-w-0 basis-full flex-col items-start gap-0.5 text-start hover:underline sm:flex-1 sm:basis-0">
           <span className="bidi max-w-full truncate text-sm font-medium">{what}</span>
           <span className="text-xs text-muted">{who} · {note}</span>
         </button>
@@ -310,11 +362,11 @@ function ApproveRow({ id, who, what, note, onOpen }: { id: string; who: string; 
             <button disabled={busy} onClick={() => void undoable(t('task.approvedUndo'),
               () => review.mutateAsync({ taskId: id, decision: 'approved' }).then(() => {}),
               () => update.mutateAsync({ id, patch: { status: 'in_review' } }).then(() => {}))}
-              className="press flex h-8 shrink-0 items-center gap-1 rounded-md bg-fg px-2.5 text-xs font-medium text-bg hover:bg-fg/85 disabled:opacity-50">
+              className="press flex h-10 flex-1 items-center justify-center gap-1 rounded-md bg-fg px-2.5 sm:h-8 sm:flex-none text-xs font-medium text-bg hover:bg-fg/85 disabled:opacity-50">
               <CheckCircle2 className="size-3.5" />{t('task.approve')}
             </button>
             <button disabled={busy} onClick={() => setAsking(true)}
-              className="press flex h-8 shrink-0 items-center gap-1 rounded-md border border-line px-2.5 text-xs hover:bg-raised disabled:opacity-50">
+              className="press flex h-10 flex-1 items-center justify-center gap-1 rounded-md border sm:h-8 sm:flex-none border-line px-2.5 text-xs hover:bg-raised disabled:opacity-50">
               <Undo2 className="size-3.5 rtl:-scale-x-100" />{t('task.requestChanges')}
             </button>
           </>
@@ -329,8 +381,8 @@ function ApproveRow({ id, who, what, note, onOpen }: { id: string; who: string; 
               onClick={() => void undoable(t('task.sentBackUndo'),
                 () => review.mutateAsync({ taskId: id, decision: 'changes_requested', comment }).then(() => { setAsking(false); setComment('') }),
                 () => update.mutateAsync({ id, patch: { status: 'in_review' } }).then(() => {}))}
-              className="press h-8 rounded-md bg-fg px-3 text-xs font-medium text-bg disabled:opacity-50">{t('task.requestChanges')}</button>
-            <button onClick={() => setAsking(false)} className="h-8 px-3 text-xs text-muted hover:text-fg">{t('common.cancel')}</button>
+              className="press h-10 rounded-md bg-fg px-3 sm:h-8 text-xs font-medium text-bg disabled:opacity-50">{t('task.requestChanges')}</button>
+            <button onClick={() => setAsking(false)} className="h-10 px-3 text-xs text-muted hover:text-fg sm:h-8">{t('common.cancel')}</button>
           </div>
         </div>
       )}

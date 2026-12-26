@@ -40,8 +40,8 @@ export function CompaniesPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-4 px-3 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-xl font-semibold"><Briefcase className="size-5" /> {t('companies.title')}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex h-9 w-56 items-center gap-2 rounded-md border border-line bg-surface px-3">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+          <label className="flex h-10 w-full items-center gap-2 rounded-md border sm:w-56 md:h-9 border-line bg-surface px-3">
             <Search className="size-4 shrink-0 text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} dir="auto" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </label>
@@ -66,11 +66,11 @@ export function CompaniesPage() {
               </Link>
               {mgr && (
                 <span className="relative z-10 flex items-center gap-0.5">
-                  <button onClick={() => setEditing(c)} title={t('common.edit')} className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-fg">
+                  <button onClick={() => setEditing(c)} title={t('common.edit')} className="rounded-md p-3 text-muted hover:bg-raised hover:text-fg md:p-1.5">
                     <Pencil className="size-4" />
                   </button>
                   <button onClick={() => confirm(t('companies.confirmDelete', { name: c.name })) && del.mutate(c.id)} disabled={del.isPending}
-                    title={t('companies.delete')} className="rounded-md p-1.5 text-[#DC2626] hover:bg-[#FEE2E2]">
+                    title={t('companies.delete')} className="rounded-md p-3 text-[#DC2626] hover:bg-[#FEE2E2] md:p-1.5">
                     <Trash2 className="size-4" />
                   </button>
                 </span>

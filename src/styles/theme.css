@@ -75,6 +75,11 @@
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
+  /* No wait for a second tap, and no accidental zoom when a button is tapped twice. */
+  button, a, select, label, [role='button'] { touch-action: manipulation; }
+  /* A text box may shrink with its row (Safari and Chrome give it a fixed least width). */
+  input, select, textarea { min-width: 0; }
+  input { text-overflow: ellipsis; }
   body {
     @apply bg-bg text-fg antialiased;
     font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -89,9 +94,13 @@
   .card { @apply rounded-[12px] border border-border bg-surface; }
   .chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs; }
   .kbd { @apply rounded-md border border-line bg-surface px-1.5 py-px font-num text-[11px] font-semibold text-fg; }
+  /* A key hint means nothing without a keyboard. */
+  @media (pointer: coarse) { .kbd { display: none; } }
 }
 
 @layer utilities {
+  /* A small icon button is finger-sized on touch screens and stays small with a mouse. */
+  @media (pointer: coarse) { .tap { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; } }
   /* Mixed Arabic/English titles take their direction from their own first letter. */
   .bidi { unicode-bidi: plaintext; }
   .scrollbar-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--line)) transparent; }
@@ -175,6 +184,19 @@ input:is(:not([type]), [type='text'], [type='search'], [type='url'], [type='emai
 }
 
 /* iPhone Safari zooms into any text box under 16px; keep phones at 16px. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   input, textarea, select { font-size: 16px !important; }
+}
+
+/* Phone: messages show above the tab bar, never over its buttons. */
+@media (max-width: 767.98px), (max-height: 479.98px) {
+  [data-sonner-toaster][data-y-position='bottom'] { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* A phone turned sideways: keep clear of the camera notch. */
+.safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+/* The paper grain is blended over the whole page on every scroll: too heavy for phones, and unseen there. */
+@media (pointer: coarse) {
+  :root:not(.dark) body::after { display: none; }
 }

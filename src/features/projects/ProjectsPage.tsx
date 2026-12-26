@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
+import { PHONE } from '@/lib/viewport'
 import { cn } from '@/lib/cn'
 import { canCreateProject } from '@/lib/permissions'
 import type { Project, ProjectStatus } from '@/lib/types'
@@ -31,7 +32,7 @@ export function ProjectsPage() {
   const { byId } = usePeople()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
+  const wide = typeof window !== 'undefined' && !window.matchMedia(PHONE).matches
   const view = (params.get('view') ?? (wide ? 'table' : 'board')) as 'table' | 'board'
   const filter = (params.get('status') ?? 'all') as Filter
   const setParam = (k: string, v: string) => setParams((p) => { p.set(k, v); return p }, { replace: true })
@@ -87,8 +88,8 @@ export function ProjectsPage() {
     <div className="mx-auto max-w-[1400px] space-y-[18px] px-3 py-6 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-1.5 text-[22px] font-semibold">{t('projects.title')} <InfoTip text={t('projects.stalledHint')} /></h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex h-9 w-56 items-center gap-2 rounded-md border border-line bg-surface px-3">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+          <label className="flex h-10 w-full items-center gap-2 rounded-md border sm:w-56 md:h-9 border-line bg-surface px-3">
             <Search className="size-4 shrink-0 text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('projects.search')} dir="auto"
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" onKeyDown={(e) => e.key === 'Escape' && setQ('')} />
@@ -97,20 +98,20 @@ export function ProjectsPage() {
             <div role="tablist" className="flex rounded-[9px] bg-chip p-[3px]">
               {(['mine', 'all'] as const).map((v) => (
                 <button key={v} role="tab" aria-selected={scope === v} onClick={() => setParam('scope', v)}
-                  className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', scope === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                  className={cn('h-10 md:h-[30px] rounded-[7px] px-3.5 text-[13px]', scope === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                   {t(`projects.${v}`)}
                 </button>
               ))}
             </div>
           )}
-          <label className="flex items-center gap-2 text-[13px] text-muted">
+          <label className="flex items-center gap-2 min-h-10 text-[13px] text-muted md:min-h-0">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-[hsl(var(--fg))]" />
             {t('projects.showArchived')}
           </label>
           <div role="tablist" aria-label={t('projects.viewAs')} className="flex rounded-[9px] bg-chip p-[3px]">
             {(['table', 'board'] as const).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => setParam('view', v)}
-                className={cn('h-[30px] rounded-[7px] px-3.5 text-[13px]', view === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('h-10 md:h-[30px] rounded-[7px] px-3.5 text-[13px]', view === v && 'bg-surface font-medium shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {t(v === 'table' ? 'projects.table' : 'projects.board')}
               </button>
             ))}
@@ -122,7 +123,7 @@ export function ProjectsPage() {
       <div className="flex flex-wrap gap-1.5">
         {filters.map((f) => (
           <button key={f} onClick={() => setParam('status', f)}
-            className={cn('h-8 rounded-full border px-3 text-[13px]', filter === f ? 'border-fg bg-fg text-bg' : 'border-line bg-surface hover:bg-raised')}>
+            className={cn('h-9 rounded-full border px-3 text-[13px] md:h-8', filter === f ? 'border-fg bg-fg text-bg' : 'border-line bg-surface hover:bg-raised')}>
             {f === 'all' ? t('projects.allStatuses') : t(`projectStatus.${f}`)} <span className="font-num">{count(f)}</span>
           </button>
         ))}
@@ -154,7 +155,7 @@ export function ProjectsPage() {
                 <span className="flex items-center gap-1.5">
                   {mgr && (
                     <button onClick={(e) => { e.preventDefault(); togglePin(p.id) }} aria-pressed={pins.includes(p.id)}
-                      title={pins.includes(p.id) ? t('nav.unpin') : t('nav.pin')} className="text-subtle hover:text-fg">
+                      title={pins.includes(p.id) ? t('nav.unpin') : t('nav.pin')} className="tap text-subtle hover:text-fg">
                       <Star className={cn('size-3.5', pins.includes(p.id) && 'fill-fg text-fg')} />
                     </button>
                   )}

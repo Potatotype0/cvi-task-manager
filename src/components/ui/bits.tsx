@@ -165,14 +165,14 @@ export function InfoTip({ text, className }: { text: ReactNode; className?: stri
     <span className={cn('group relative inline-flex align-middle', className)}>
       <button type="button" aria-label={t('common.info')}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLButtonElement).focus() }}
-        className="grid size-5 place-items-center rounded-full text-subtle outline-none hover:text-fg focus-visible:text-fg">
+        className="relative grid size-5 place-items-center rounded-full text-subtle after:absolute after:-inset-3 md:after:hidden outline-none hover:text-fg focus-visible:text-fg">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.8" />
           <path d="M12 10.5v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="7.3" r="1.2" fill="currentColor" />
         </svg>
       </button>
       <span role="tooltip"
-        className="pointer-events-none invisible absolute start-1/2 top-full z-50 mt-1.5 w-max max-w-[260px] -translate-x-1/2 rounded-md bg-fg px-3 py-2 text-xs font-normal leading-5 text-bg opacity-0 shadow-pop transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 rtl:translate-x-1/2">
+        className="pointer-events-none invisible fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-md md:absolute md:inset-x-auto md:bottom-auto md:start-1/2 md:top-full md:mx-0 md:mt-1.5 md:w-max md:max-w-[260px] md:-translate-x-1/2 bg-fg px-3 py-2 text-xs font-normal leading-5 text-bg opacity-0 shadow-pop transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 md:rtl:translate-x-1/2">
         {text}
       </span>
     </span>

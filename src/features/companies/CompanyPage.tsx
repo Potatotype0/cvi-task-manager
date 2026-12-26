@@ -76,7 +76,7 @@ export function CompanyPage() {
           <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['active', 'done'] as const).map((s) => (
               <button key={s} onClick={() => setParams((p) => { if (s === 'active') p.delete('show'); else p.set('show', s); return p })}
-                className={cn('flex h-[30px] items-center gap-1.5 rounded-[7px] px-3 text-[13px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('flex h-10 md:h-[30px] items-center gap-1.5 rounded-[7px] px-3 text-[13px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {t(`done.show_${s}`)}<span className="font-num text-xs opacity-70">{s === 'done' ? done.length : active.length}</span>
               </button>
             ))}

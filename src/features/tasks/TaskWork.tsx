@@ -85,7 +85,7 @@ export function DeadlineBanner({ task }: { task: Task }) {
           onSend={(v) => edit.mutate({ id: e.id, ...v }, { onSuccess: () => setEditing(null) })} />
       ) : (
         <div key={e.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface p-3 text-sm text-fg">
-          <span className="flex-1">
+          <span className="basis-full leading-6 sm:flex-1 sm:basis-0">
             {t('task.extensionPending', { name: byId.get(e.requested_by ?? '')?.full_name ?? '—', date: formatDue(e.new_due_at, locale) })}
             <span className="bidi block text-xs text-muted">{e.reason}</span>
           </span>

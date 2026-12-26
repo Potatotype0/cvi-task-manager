@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Avatar, Code, StatusIcon } from '@/components/ui/bits'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose } from '@/components/ui/dialog'
+import { AutoTextarea } from '@/components/ui/input'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,8 @@ import { usePhases, useProject, useProjects } from '@/features/projects/api'
 import { useCompanies } from '@/features/companies/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatDue, TIME_ZONE } from '@/lib/dates'
+import { PHONE, useMedia } from '@/lib/viewport'
+import { formatDateTime, formatDue, isPastDue, TIME_ZONE } from '@/lib/dates'
 import { describeActivity, dayHeading, type Icon, type Tone } from './activityText'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignTo, canBeDoer, canBeReviewer, canManageTask, canReview, isManagerRole } from '@/lib/permissions'
@@ -89,6 +91,10 @@ function TaskPanel({ id }: { id: string }) {
   const { open, close } = useTaskPanel()
   const [title, setTitle] = useState('')
   const [more, setMore] = useState(false)
+  // Phone: who, when and status sit folded under the title, not below the chat at the far end.
+  const phone = useMedia(PHONE)
+  const [details, setDetails] = useState(false)
+  useEffect(() => setDetails(false), [id])
   // Untagged while the panel is open: the next fetch comes back empty.
   const [hadTask, setHadTask] = useState(false)
   useEffect(() => {
@@ -119,104 +125,10 @@ function TaskPanel({ id }: { id: string }) {
     navigator.clipboard.writeText(`${location.origin}${location.pathname}#/?task=${task.id}`)
     toast.success(t('task.linkCopied'))
   }
-  const iconBtn = 'flex size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg [&_svg]:size-4'
+  const iconBtn = 'flex size-10 shrink-0 items-center md:size-8 justify-center rounded-md text-muted hover:bg-raised hover:text-fg [&_svg]:size-4'
 
-  return (
-    <div className="flex h-full flex-col">
-      {/* Header */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4 sm:px-6">
-        <SheetClose asChild>
-          <button className="press -ms-1 me-2 inline-flex h-11 items-center gap-2 rounded-lg bg-[#DC2626] px-4 text-base font-semibold text-white shadow-sm hover:bg-[#B91C1C] [&_svg]:size-5 [&_svg]:stroke-[2.5]">
-            {locale === 'ar' ? <ArrowRight /> : <ArrowLeft />}{t('common.back')}
-          </button>
-        </SheetClose>
-        <span className="h-5 w-px bg-border" />
-        {project ? (
-          <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted hover:text-fg">
-            {project.code && <span dir="ltr" className="font-num text-xs">{project.code}</span>}
-            <span className="bidi truncate">{project.name}</span>
-            {phase && <><span className="text-subtle">/</span><span className="truncate">{locale === 'ar' ? phase.name_ar : phase.name_en}</span></>}
-          </Link>
-        ) : <span className="text-[13px] text-muted">{t('task.noProject')}</span>}
-        <span className="text-subtle">›</span>
-        <Code solid>{taskKey(task)}</Code>
-        <span className="flex-1" />
-        {update.isPending
-          ? <span className="flex items-center gap-1.5 text-xs text-muted"><Loader2 className="size-3 animate-spin" />{t('task.saving')}</span>
-          : <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex"><Check className="size-3.5" />{t('common.saved')}</span>}
-        <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
-        <a href={whatsappLink(byId.get(task.assignee_id ?? '')?.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
-          target="_blank" rel="noreferrer" title={t('whatsapp.send')} className={iconBtn}><MessageCircle /></a>
-        {manage && (
-          <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
-            <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),
-              // Deleted: close the panel and go back to the tasks window.
-              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => { close() }),
-              () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))}>
-              <Trash2 /> {t('common.moveToTrash')}
-            </MenuItem>
-          </Menu>
-        )}
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-        {/* Main column */}
-        <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-5 pb-12 pt-8 sm:px-8">
-            {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
-            {manage ? (
-              <textarea value={title} rows={1} dir="auto"
-                onChange={(e) => setTitle(e.target.value)}
-                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
-                className="bidi -mx-2 w-[calc(100%+16px)] resize-none rounded-md bg-transparent px-2 py-1 text-[26px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised [field-sizing:content]" />
-            ) : <h2 className="bidi text-[26px] font-semibold leading-snug" dir="auto">{task.title}</h2>}
-
-            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v, id) => patch({ folder_path: v, folder_id: id })}
-              projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
-
-            <DeadlineBanner task={task} />
-
-            {/* The doer hands in right above the send button, not at the bottom of the page. */}
-            {isAssignee && task.status !== 'done' && <Deliverables task={task} />}
-
-            {/* The next step follows who is looking: the doer sees theirs, a manager sees the manager's. */}
-            {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
-              ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, reviewers)} />
-              : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} isDoer={isAssignee} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
-
-            <TaskParts task={task} manage={manage} />
-
-            <Checklist key={task.id} task={task} manage={manage} canWork={canWork} />
-
-            <section>
-              <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
-              <RichText value={task.description} editable={manage} placeholder={t('task.descriptionPlaceholder')}
-                onSave={(json) => patch({ description: json })} />
-            </section>
-
-            {/* While it waits, and after, everything handed in is shown in the bar at the top. */}
-            {!isAssignee && task.status !== 'in_review' && task.status !== 'done' && <Deliverables task={task} />}
-            <Overtime task={task} />
-            <Files taskId={task.id} canManage={manage} />
-
-            <Tabs.Root defaultValue="comments">
-              <Tabs.List className="mb-4 flex gap-5 border-b border-border">
-                {(['comments', 'activity'] as const).map((k) => (
-                  <Tabs.Trigger key={k} value={k}
-                    className="h-10 px-0.5 text-sm text-muted data-[state=active]:font-semibold data-[state=active]:text-fg data-[state=active]:shadow-[inset_0_-2px_0_hsl(var(--fg))]">
-                    {t(k === 'comments' ? 'chat.title' : `task.${k}`)}
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
-              <Tabs.Content value="comments"><TaskChat task={task} /></Tabs.Content>
-              <Tabs.Content value="activity"><ActivityList taskId={task.id} /></Tabs.Content>
-            </Tabs.Root>
-          </div>
-        </div>
-
-        {/* Properties column */}
-        <aside className="shrink-0 border-t border-border bg-side px-5 py-3 md:w-[340px] md:overflow-y-auto md:border-t-0 md:border-s md:py-4">
+  const properties = (
+    <>
           <Prop label={t('task.madeBy')}>
             <span className="inline-flex items-center gap-2 px-1.5 text-sm">
               <span className="bidi truncate">{byId.get(task.created_by ?? '')?.full_name ?? '—'}</span>
@@ -276,7 +188,123 @@ function TaskPanel({ id }: { id: string }) {
           <p className="hidden pt-3 text-xs leading-6 text-muted md:block">
             {t('task.createdBy', { name: byId.get(task.created_by ?? '')?.full_name ?? '—' })} · {formatDateTime(task.created_at, locale)}
           </p>
-        </aside>
+    </>
+  )
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Header */}
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-3 sm:gap-2 sm:px-6">
+        <SheetClose asChild>
+          <button className="press -ms-1 me-1 inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-[#DC2626] px-3.5 sm:me-2 sm:px-4 text-base font-semibold text-white shadow-sm hover:bg-[#B91C1C] [&_svg]:size-5 [&_svg]:stroke-[2.5]">
+            {locale === 'ar' ? <ArrowRight /> : <ArrowLeft />}{t('common.back')}
+          </button>
+        </SheetClose>
+        <span className="hidden h-5 w-px bg-border sm:block" />
+        {project ? (
+          <Link to={`/projects/${project.id}`} className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted hover:text-fg">
+            {project.code && <span dir="ltr" className="hidden shrink-0 whitespace-nowrap font-num text-xs sm:inline">{project.code}</span>}
+            <span className="bidi truncate">{project.name}</span>
+            {phase && <><span className="text-subtle">/</span><span className="truncate">{locale === 'ar' ? phase.name_ar : phase.name_en}</span></>}
+          </Link>
+        ) : <span className="truncate text-[13px] text-muted">{t('task.noProject')}</span>}
+        <span className="hidden text-subtle sm:inline">›</span>
+        <span className="shrink-0 whitespace-nowrap [@media(max-width:339px)]:hidden"><Code solid>{taskKey(task)}</Code></span>
+        <span className="flex-1" />
+        {update.isPending
+          ? <span className="flex items-center gap-1.5 text-xs text-muted"><Loader2 className="size-3 animate-spin" />{t('task.saving')}</span>
+          : <span className="hidden items-center gap-1.5 text-xs text-subtle sm:flex"><Check className="size-3.5" />{t('common.saved')}</span>}
+        <button onClick={copyLink} title={t('task.copyLink')} className={iconBtn}><Link2 /></button>
+        <a href={whatsappLink(byId.get(task.assignee_id ?? '')?.phone ?? null, taskMessage(task.title, task.due_at ? formatDue(task.due_at, locale) : null, task.id, `${location.origin}${location.pathname}`))}
+          target="_blank" rel="noreferrer" title={t('whatsapp.send')} className={iconBtn}><MessageCircle /></a>
+        {manage && (
+          <Menu trigger={<button className={iconBtn} aria-label={t('common.more')}><MoreHorizontal /></button>}>
+            <MenuItem danger onSelect={() => void undoable(t('task.trashedUndo'),
+              // Deleted: close the panel and go back to the tasks window.
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: new Date().toISOString() } }).then(() => { close() }),
+              () => update.mutateAsync({ id: task.id, patch: { deleted_at: null } }).then(() => {}))}>
+              <Trash2 /> {t('common.moveToTrash')}
+            </MenuItem>
+          </Menu>
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        {/* Main column */}
+        <div className="scrollbar-thin min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-4 pb-12 pt-5 sm:px-8 md:pt-8">
+            {task.parent_id && <ParentLink id={task.parent_id} onOpen={open} />}
+            {manage ? (
+              <AutoTextarea value={title} dir="auto"
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+                className="bidi -mx-2 w-[calc(100%+16px)] rounded-md bg-transparent px-2 py-1 !text-[21px] font-semibold leading-snug outline-none hover:bg-raised focus:bg-raised md:!text-[26px]" />
+            ) : <h2 className="bidi text-[21px] font-semibold leading-snug md:text-[26px]" dir="auto">{task.title}</h2>}
+
+            {phone && (
+              <section className="-mt-2 rounded-[10px] bg-side px-3.5 shadow-[0_0_0_1px_hsl(var(--line))]">
+                <button type="button" onClick={() => setDetails(!details)} aria-expanded={details} className="flex min-h-12 w-full items-center gap-2 py-2 text-start text-[13px]">
+                  <StatusIcon status={task.status} size={18} />
+                  <span className="flex min-w-0 flex-1 flex-wrap gap-x-1.5 leading-5">
+                    <b className="font-semibold">{t(`status.${task.status}`)}</b>
+                    {task.due_at && <span className={cn(isPastDue(task) && task.status !== 'done' ? 'font-medium text-accent-ink' : 'text-muted')}>· {formatDue(task.due_at, locale)}</span>}
+                    <span className="bidi text-muted">· {assignees.map((id) => byId.get(id)?.full_name.split(/\s+/)[0]).filter(Boolean).join('، ') || t('common.unassigned')}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-info">{t('task.details')}</span>
+                  <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', details && 'rotate-180')} />
+                </button>
+                {details && <div className="border-t border-border pb-2">{properties}</div>}
+              </section>
+            )}
+
+            <TaskWhere task={task} project={project} phase={phase} manage={manage} onSave={(v, id) => patch({ folder_path: v, folder_id: id })}
+              projectField={<ProjectField task={task} disabled={!manage} onChange={patch} />} />
+
+            <DeadlineBanner task={task} />
+
+            {/* The doer hands in right above the send button, not at the bottom of the page. */}
+            {isAssignee && task.status !== 'done' && <Deliverables task={task} />}
+
+            {/* The next step follows who is looking: the doer sees theirs, a manager sees the manager's. */}
+            {manage && !isAssignee && task.status !== 'in_review' && task.status !== 'done'
+              ? <ManagerBar task={task} onReassign={(ids) => changeTeam(ids, reviewers)} />
+              : <ReviewBar task={task} canReview={review} isWorker={isAssignee || manage} isDoer={isAssignee} reviewerName={owners.map((id) => byId.get(id)?.full_name).filter(Boolean).join(' / ') || undefined} />}
+
+            <TaskParts task={task} manage={manage} />
+
+            <Checklist key={task.id} task={task} manage={manage} canWork={canWork} />
+
+            <section>
+              <h3 className="mb-1.5 text-[13px] font-semibold text-muted">{t('task.description')}</h3>
+              <RichText value={task.description} editable={manage} placeholder={t('task.descriptionPlaceholder')}
+                onSave={(json) => patch({ description: json })} />
+            </section>
+
+            {/* While it waits, and after, everything handed in is shown in the bar at the top. */}
+            {!isAssignee && task.status !== 'in_review' && task.status !== 'done' && <Deliverables task={task} />}
+            <Overtime task={task} />
+            <Files taskId={task.id} canManage={manage} />
+
+            <Tabs.Root defaultValue="comments">
+              <Tabs.List className="mb-4 flex gap-5 border-b border-border">
+                {(['comments', 'activity'] as const).map((k) => (
+                  <Tabs.Trigger key={k} value={k}
+                    className="h-10 px-0.5 text-sm text-muted data-[state=active]:font-semibold data-[state=active]:text-fg data-[state=active]:shadow-[inset_0_-2px_0_hsl(var(--fg))]">
+                    {t(k === 'comments' ? 'chat.title' : `task.${k}`)}
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <Tabs.Content value="comments"><TaskChat task={task} /></Tabs.Content>
+              <Tabs.Content value="activity"><ActivityList taskId={task.id} /></Tabs.Content>
+            </Tabs.Root>
+          </div>
+        </div>
+
+        {/* Properties column */}
+        {!phone && (
+          <aside className="w-[340px] shrink-0 overflow-y-auto border-s border-border bg-side px-5 py-4">{properties}</aside>
+        )}
       </div>
     </div>
   )

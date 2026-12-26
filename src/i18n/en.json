@@ -40,6 +40,7 @@
     "notConfigured": "The app is not connected to a database yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_KEY."
   },
   "common": {
+    "noTasks": "No tasks here.",
     "save": "Save",
     "cancel": "Cancel",
     "create": "Create",
@@ -217,6 +218,7 @@
     "noneMine": "No projects you run or pinned. Press \"All\"."
   },
   "task": {
+    "details": "Details",
     "new": "New task",
     "title": "Title",
     "titlePlaceholder": "What needs to be done?",

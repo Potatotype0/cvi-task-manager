@@ -80,9 +80,9 @@ export function MyTasksPage() {
   return (
     <div className="mx-auto flex max-w-[1240px] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6">
       <header className="flex flex-wrap items-center gap-3.5">
-        <div className="flex min-w-[260px] flex-1 flex-col gap-1">
+        <div className="flex min-w-[min(260px,100%)] flex-1 flex-col gap-1">
           <span className="text-[13px] text-muted">{dateLine}</span>
-          <h1 className="text-[30px] font-semibold leading-tight">{t(hour < 12 ? 'myTasks.morning' : 'myTasks.evening', { name: firstName })}</h1>
+          <h1 className="text-[26px] sm:text-[30px] font-semibold leading-tight">{t(hour < 12 ? 'myTasks.morning' : 'myTasks.evening', { name: firstName })}</h1>
         </div>
         <label className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3.5 sm:w-64">
           <Search className="size-[18px] shrink-0 text-muted" />
@@ -136,7 +136,7 @@ export function MyTasksPage() {
           ))}
         </div>
 
-        <aside className="flex min-w-[280px] flex-[1_1_300px] flex-col gap-4 lg:max-w-[340px]">
+        <aside className="flex min-w-[min(280px,100%)] flex-[1_1_300px] flex-col gap-4 lg:max-w-[340px]">
           <WeekStrip tasks={all} selected={day} onSelect={setDay} />
           <WaitingOnOthers tasks={all} onOpen={panel.open} skipReview={mgr} />
         </aside>

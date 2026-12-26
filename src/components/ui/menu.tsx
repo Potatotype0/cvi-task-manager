@@ -3,14 +3,14 @@ import * as P from '@radix-ui/react-popover'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-const panel = 'z-50 min-w-[180px] rounded-xl border border-border bg-surface p-1.5 shadow-pop data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+const panel = 'z-50 max-w-[calc(100vw-16px)] min-w-[180px] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 shadow-pop data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
 
 export function Menu({ trigger, children, align = 'end' }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end' }) {
   return (
     <DM.Root>
       <DM.Trigger asChild>{trigger}</DM.Trigger>
       <DM.Portal>
-        <DM.Content align={align} sideOffset={4} className={panel}>{children}</DM.Content>
+        <DM.Content align={align} sideOffset={4} collisionPadding={8} className={cn(panel, 'max-h-[var(--radix-dropdown-menu-content-available-height)]')}>{children}</DM.Content>
       </DM.Portal>
     </DM.Root>
   )
@@ -21,7 +21,7 @@ export function MenuItem({ children, onSelect, danger, active }: { children: Rea
     <DM.Item
       onSelect={onSelect}
       className={cn(
-        'flex cursor-pointer select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-raised [&_svg]:size-4',
+        'flex cursor-pointer select-none items-center gap-2 min-h-11 rounded-sm px-2.5 py-2 text-sm outline-none md:min-h-0 data-[highlighted]:bg-raised [&_svg]:size-4',
         danger && 'text-accent-ink',
         active && 'font-semibold',
       )}
@@ -42,7 +42,7 @@ export function Popover({ trigger, children, open, onOpenChange, className, alig
     <P.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <P.Trigger asChild>{trigger}</P.Trigger>
       <P.Portal>
-        <P.Content align={align} sideOffset={4} collisionPadding={8} onOpenAutoFocus={onOpenAutoFocus} className={cn(panel, 'p-2', className)}>{children}</P.Content>
+        <P.Content align={align} sideOffset={4} collisionPadding={8} onOpenAutoFocus={onOpenAutoFocus} className={cn(panel, 'max-h-[var(--radix-popover-content-available-height)] p-2', className)}>{children}</P.Content>
       </P.Portal>
     </P.Root>
   )

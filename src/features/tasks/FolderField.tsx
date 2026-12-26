@@ -24,6 +24,7 @@ import {
   type FileKind, type PcloudFile, type PcloudItem, type PcloudPlace, type SearchFilters, type SizeBand, type SortBy,
 } from '@/lib/pcloud'
 import { MarkButton } from '@/features/markup/pieces'
+import { openFetched } from '@/lib/viewport'
 import type { PickedFile } from './pcloudFilesApi'
 
 export interface FolderValue { path: string; id: number | null }
@@ -68,7 +69,7 @@ const withinTop = (path: string, top: string) => top === '/' || path === top || 
 function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: (readonly [string, string])[] }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}
-      className={cn('h-7 rounded-md border border-line bg-surface px-2 text-xs', value !== 'all' && value !== '0' ? 'border-fg text-fg' : 'text-muted')}>
+      className={cn('h-9 rounded-md border border-line bg-surface px-2 text-xs md:h-7', value !== 'all' && value !== '0' ? 'border-fg text-fg' : 'text-muted')}>
       {options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
     </select>
   )
@@ -286,13 +287,13 @@ export function FolderPicker({ open, onOpenChange, onPick, allowFiles = false, s
             <span>{t('folder.sortBy')}</span>
             {(['name', 'size', 'date'] as const).map((by) => (
               <button key={by} type="button" onClick={() => setSort((s) => ({ by, flip: s.by === by ? !s.flip : false }))}
-                className={cn('press inline-flex h-7 items-center gap-1 rounded-md px-2', sort.by === by ? 'bg-fg text-bg' : 'bg-raised hover:text-fg')}>
+                className={cn('press inline-flex h-9 items-center gap-1 rounded-md px-3 md:h-7 md:px-2', sort.by === by ? 'bg-fg text-bg' : 'bg-raised hover:text-fg')}>
                 {t(`folder.sort_${by}`)}
                 {sort.by === by && (sort.flip ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
               </button>
             ))}
           </div>
-          <div className="scrollbar-thin h-[340px] overflow-y-auto rounded-lg border border-border">
+          <div className="scrollbar-thin h-[max(220px,40dvh)] overflow-y-auto rounded-lg border sm:h-[340px] border-border">
             {searching ? (
               results.isLoading ? <div className="grid h-full place-items-center"><Loader2 className="size-5 animate-spin text-muted" /></div>
               : results.error ? <p className="p-4 text-sm text-accent-ink">{t('folder.loadFailed')}</p>
@@ -479,7 +480,7 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
     Number(isDrawing(fileKind(b.ext))) - Number(isDrawing(fileKind(a.ext))) || a.name.localeCompare(b.name, undefined, { numeric: true })), [files])
   const download = async (f: PickedFile) => {
     setLoading(f.file_id)
-    try { const { url } = await downloadLink(f.file_id); window.open(url, '_blank', 'noopener') }
+    try { await openFetched(async () => (await downloadLink(f.file_id)).url, true) }
     catch { toast.error(t('folder.downloadFailed')) }
     finally { setLoading(null) }
   }
@@ -490,14 +491,16 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
         const kind = fileKind(f.ext)
         const Icon = ICON[kind]
         return (
-          <li key={f.file_id} className="flex items-center gap-2.5 border-b border-border/70 px-3 py-2 last:border-0">
+          // Phone: the name has the first line to itself, the buttons go under it.
+          <li key={f.file_id} className="flex flex-wrap items-center gap-x-2.5 border-b border-border/70 px-3 py-2 last:border-0">
             <Icon className={cn('size-4 shrink-0', isDrawing(kind) ? 'text-fg' : 'text-subtle')} />
             <div className="min-w-0 flex-1">
-              <div dir="ltr" className="truncate text-start text-sm font-medium">{f.name}</div>
+              <div dir="ltr" className="line-clamp-2 break-words text-start text-sm font-medium sm:line-clamp-1 sm:break-all">{f.name}</div>
               <div dir="ltr" className="truncate text-start font-mono text-[11px] text-subtle" title={f.path}>{f.path}</div>
             </div>
             <FileBadge ext={f.ext} />
             <span dir="ltr" className="hidden w-14 shrink-0 text-end font-num text-[11.5px] text-subtle sm:block">{fileSize(f.size)}</span>
+            <div className="flex basis-full items-center justify-end gap-1.5 sm:basis-auto sm:gap-2.5 [&>button]:size-10 sm:[&>button]:size-8">
             {onMarkup && isPicture(f.ext) && <MarkButton onClick={() => onMarkup(f)} className="shrink-0" />}
             <button type="button" title={t('folder.copy')} aria-label={t('folder.copy')}
               onClick={() => navigator.clipboard.writeText(f.path).then(() => toast.success(t('folder.pathCopied')))}
@@ -511,6 +514,7 @@ export function PcloudFileList({ files, onRemove, onMarkup, className }: {
               <button type="button" title={t('folder.remove')} aria-label={t('folder.remove')} onClick={() => onRemove(f)}
                 className="press grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-accent-ink"><X className="size-3.5" /></button>
             )}
+            </div>
           </li>
         )
       })}

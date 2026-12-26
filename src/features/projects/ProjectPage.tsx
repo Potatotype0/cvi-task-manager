@@ -72,7 +72,7 @@ export function ProjectPage() {
   const setView = (v: string) => setParams((p) => { p.set('view', v); return p })
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex flex-col wide:h-full">
       <div className="px-3 pb-3 pt-5 sm:px-8">
         <nav aria-label={t('projects.title')} className="mb-2.5 flex items-center gap-1.5 text-[13px] text-muted">
           <Link to="/projects" className="inline-flex items-center gap-1 text-info hover:underline">
@@ -109,7 +109,7 @@ export function ProjectPage() {
             )}
           </div>
           <button onClick={() => togglePin(project.id)} aria-pressed={pins.includes(project.id)} title={pins.includes(project.id) ? t('nav.unpin') : t('nav.pin')}
-            className="grid size-10 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg sm:size-8">
+            className="grid size-10 place-items-center rounded-md text-muted hover:bg-raised hover:text-fg md:size-8">
             <Star className={cn('size-4', pins.includes(project.id) && 'fill-fg text-fg')} />
           </button>
           {manage && (
@@ -124,7 +124,7 @@ export function ProjectPage() {
           <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['board', 'list'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={cn('flex h-9 items-center gap-1.5 rounded-[7px] px-3.5 sm:h-[30px] text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('flex h-10 items-center gap-1.5 rounded-[7px] px-3.5 md:h-[30px] text-[13px] text-muted', view === v && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {v === 'board' ? <Columns3 className="size-4" /> : <LayoutList className="size-4" />} {t(`projects.${v}`)}
               </button>
             ))}
@@ -132,14 +132,14 @@ export function ProjectPage() {
           <div className="flex rounded-[9px] bg-chip p-[3px]">
             {(['active', 'done', 'all'] as const).map((s) => (
               <button key={s} onClick={() => setParams((p) => { if (s === 'all') p.delete('show'); else p.set('show', s); return p })}
-                className={cn('flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[13px] sm:h-[30px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
+                className={cn('flex h-10 items-center gap-1.5 rounded-[7px] px-3 text-[13px] md:h-[30px] text-muted', show === s && 'bg-surface font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,.08)]')}>
                 {t(`done.show_${s}`)}<span className="font-num text-xs opacity-70">{showCount[s]}</span>
               </button>
             ))}
           </div>
           <RoundTabs rounds={rounds} value={round} onChange={setRoundPick} />
           {roundClosed && <span className="rounded-full bg-raised px-3 py-1 text-xs text-muted">{t('projects.roundClosed')}</span>}
-          <Select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-8 w-auto">
+          <Select value={phase} onChange={(e) => setPhase(e.target.value)} className="h-10 w-auto md:h-8">
             <option value="">{t('projects.allPhases')}</option>
             {phases.map((p) => <option key={p.id} value={p.id}>{pick(p)}</option>)}
           </Select>
@@ -150,7 +150,7 @@ export function ProjectPage() {
       <StallBanner project={project} canRun={manage} />
       <SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} />
 
-      <div className="min-h-0 flex-1">
+      <div className="wide:min-h-0 wide:flex-1">
         {view === 'board'
           ? <Board columns={columns} tasks={visible} onAdd={(col) => setNewTask({ projectId: id, status: col.status, columnId: col.id, phaseId: phase || null })} />
           : <TaskTable tasks={visible} project={project} phases={phases} />}
@@ -202,7 +202,7 @@ function StructureDialog({ open, onOpenChange, projectId }: { open: boolean; onO
                 <span className="w-5 text-xs text-muted">{p.position}</span>
                 <Input defaultValue={pick(p)} key={pick(p)} className="bidi h-8" dir="auto"
                   onBlur={(e) => e.target.value.trim() && e.target.value !== pick(p) && savePhase.mutate({ id: p.id, [nameField]: e.target.value.trim() })} />
-                <button onClick={() => delPhase.mutate(p.id)} className="rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
+                <button onClick={() => delPhase.mutate(p.id)} className="tap rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>
@@ -220,7 +220,7 @@ function StructureDialog({ open, onOpenChange, projectId }: { open: boolean; onO
               <li key={c.id} className="flex items-center gap-2 text-sm">
                 <span className="bidi flex-1">{pick(c)}</span>
                 <span className="text-xs text-muted">{t('projects.columnStatus')} {t(`status.${c.status}`)}</span>
-                <button onClick={() => delCol.mutate(c.id)} className="rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
+                <button onClick={() => delCol.mutate(c.id)} className="tap rounded p-1.5 text-muted hover:text-danger"><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>

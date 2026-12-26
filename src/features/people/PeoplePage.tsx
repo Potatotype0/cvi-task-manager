@@ -11,6 +11,7 @@ import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { makePassword } from '@/lib/supabase'
 import { ROLES, type Profile, type Role } from '@/lib/types'
+import { useNarrow } from '@/lib/viewport'
 import { parseStaffList, useCreateAccounts, usePasswords, usePeople, useSetPassword, useUpdateProfile, type NewPerson } from './api'
 import { pickImage, useSetAvatar } from './avatar'
 import { PersonDialog } from './PersonDialog'
@@ -24,6 +25,7 @@ export function PeoplePage() {
   const update = useUpdateProfile()
   const setAvatar = useSetAvatar()
   const setPw = useSetPassword()
+  const narrow = useNarrow()
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -42,6 +44,22 @@ export function PeoplePage() {
   const savePassword = (p: Profile, password: string) =>
     setPw.mutate({ id: p.id, password }, { onSuccess: () => { setPwFor(null); setShown((s) => new Set(s).add(p.username)); toast.success(`${p.full_name}: ${password}`) } })
 
+  const actions = (p: Profile) => (
+    <Menu trigger={<Button variant="ghost" size="icon" aria-label={p.full_name}><KeyRound /></Button>}>
+      <MenuItem onSelect={() => setEditing(p.id)}><Pencil /> {t('profile.edit')}</MenuItem>
+      <MenuItem onSelect={() => setPwFor(p)}><KeyRound /> {t('people.resetPassword')}</MenuItem>
+      {p.active
+        ? <MenuItem danger onSelect={() => confirm(t('people.confirmDeactivate', { name: p.full_name })) && update.mutate({ id: p.id, active: false })}>{t('people.deactivate')}</MenuItem>
+        : <MenuItem onSelect={() => update.mutate({ id: p.id, active: true })}>{t('people.activate')}</MenuItem>}
+    </Menu>
+  )
+  const roleSelect = (p: Profile, className: string) => (
+    <select value={p.role} aria-label={t('people.role')} onChange={(e) => update.mutate({ id: p.id, role: e.target.value as Role })} className={className}>
+      {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+    </select>
+  )
+  const showPassword = (p: Profile) => setShown((s) => { const n = new Set(s); n.has(p.username) ? n.delete(p.username) : n.add(p.username); return n })
+
   return (
     <div className="mx-auto max-w-[1400px] px-3 py-6 sm:px-8">
       <div className="mb-[18px] flex flex-wrap items-center gap-2">
@@ -49,11 +67,42 @@ export function PeoplePage() {
         <Button onClick={() => setImporting(true)}><ListPlus /> {t('people.import')}</Button>
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus /> {t('people.add')}</Button>
       </div>
-      <div className="mb-4 flex h-9 max-w-sm items-center gap-2.5 rounded-md border border-line bg-surface px-3">
+      <div className="mb-4 flex h-10 max-w-sm items-center gap-2.5 rounded-md border border-line bg-surface px-3">
         <Search className="size-4 text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-9 flex-1 bg-transparent text-sm outline-none" />
       </div>
 
+      {/* Phone: a card per person; the phone number and picture are changed in the person's own window (tap the name). */}
+      {narrow ? (
+        <ul className="overflow-hidden rounded-xl border border-border">
+          {list.map((p) => {
+            const pw = pwByUser.get(p.username)
+            return (
+              <li key={p.id} className={cn('flex flex-col gap-2 border-b border-border/60 p-3 last:border-0', !p.active && 'opacity-50')}>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => setEditing(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
+                    <Avatar person={p} size={40} />
+                    <span className="min-w-0">
+                      <span className="bidi block truncate text-sm font-medium">{p.full_name} {!p.active && <Tag>{t('people.removed')}</Tag>}</span>
+                      <span dir="ltr" className="block truncate text-start font-num text-[11px] text-muted">{p.username}</span>
+                    </span>
+                  </button>
+                  {actions(p)}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {roleSelect(p, 'h-10 rounded-md border border-line bg-surface px-2')}
+                  <TeamChips person={p} />
+                  {pw && (
+                    <button type="button" onClick={() => showPassword(p)} className="ms-auto inline-flex h-10 items-center gap-1.5 px-2 text-muted">
+                      <code dir="ltr" className="font-mono text-xs">{shown.has(p.username) ? pw : '••••••'}</code>{shown.has(p.username) ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
       <div className="scrollbar-thin overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-border bg-raised text-xs text-muted">
@@ -87,10 +136,7 @@ export function PeoplePage() {
                     </div>
                   </td>
                   <td className="px-2">
-                    <select value={p.role} onChange={(e) => update.mutate({ id: p.id, role: e.target.value as Role })}
-                      className="h-8 rounded border border-transparent bg-transparent px-1 hover:border-border">
-                      {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-                    </select>
+                    {roleSelect(p, 'h-8 rounded border border-transparent bg-transparent px-1 hover:border-border')}
                   </td>
                   <td className="px-2">
                     <TeamChips person={p} />
@@ -104,20 +150,14 @@ export function PeoplePage() {
                     {pw ? (
                       <span className="inline-flex items-center gap-1">
                         <code className="font-mono text-xs" dir="ltr">{visible ? pw : '••••••••'}</code>
-                        <button className="rounded p-1 text-muted hover:text-fg" onClick={() => setShown((s) => { const n = new Set(s); n.has(p.username) ? n.delete(p.username) : n.add(p.username); return n })}>
+                        <button className="tap rounded p-1 text-muted hover:text-fg" onClick={() => showPassword(p)}>
                           {visible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                         </button>
                       </span>
                     ) : <span className="text-xs text-muted">—</span>}
                   </td>
                   <td className="px-2">
-                    <Menu trigger={<Button variant="ghost" size="icon"><KeyRound /></Button>}>
-                      <MenuItem onSelect={() => setEditing(p.id)}><Pencil /> {t('profile.edit')}</MenuItem>
-                      <MenuItem onSelect={() => setPwFor(p)}><KeyRound /> {t('people.resetPassword')}</MenuItem>
-                      {p.active
-                        ? <MenuItem danger onSelect={() => confirm(t('people.confirmDeactivate', { name: p.full_name })) && update.mutate({ id: p.id, active: false })}>{t('people.deactivate')}</MenuItem>
-                        : <MenuItem onSelect={() => update.mutate({ id: p.id, active: true })}>{t('people.activate')}</MenuItem>}
-                    </Menu>
+                    {actions(p)}
                   </td>
                 </tr>
               )
@@ -125,6 +165,7 @@ export function PeoplePage() {
           </tbody>
         </table>
       </div>
+      )}
 
       <LabelsAdmin people={profiles} />
 

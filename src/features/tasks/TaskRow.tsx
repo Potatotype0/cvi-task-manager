@@ -72,7 +72,7 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
 
   return (
     <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      className="relative flex min-h-[56px] cursor-pointer items-center gap-3.5 border-t border-border/70 px-5 py-2 hover:bg-raised focus-visible:bg-raised">
+      className="relative flex min-h-[56px] cursor-pointer items-center gap-3 border-t border-border/70 px-3.5 py-2 sm:gap-3.5 sm:px-5 hover:bg-raised focus-visible:bg-raised">
       {/* Only shows the status: finishing and sending for review happen inside the task, so the delivery box is never skipped. */}
       <span className="shrink-0"><StatusIcon status={task.status} size={20} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -80,9 +80,9 @@ export function TaskRow({ task, project, onOpen, changesRequested }: { task: Tas
           <TaskUnread taskId={task.id} />
           <span className={cn('bidi truncate text-sm font-medium leading-6', done && 'text-subtle line-through')}>{task.title}</span>
         </span>
-        <span className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
           <TaskMeta task={task} project={project} />
-          {parent && <span className="bidi inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted"><CornerDownRight className="size-3.5 shrink-0 rtl:-scale-x-100" />{t('task.partOf', { name: parent.title })}</span>}
+          {parent && <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs text-muted"><CornerDownRight className="size-3.5 shrink-0 rtl:-scale-x-100" /><span className="truncate">{t('task.partOf', { name: parent.title })}</span></span>}
           {changesRequested && <span className="rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">{t('activity.reviewed_changes_requested')}</span>}
         </span>
       </span>

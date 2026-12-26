@@ -50,7 +50,8 @@ export function Files({ taskId, canManage }: { taskId: string; canManage: boolea
                 )}
                 {(canManage || f.uploaded_by === me.id) && (
                   <button onClick={() => del.mutate(f)}
-                    className="absolute end-1 top-1 hidden rounded bg-black/60 p-1 text-white group-hover:block"><Trash2 className="size-3.5" /></button>
+                    aria-label={t('common.delete')}
+                    className="absolute end-1 top-1 hidden rounded bg-black/60 p-1 text-white group-hover:block [@media(hover:none)]:block [@media(hover:none)]:p-2"><Trash2 className="size-3.5" /></button>
                 )}
               </div>
             )

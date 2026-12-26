@@ -30,7 +30,7 @@ export function RichText({ value, onSave, editable, placeholder }: {
   if (!editor) return null
   const btn = (active: boolean, run: () => void, icon: JSX.Element) => (
     <button type="button" onMouseDown={(e) => { e.preventDefault(); run() }}
-      className={cn('rounded p-1 text-muted hover:bg-raised hover:text-fg', active && 'bg-raised text-fg')}>{icon}</button>
+      className={cn('tap rounded p-1 text-muted hover:bg-raised hover:text-fg', active && 'bg-raised text-fg')}>{icon}</button>
   )
 
   return (

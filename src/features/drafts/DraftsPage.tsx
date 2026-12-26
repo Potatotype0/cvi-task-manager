@@ -146,7 +146,7 @@ function DraftRow({ draft, picked, onPick }: { draft: TaskDraft; picked: boolean
         filter={(p) => canBeDoer(p) && canAssignTo(me, p)} placeholder={t('drafts.who')} />
       <DueInput compact value={draft.due_at} onChange={(v) => update.mutate({ id: draft.id, due_at: v })} />
       <button onClick={() => del.mutate([draft.id])} title={t('common.delete')}
-        className="rounded-md p-1.5 text-muted opacity-0 hover:bg-raised hover:text-fg group-hover:opacity-100 focus:opacity-100"><Trash2 className="size-4" /></button>
+        className="rounded-md p-1.5 text-muted opacity-0 hover:bg-raised hover:text-fg group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:p-2.5 [@media(hover:none)]:opacity-100"><Trash2 className="size-4" /></button>
     </div>
   )
 }

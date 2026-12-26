@@ -10,6 +10,7 @@ import { registerWorker } from '@/features/pwa/push'
 import { MAX_AGE_MS, restoreCache, startPersisting } from '@/features/offline/persist'
 import { startSync } from '@/features/offline/sync'
 import { startLive } from '@/features/realtime/live'
+import { followKeyboard } from '@/lib/viewport'
 
 // A WhatsApp link (/?task=…) opens the task like an in-app link (#/?task=…).
 const deepLink = hashLinkFromQuery(location)
@@ -18,6 +19,7 @@ if (deepLink) history.replaceState(null, '', deepLink)
 try { applyTheme((localStorage.getItem('cvi-theme') as 'dark' | 'light' | 'system') ?? 'light') } catch { applyTheme('light') }
 
 registerWorker()
+followKeyboard()
 
 const queryClient = new QueryClient({
   // offlineFirst: show the saved copy with no signal instead of waiting.
