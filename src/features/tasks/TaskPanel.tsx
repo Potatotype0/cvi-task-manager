@@ -14,7 +14,7 @@ import { TaskChat } from '@/features/comments/TaskChat'
 import { markChatRead } from '@/features/comments/unread'
 import { usePeople } from '@/features/people/api'
 import { usePhases, useProject, useProjects } from '@/features/projects/api'
-import { useCompanies } from '@/features/companies/api'
+import { CompanyPicker, useHasCompanyField } from '@/features/companies/CompanyPicker'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { useFold, usePhone } from '@/lib/viewport'
@@ -544,16 +544,12 @@ const selectCls ='h-8 max-w-[170px] truncate rounded-sm border border-transparen
 /** The company a task is for: its own, or else its project's (shown as "from the project"). */
 function CompanyProp({ task, disabled, onChange }: { task: Task; disabled: boolean; onChange: (p: Partial<Task>) => void }) {
   const { t } = useT()
-  const { data: companies = [] } = useCompanies()
+  const hasField = useHasCompanyField()
   const { data: project } = useProject(task.project_id ?? undefined)
-  if (!companies.length && !task.company_id) return null
-  const fromProject = companies.find((c) => c.id === project?.company_id)
+  if (!hasField && !task.company_id) return null
   return (
     <Prop label={t('companies.field')}>
-      <select value={task.company_id ?? ''} disabled={disabled} className={selectCls} onChange={(e) => onChange({ company_id: e.target.value || null })}>
-        <option value="">{fromProject ? t('companies.fromProject', { name: fromProject.name }) : t('companies.none')}</option>
-        {companies.filter((c) => !c.archived_at || c.id === task.company_id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      <CompanyPicker bare value={task.company_id ?? null} disabled={disabled} className={selectCls} fromProjectId={project?.company_id} onChange={(id) => onChange({ company_id: id })} />
     </Prop>
   )
 }

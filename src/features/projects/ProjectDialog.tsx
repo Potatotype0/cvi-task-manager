@@ -7,7 +7,7 @@ import { usePeople } from '@/features/people/api'
 import { useT } from '@/i18n'
 import { PROJECT_STATUSES, PROJECT_TYPES, type Project } from '@/lib/types'
 import { useSaveProject, type ProjectInput } from './api'
-import { useCompanies } from '@/features/companies/api'
+import { CompanyPicker } from '@/features/companies/CompanyPicker'
 import { FolderField } from '@/features/tasks/FolderField'
 
 const blank = (deptId: string | null, leadId: string): ProjectInput => ({
@@ -22,7 +22,6 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: {
   const me = useMe()
   const { active } = usePeople()
   const save = useSaveProject()
-  const { data: companies = [] } = useCompanies()
   const [form, setForm] = useState<ProjectInput>(blank(me.department_id, me.id))
   useEffect(() => { if (open) setForm(project ? { ...project } : blank(me.department_id, me.id)) }, [open, project]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -47,10 +46,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: {
         <Field label={t('projects.code')}><Input dir="ltr" placeholder="CVI-25-014" {...text('code')} /></Field>
         <Field label={t('projects.client')}><Input dir="auto" {...text('client_name')} /></Field>
         <Field label={t('companies.field')}>
-          <Select value={form.company_id ?? ''} onChange={(e) => set('company_id', e.target.value || null)}>
-            <option value="">{t('companies.none')}</option>
-            {companies.filter((c) => !c.archived_at || c.id === form.company_id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
+          <CompanyPicker value={form.company_id ?? null} onChange={(id) => set('company_id', id)} />
         </Field>
         <Field label={t('projects.location')}><Input dir="auto" {...text('location')} /></Field>
         <Field label={t('folder.projectLabel')} className="col-span-2">

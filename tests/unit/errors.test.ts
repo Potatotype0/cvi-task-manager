@@ -17,6 +17,7 @@ describe('database messages become friendly keys', () => {
     expect(k('only the assignee can move this task')).toBe('errors.notAllowed')
     expect(k('only managers can tag')).toBe('errors.notAllowed')
     expect(k('FILE_TOO_BIG')).toBe('errors.fileTooBig')
+    expect(k('duplicate key value violates unique constraint "companies_name_idx"')).toBe('errors.companyExists')
   })
   it('keeps the old ones', () => {
     expect(k('CHECKLIST_INCOMPLETE')).toBe('errors.checklist')

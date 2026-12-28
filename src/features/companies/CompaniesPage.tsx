@@ -89,7 +89,7 @@ export function CompaniesPage() {
   )
 }
 
-export function CompanyDialog({ company, open, onOpenChange }: { company: Company | null; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function CompanyDialog({ company, open, onOpenChange, onSaved }: { company: Company | null; open: boolean; onOpenChange: (o: boolean) => void; onSaved?: (c: Company) => void }) {
   const { t } = useT()
   const save = useSaveCompany()
   const del = useDeleteCompany()
@@ -108,7 +108,7 @@ export function CompanyDialog({ company, open, onOpenChange }: { company: Compan
   }
   const submit = (archived_at = company?.archived_at ?? null) => {
     if (!name.trim()) return
-    save.mutate({ id: company?.id, name, phone, notes, archived_at }, { onSuccess: () => onOpenChange(false) })
+    save.mutate({ id: company?.id, name, phone, notes, archived_at }, { onSuccess: (c) => { onOpenChange(false); onSaved?.(c) } })
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={company ? t('companies.edit') : t('companies.new')} className="max-w-md"
@@ -127,7 +127,7 @@ export function CompanyDialog({ company, open, onOpenChange }: { company: Compan
         <Button variant="primary" onClick={() => submit()} disabled={!name.trim() || save.isPending}>{company ? t('common.save') : t('common.create')}</Button>
       </>}>
       <div className="flex flex-col gap-3">
-        <Field label={t('companies.name')}><Input autoFocus dir="auto" className="bidi" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={t('companies.name')}><Input autoFocus dir="auto" className="bidi" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !save.isPending && submit()} /></Field>
         <Field label={t('companies.phone')}><Input dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         <Field label={t('companies.notes')}><Textarea dir="auto" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>

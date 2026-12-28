@@ -3,6 +3,7 @@ export function errorKey(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e)
   if (msg.includes('is already taken')) return 'errors.usernameTaken'
   if (msg.includes('Username can only use')) return 'errors.usernameBad'
+  if (msg.includes('companies_name_idx')) return 'errors.companyExists'
   if (msg.includes('Name is required')) return 'errors.nameRequired'
   if (msg.includes('CHECKLIST_INCOMPLETE')) return 'errors.checklist'
   if (msg.includes('NEEDS_APPROVAL')) return 'errors.needsApproval'

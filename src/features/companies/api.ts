@@ -24,6 +24,8 @@ export function useSaveCompany() {
       return ok(await supabase.from('companies').insert(row).select().single()) as Company
     },
     onError: (e) => toast.error(i18n.t(errorKey(e))),
+    // In the list at once, so a picker can show the new company as chosen without waiting for the reload.
+    onSuccess: (c) => qc.setQueryData<Company[]>(['companies'], (old) => old && [...old.filter((x) => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name))),
     onSettled: () => qc.invalidateQueries({ queryKey: ['companies'] }),
   })
 }

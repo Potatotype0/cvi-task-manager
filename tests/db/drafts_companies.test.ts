@@ -39,6 +39,40 @@ describe('companies (0035)', () => {
       [u.adel, u.zaid, c.id])
     expect((await as(db, u.zaid, `select company_id from public.tasks where id = $1`, [t.id]))[0].company_id).toBe(c.id)
   })
+
+  it('every manager level can remove a company in use; its tasks, projects and drafts stay, and nobody is told', async () => {
+    for (const who of [u.adel, u.top, u.admin]) {
+      // Made by another manager than the one who removes it.
+      const maker = who === u.adel ? u.top : u.adel
+      const [c] = await as<{ id: string }>(db, maker, `insert into public.companies (name) values ($1) returning id`, [`Co ${who}`])
+      const [p] = await as<{ id: string }>(db, maker, `insert into public.projects (name, company_id) values ($1, $2) returning id`, [`P ${who}`, c.id])
+      const ids: string[] = []
+      for (const title of ['a open', 'b done']) ids.push((await as<{ id: string }>(db, maker,
+        `insert into public.tasks (title, created_by, assignee_id, due_at, company_id, project_id) values ($1, $2, $3, now() + interval '3 days', $4, $5) returning id`,
+        [title, maker, u.zaid, c.id, p.id]))[0].id)
+      await as(db, null, `update public.tasks set status = 'done' where id = $1`, [ids[1]])
+      const [d] = await as<{ id: string }>(db, maker, `insert into public.task_drafts (title, company_id) values ('d', $1) returning id`, [c.id])
+      const told = (await as(db, null, `select 1 from public.notifications`)).length
+
+      await as(db, who, `delete from public.companies where id = $1`, [c.id])
+
+      expect(await as(db, null, `select 1 from public.companies where id = $1`, [c.id])).toHaveLength(0)
+      const tasks = await as(db, null, `select company_id, project_id, status from public.tasks where id = any($1) order by title`, [ids])
+      expect(tasks.map((x) => [x.company_id, x.project_id])).toEqual([[null, p.id], [null, p.id]])
+      expect(tasks[1].status).toBe('done')
+      expect(await as(db, null, `select company_id from public.projects where id = $1`, [p.id])).toEqual([{ company_id: null }])
+      expect(await as(db, null, `select company_id from public.task_drafts where id = $1`, [d.id])).toEqual([{ company_id: null }])
+      expect(await as(db, null, `select 1 from public.notifications`)).toHaveLength(told)
+      await as(db, maker, `delete from public.task_drafts where id = $1`, [d.id])
+    }
+  })
+
+  it('a member cannot remove one, and two companies cannot share a name', async () => {
+    await as(db, u.zaid, `delete from public.companies where name = 'Grand Aura'`)
+    expect(await as(db, null, `select 1 from public.companies where name = 'Grand Aura'`)).toHaveLength(1)
+    // The app reads this constraint name to say what is wrong (src/lib/errors.ts).
+    await expect(as(db, u.adel, `insert into public.companies (name) values (' grand aura ')`)).rejects.toThrow(/companies_name_idx/)
+  })
 })
 
 describe('drafts (0036)', () => {

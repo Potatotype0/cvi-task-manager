@@ -31,7 +31,7 @@ import { assigneeIds, ownerIds, taggedIds, type Comment, type FileRef, type Prof
 import { openImages } from '@/components/ImageViewer'
 import { findMentions, useComments, useDeleteMessage, useSendMessage, useToggleReaction } from './api'
 
-const EMOJIS = ['👍', '✅', '👀', '❤️', '🎉', '🙏']
+const EMOJIS = ['👍', '👎', '✅', '👀', '❤️', '🎉', '🙏', '😡']
 const PAGE = 60
 /** Messages closer than this from the same person sit together without repeating the name. */
 const GROUP_MS = 5 * 60_000
@@ -252,7 +252,7 @@ function Message({ m, task, mine, grouped, flash, parent, urls, locale, onReply,
           ))}
           {!m.deleted_at && (
             <span className="flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-              <Popover className="flex w-auto gap-1 p-1" trigger={
+              <Popover className="flex w-auto max-w-[calc(100vw-16px)] flex-wrap gap-1 p-1" trigger={
                 <button type="button" aria-label={t('chat.react')} className="tap rounded p-1 text-muted hover:bg-raised hover:text-fg"><SmilePlus className="size-3.5" /></button>}>
                 {EMOJIS.map((e) => (
                   <button key={e} type="button" className="rounded p-1 text-lg hover:bg-raised"

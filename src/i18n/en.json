@@ -500,6 +500,7 @@
     "clear": "Clear"
   },
   "errors": {
+    "companyExists": "A company with this name already exists. It may be archived: open Companies, then Show archived.",
     "usernameTaken": "That username is taken, pick another.",
     "usernameBad": "Username: lowercase English letters, numbers, dot and dash only (2 to 32).",
     "nameRequired": "Type the name.",

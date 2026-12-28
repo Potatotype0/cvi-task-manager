@@ -12,7 +12,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
-import { useCompanies } from '@/features/companies/api'
+import { CompanyPicker, useHasCompanyField } from '@/features/companies/CompanyPicker'
 import { useAddDrafts } from '@/features/drafts/api'
 import { useT } from '@/i18n'
 import { addWorkdays, formatDue, isPastDue, toDueAt, todayISO } from '@/lib/dates'
@@ -49,7 +49,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const [subject, setSubject] = useState('')
   const [projectId, setProjectId] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState<string | null>(null)
-  const { data: companies = [] } = useCompanies()
+  const hasCompanyField = useHasCompanyField()
   // The pCloud folder starts as the project's folder until the giver types their own.
   const [folder, setFolder] = useState('')
   const [folderId, setFolderId] = useState<number | null>(null)
@@ -126,7 +126,6 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   // Members add tasks only to projects they can see; managers to projects they manage or see.
   const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === defaults.projectId))
 
-  const projectCompany = companies.find((c) => c.id === projects.find((p) => p.id === projectId)?.company_id)
 
   // A task given to someone else must have a deadline (the database refuses it too).
   const forOther = assignees.some((id) => id !== me.id)
@@ -222,12 +221,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const projectField = <Field label={t('task.project')}>
           <ProjectSearchPicker value={projectId ?? ''} projects={usable} placeholder={t('task.noProject')} label={t('task.project')} onChange={(v) => chooseProject(v || null)} />
         </Field>
-  const companyField = companies.length > 0 && (
+  const companyField = hasCompanyField && (
           <Field label={t('companies.field')}>
-            <Select value={companyId ?? ''} onChange={(e) => setCompanyId(e.target.value || null)}>
-              <option value="">{projectCompany ? t('companies.fromProject', { name: projectCompany.name }) : t('companies.none')}</option>
-              {companies.filter((c) => !c.archived_at || c.id === companyId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+            <CompanyPicker value={companyId} onChange={setCompanyId} fromProjectId={projects.find((p) => p.id === projectId)?.company_id} />
           </Field>
         )
   const folderField = <Field label={t('folder.label')}>
