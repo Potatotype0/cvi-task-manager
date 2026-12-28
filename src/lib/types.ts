@@ -62,6 +62,13 @@ export interface Project {
   company_id?: string | null
 }
 
+/** A folder made for a new project, or for a part of one (0053). Written by the server only. */
+export interface ProjectFolder {
+  id: string; project_id: string | null; kind: 'small' | 'big' | 'component'; number: number; folder_name: string
+  state: 'running' | 'ready' | 'failed' | 'cancelled'; error: string | null
+  tracker_state: 'none' | 'waiting' | 'written' | 'gone'; tracker_error: string | null; tracker_checked_at: string | null; created_at: string
+}
+
 /** A company the office works with (0035). */
 export interface Company { id: string; name: string; phone: string | null; notes: string | null; archived_at: string | null; created_at: string }
 

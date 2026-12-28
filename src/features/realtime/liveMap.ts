@@ -21,6 +21,7 @@ const MAP: Record<string, string[]> = {
   task_overtime: ['overtime'],
   task_pcloud_files: ['pcloud-files'],
   task_exports: ['exports'],
+  project_folders: ['project-folders'],
   task_labels: ['task-labels', 'summary'],
   profiles: ['profiles', 'summary'],
 }

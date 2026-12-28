@@ -123,7 +123,7 @@ beforeEach(async () => {
   }
   vi.stubGlobal('fetch', async (u: string) => { const url = new URL(u); return new Response(JSON.stringify(pcloud(url.pathname.slice(1), url.searchParams))) })
   const client = { from, auth: { getUser: async () => ({ data: { user: { id: me } } }) }, storage: { from: () => ({ download: async () => ({ data: new Blob(['x']), error: null }) }) } }
-  const src = readFileSync('supabase/functions/pcloud/index.ts', 'utf8').replace(/^import .*$/m, '').replace(/^export /gm, '')
+  const src = readFileSync('supabase/functions/pcloud/index.ts', 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
   const { code } = transformSync(src, { loader: 'ts' })
   new Function('Deno', 'createClient', code)({ env: { get: () => 'x' }, serve: (h: typeof handler) => { handler = h } }, () => client)
   vi.spyOn(console, 'error').mockImplementation(() => {})

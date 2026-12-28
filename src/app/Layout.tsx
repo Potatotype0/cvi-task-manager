@@ -11,6 +11,7 @@ import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { applyTheme, useAuth, useMe } from '@/features/auth/AuthProvider'
 import { saveMySettings } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
+import { useTrackerCare } from '@/features/projects/namerApi'
 import { useTasks } from '@/features/tasks/api'
 import { besideList } from '@/features/phone/logic'
 import { TaskPanel, TaskPanelHost, useTaskPanel } from '@/features/tasks/TaskPanel'
@@ -44,6 +45,7 @@ export function Layout() {
   const { signOut } = useAuth()
   const { t, locale } = useT()
   const { data: projects = [] } = useProjects()
+  useTrackerCare()
   const { data: tasks = [] } = useTasks()
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false } })

@@ -17,10 +17,10 @@ import { Head, Line, MenuLine, PAGE, SearchField, Segments, squareBtn, Top, useW
 
 type Row = { p: Project; s: { total: number; done: number; late: number }; pct: number; isStalled: boolean }
 
-export function PhoneProjects({ rows, q, onQ, mgr, scope, allCount, onScope, filters, filter, onFilter, urgent, onUrgent, archived, onArchived, onCreate, empty }: {
+export function PhoneProjects({ rows, q, onQ, mgr, scope, allCount, onScope, filters, filter, onFilter, urgent, onUrgent, archived, onArchived, onCreate, empty, banner }: {
   rows: Row[]; q: string; onQ: (v: string) => void; mgr: boolean; scope: string; allCount: number; onScope: (v: string) => void
   filters: ('all' | ProjectStatus)[]; filter: 'all' | ProjectStatus; onFilter: (f: 'all' | ProjectStatus) => void
-  urgent: boolean; onUrgent: () => void; archived: boolean; onArchived: (v: boolean) => void; onCreate?: () => void; empty: ReactNode
+  urgent: boolean; onUrgent: () => void; archived: boolean; onArchived: (v: boolean) => void; onCreate?: () => void; empty: ReactNode; banner?: ReactNode
 }) {
   const { t } = useT()
   const [dir, flip] = useProjectDir()
@@ -44,6 +44,7 @@ export function PhoneProjects({ rows, q, onQ, mgr, scope, allCount, onScope, fil
         </div>
       </Top>
       <div className={PAGE}>
+        {banner}
         {!rows.length && <div className="pt-6">{empty}</div>}
         <ul>
           {rows.map(({ p, s, pct, isStalled }) => (

@@ -1,4 +1,4 @@
-import { ArrowLeft, Columns3, LayoutList, Plus, Settings, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Columns3, FolderTree, LayoutList, Plus, Settings, Star, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Avatar, EmptyState, Skeleton } from '@/components/ui/bits'
@@ -18,9 +18,11 @@ import { ProjectExports } from '@/features/tasks/Export'
 import { useT } from '@/i18n'
 import { useCompanies } from '@/features/companies/api'
 import { cn } from '@/lib/cn'
-import { managesProject } from '@/lib/permissions'
+import { isManagerRole, managesProject } from '@/lib/permissions'
 import { STATUSES, type TaskStatus } from '@/lib/types'
 import { useColumns, useDeleteColumn, useDeletePhase, usePhases, useProject, useSaveColumn, useSavePhase, useSaveProject } from './api'
+import { FolderStatus } from './FolderStatus'
+import { PartsDialog } from './PartsDialog'
 import { ProjectDialog } from './ProjectDialog'
 import { useRounds } from './lifecycleApi'
 import { LifecycleActions, RoundTabs, SinceYouLeftCard, StallBanner } from './ProjectLife'
@@ -72,6 +74,10 @@ export function ProjectPage() {
 
   const manage = managesProject(me, project) || project.created_by === me.id
   const done = showCount.done
+  // A big project opens its parts right after it is made (?parts=1).
+  const parts = params.get('parts') === '1'
+  const setParts = (on: boolean) => setParams((p) => { if (on) p.set('parts', '1'); else p.delete('parts'); return p }, { replace: true })
+  const partsItem = isManagerRole(me) && (project.folder_id || project.folder_path) && <MenuItem onSelect={() => setParts(true)}><FolderTree /> {t('namer.parts')}</MenuItem>
   const setView = (v: string) => setParams((p) => { p.set('view', v); return p })
 
   if (phone) {
@@ -80,11 +86,13 @@ export function ProjectPage() {
         <PhoneProject project={project} columns={columns} tasks={inRound} phases={phases} phase={phase} onPhase={setPhase} team={team}
           rounds={rounds.length > 1 ? <RoundTabs rounds={rounds} value={round} onChange={setRoundPick} /> : null}
           menu={manage && <div className="flex items-center gap-1 pe-1 [&>button]:min-h-11 [&>button]:min-w-11"><LifecycleActions project={project} rounds={rounds} tasks={tasks} menuItems={<>
+            {partsItem}
             <MenuItem onSelect={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</MenuItem>
             <MenuItem onSelect={() => setEditing(true)}><Settings /> {t('projects.settings')}</MenuItem>
           </>} /></div>}
-          banner={<><StallBanner project={project} canRun={manage} /><SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} /></>} />
+          banner={<><div className="px-5 empty:hidden"><FolderStatus projectId={id} /></div><StallBanner project={project} canRun={manage} /><SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} /></>} />
         <ProjectDialog open={editing} onOpenChange={setEditing} project={project} />
+        <PartsDialog open={parts && !!partsItem} onOpenChange={setParts} project={project} />
         <StructureDialog open={structure} onOpenChange={setStructure} projectId={id} />
       </>
     )
@@ -133,6 +141,7 @@ export function ProjectPage() {
           </button>
           {manage && (
             <LifecycleActions project={project} rounds={rounds} tasks={tasks} menuItems={<>
+              {partsItem}
               <MenuItem onSelect={() => setStructure(true)}><Columns3 /> {t('projects.phases')}</MenuItem>
               <MenuItem onSelect={() => setEditing(true)}><Settings /> {t('projects.settings')}</MenuItem>
             </>} />
@@ -166,6 +175,7 @@ export function ProjectPage() {
         </div>
       </div>
 
+      <div className="px-3 pb-3 empty:hidden sm:px-8"><FolderStatus projectId={id} /></div>
       <StallBanner project={project} canRun={manage} />
       <SinceYouLeftCard project={project} tasks={tasks} onOpenTask={panel.open} />
 
@@ -177,6 +187,7 @@ export function ProjectPage() {
 
       <NewTaskDialog open={!!newTask} onOpenChange={(o) => !o && setNewTask(null)} defaults={newTask ?? {}} />
       <ProjectDialog open={editing} onOpenChange={setEditing} project={project} />
+      <PartsDialog open={parts && !!partsItem} onOpenChange={setParts} project={project} />
       <StructureDialog open={structure} onOpenChange={setStructure} projectId={id} />
     </div>
   )

@@ -10,6 +10,8 @@
  * redirect URI = redirectUri()).
  */
 import { supabase } from '@/lib/supabase'
+import type { ProjectFolder } from '@/lib/types'
+import type { KnownProject, SectionKey } from '../../supabase/functions/_shared/namerCore'
 import { fileExt } from '../../supabase/functions/_shared/pcloudCore'
 
 export { fileExt }
@@ -107,11 +109,12 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (error) {
     let word = 'failed'
     let detail = ''
+    let info: Record<string, unknown> = {}
     const res = (error as { context?: Response }).context
-    try { const j = await res?.json(); word = j?.error ?? word; detail = j?.detail ?? '' } catch { /* not JSON */ }
+    try { const j = await res?.json(); info = j ?? {}; word = j?.error ?? word; detail = j?.detail ?? '' } catch { /* not JSON */ }
     // The reason, shown small under the message, so a failure can be told apart (old function, wrong key, …).
     if (!detail && res?.status) detail = `HTTP ${res.status}`
-    throw Object.assign(new Error(word), { detail })
+    throw Object.assign(new Error(word), { detail, info })
   }
   return data as T
 }
@@ -133,6 +136,22 @@ export const exportTask = (taskid: string, ids: string[]) => call<{ ok: true; id
 export const stopExport = (id: string) => call<{ ok: true }>({ action: 'export-stop', id })
 /** A finished task was opened again: the server stops its links. If this call is lost, the next one does it. */
 export const sweepExports = () => call({ action: 'export-sweep' }).catch(() => {})
+
+// ── Projects with their folder and tracker row (what ProjectNamer does; _shared/namerServer.ts) ──
+export interface NamerInfo {
+  known: KnownProject[]; used: number[]; next: number; cities: string[]
+  /** Where each section's projects go ('/CVI/#2 Residential/Villas'), null when that folder is not there. */
+  sections: Record<SectionKey, string | null>
+  /** Is the folder with the structure and templates in its place? */
+  master: boolean; trackerError: string | null
+}
+export interface NewProjectInput { name: string; code: string; city: string; number: number; section: SectionKey; big: boolean; company_id: string | null; lead_id: string | null; confirmed: boolean }
+export const namerInfo = () => call<NamerInfo>({ action: 'namer-info' })
+export const createProjectFolder = (p: NewProjectInput) => call<{ ok: true; job: ProjectFolder }>({ action: 'project-create', ...p })
+export const listParts = (projectid: string) => call<{ known: KnownProject[]; next: number }>({ action: 'component-list', projectid })
+export const createPart = (p: { projectid: string; name: string; number: number; section: SectionKey; confirmed: boolean }) => call<{ ok: true; job: ProjectFolder }>({ action: 'component-create', ...p })
+export const finishFolder = (id: string) => call<{ ok: true; job: ProjectFolder }>({ action: 'folder-finish', id })
+export const syncTracker = () => call<{ ok: true }>({ action: 'tracker-sync' })
 
 /** One folder (no id = the top folder; fromRoot = the real root, admin only). */
 export const browse = (folderid?: number, fromRoot = false) =>

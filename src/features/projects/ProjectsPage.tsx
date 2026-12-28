@@ -17,7 +17,8 @@ import { type ProjectCount, useProjectCounts, useProjects } from './api'
 import { useStalled } from './lifecycleApi'
 import { findProjects, sortProjects, useProjectDir } from './projectOrder'
 import { ProjectDirButton } from '@/features/tasks/pickers'
-import { ProjectDialog } from './ProjectDialog'
+import { FolderStatus } from './FolderStatus'
+import { NewProjectDialog } from './NewProjectDialog'
 
 type Filter = 'all' | ProjectStatus
 const BOARD: ProjectStatus[] = ['active', 'planning', 'on_hold']
@@ -91,9 +92,9 @@ export function ProjectsPage() {
         <PhoneProjects rows={list.map(shape)} q={q} onQ={setQ} mgr={mgr} scope={scope} onScope={(v) => setParam('scope', v)}
           allCount={(projects ?? []).filter((p) => !p.deleted_at && (showArchived || (!p.archived_at && p.status !== 'completed'))).length}
           filters={filters} filter={filter} onFilter={(f) => setParam('status', f)} urgent={urgent} onUrgent={() => setParam('sort', urgent ? '' : 'urgent')}
-          archived={showArchived} onArchived={setShowArchived} onCreate={canCreateProject(me) ? () => setCreating(true) : undefined}
+          banner={<FolderStatus />} archived={showArchived} onArchived={setShowArchived} onCreate={canCreateProject(me) ? () => setCreating(true) : undefined}
           empty={isLoading ? <Skeleton className="h-40" /> : <p className="text-[15px] leading-7 text-muted">{qs || filter !== 'all' ? t('projects.noneInFilter') : scope === 'mine' ? t('projects.noneMine') : t('projects.empty')}</p>} />
-        <ProjectDialog open={creating} onOpenChange={setCreating} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+        <NewProjectDialog open={creating} onOpenChange={setCreating} onCreated={(id, parts) => navigate(`/projects/${id}${parts ? '?parts=1' : ''}`)} />
       </>
     )
   }
@@ -133,6 +134,7 @@ export function ProjectsPage() {
           {canCreateProject(me) && <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus /> {t('projects.new')}</Button>}
         </div>
       </header>
+      <FolderStatus />
 
       <div className="flex flex-wrap gap-1.5">
         {filters.map((f) => (
@@ -221,7 +223,7 @@ export function ProjectsPage() {
           })}
         </div>
       )}
-      <ProjectDialog open={creating} onOpenChange={setCreating} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+      <NewProjectDialog open={creating} onOpenChange={setCreating} onCreated={(id, parts) => navigate(`/projects/${id}${parts ? '?parts=1' : ''}`)} />
     </div>
   )
 }
