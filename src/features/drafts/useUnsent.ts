@@ -6,7 +6,14 @@ import i18n from '@/i18n'
 import { supabase } from '@/lib/supabase'
 import { drop, hold, moveToDrafts, put, recover, type Unsent, type UnsentRow } from './unsent'
 
-const save = async (rows: UnsentRow[]) => {
+const save = async (rows: UnsentRow[], edit: boolean) => {
+  if (edit) {
+    for (const { id, ...row } of rows) {
+      const { error } = await supabase.from('task_drafts').update({ ...row, title: row.title.slice(0, 500) }).eq('id', id)
+      if (error) throw error
+    }
+    return
+  }
   const base = Date.now() / 1000
   const { error } = await supabase.from('task_drafts')
     .upsert(rows.map((r, i) => ({ position: base + i / 1000, ...r, title: r.title.slice(0, 500) })), { onConflict: 'id', ignoreDuplicates: true })
@@ -26,8 +33,10 @@ const said = (qc: QueryClient, key: string, files: boolean) => {
  * there is nothing worth keeping. Leaving the page moves it to the drafts by itself; a form that can be
  * closed calls keep() (or discard(), when the person pressed Cancel).
  */
-export function useUnsent({ rows, files = false, sending, paused = false }: {
+export function useUnsent({ rows, files = false, edit = null, sending, paused = false }: {
   rows: Omit<UnsentRow, 'id'>[]; files?: boolean
+  /** The draft that is open in the form: it is changed instead of a new one added. */
+  edit?: string | null
   /** The task is on its way: no longer a draft. */
   sending: boolean
   /** ...but waiting for a signal: closing the page now would lose it. */
@@ -37,7 +46,7 @@ export function useUnsent({ rows, files = false, sending, paused = false }: {
   const qc = useQueryClient()
   const form = useRef(crypto.randomUUID() as string)
   const ids = useRef<string[]>([])
-  const work: Unsent | null = rows.length ? { rows: rows.map((r, i) => ({ ...r, id: (ids.current[i] ??= crypto.randomUUID()) })) as UnsentRow[], files } : null
+  const work: Unsent | null = rows.length ? { rows: rows.map((r, i) => ({ ...r, id: edit ?? (ids.current[i] ??= crypto.randomUUID()) })) as UnsentRow[], files, ...(edit ? { edit: true } : {}) } : null
   const stored = work && (!sending || paused) ? JSON.stringify(work) : ''
   const now = useRef({ work, sending })
   now.current = { work, sending }
@@ -56,7 +65,7 @@ export function useUnsent({ rows, files = false, sending, paused = false }: {
     form.current = crypto.randomUUID()
     ids.current = []
     if (!work || sending || !toDrafts) { drop(me.id, id); return }
-    void moveToDrafts(me.id, id, work, save).then((ok) => said(qc, ok ? 'drafts.autoSaved' : 'drafts.autoLater', work.files))
+    void moveToDrafts(me.id, id, work, save).then((ok) => said(qc, !ok ? 'drafts.autoLater' : work.edit ? 'drafts.changed' : 'drafts.autoSaved', work.files))
   }
   const last = useRef(end)
   last.current = end

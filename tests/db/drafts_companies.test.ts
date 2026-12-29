@@ -146,5 +146,9 @@ describe('a task written but not given is kept as a draft by itself', () => {
     await send(mine, 'Unsent again')
     expect(await as(db, mine, `select title, created_by from public.task_drafts`)).toEqual([{ title: 'Unsent', created_by: mine }])
     expect(await as(db, other, `select 1 from public.task_drafts`)).toHaveLength(0)
+    // The rest of the window is kept with it (0055), for the writer only.
+    await as(db, other, `update public.task_drafts set form = '{"subject":"theirs"}' where id = $1`, [id])
+    await as(db, mine, `update public.task_drafts set form = coalesce(form, '{"subject":"mine"}') where id = $1`, [id])
+    expect((await as<{ form: { subject: string } }>(db, mine, `select form from public.task_drafts`))[0].form).toEqual({ subject: 'mine' })
   })
 })

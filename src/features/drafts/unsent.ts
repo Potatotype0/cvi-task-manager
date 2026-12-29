@@ -9,9 +9,9 @@
 import type { TaskDraft } from '@/lib/types'
 
 export type UnsentRow = Partial<Omit<TaskDraft, 'created_by' | 'created_at'>> & { id: string; title: string }
-/** files: the form also held files, which a draft cannot keep. */
-export interface Unsent { rows: UnsentRow[]; files: boolean }
-type Save = (rows: UnsentRow[]) => Promise<unknown>
+/** files: the form also held files from the device, which a draft cannot keep. edit: the rows are drafts that were opened, to change in place. */
+export interface Unsent { rows: UnsentRow[]; files: boolean; edit?: boolean }
+type Save = (rows: UnsentRow[], edit: boolean) => Promise<unknown>
 
 const PREFIX = 'cvi-unsent:'
 const keyOf = (user: string, form: string) => `${PREFIX}${user}:${form}`
@@ -65,10 +65,10 @@ export async function moveToDrafts(user: string, form: string, work: Unsent, sav
   moving.add(form)
   put(user, form, work)
   try {
-    try { await save(work.rows) } catch (e) {
+    try { await save(work.rows, !!work.edit) } catch (e) {
       // Its project or company was deleted meanwhile: the task itself is still wanted.
       if ((e as { code?: string } | null)?.code !== '23503') return false
-      await save(work.rows.map((r) => ({ ...r, project_id: null, company_id: null })))
+      await save(work.rows.map((r) => ({ ...r, project_id: null, company_id: null })), !!work.edit)
     }
     drop(user, form)
     return true

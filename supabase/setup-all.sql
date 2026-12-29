@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CVI Tasks — FULL SETUP in one paste (generated; do not edit by hand).
 --  FOR A BRAND-NEW, EMPTY SUPABASE PROJECT ONLY. Builds everything from
---  migrations 0001_core.sql … 0054_own_tasks_need_approval.sql.
+--  migrations 0001_core.sql … 0055_draft_form.sql.
 --  It deletes nothing. On a database that already has the app it stops at
 --  the first line and changes nothing. For a database in use, run only the
 --  new migrations/00xx_*.sql files, one by one.
@@ -6275,6 +6275,24 @@ update public.tasks t
    and t.assignee_id = t.given_by
    and t.deleted_at is null and t.status <> 'done'
    and (not t.approval_required or not public.can_be_in_charge(t.reviewer_id));
+
+notify pgrst, 'reload schema';
+
+
+-- ===== migrations/0055_draft_form.sql =====
+-- =====================================================================
+--  0055 — A draft opens in the normal new-task window  (2026-12-29)
+--
+--  A draft kept only its title, people, deadline, project, priority and
+--  company. It now also keeps the rest of the window (subject, checklist,
+--  start, folder, pCloud files, each person's part), so it opens as it was
+--  left and the task is created from there.
+--
+--  Adds one empty column. No draft is changed. The rule that only its writer
+--  sees a draft (0036) covers it too. Safe to run again.
+-- =====================================================================
+
+alter table public.task_drafts add column if not exists form jsonb;
 
 notify pgrst, 'reload schema';
 

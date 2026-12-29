@@ -13,7 +13,8 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
 import { CompanyPicker, useHasCompanyField } from '@/features/companies/CompanyPicker'
-import { useAddDrafts } from '@/features/drafts/api'
+import { useAddDrafts, useUpdateDraft } from '@/features/drafts/api'
+import { draftTitle, formOf, noteDoc, packForm } from '@/features/drafts/form'
 import { unsentNotes } from '@/features/drafts/unsent'
 import { useUnsent } from '@/features/drafts/useUnsent'
 import { useT } from '@/i18n'
@@ -21,7 +22,7 @@ import { addWorkdays, formatDue, isPastDue, toDueAt, todayISO } from '@/lib/date
 import { usePeople } from '@/features/people/api'
 import { taskMessage, whatsappLink } from './whatsapp'
 import { canAssignOthers, canAssignTo, canBeDoer, canBeReviewer, managesProject } from '@/lib/permissions'
-import { PRIORITIES, type FileType, type Priority, type TaskStatus } from '@/lib/types'
+import { PRIORITIES, type FileType, type Priority, type TaskDraft, type TaskStatus } from '@/lib/types'
 import { uploadAttachments, useCreateTask } from './api'
 import { PeopleChips, ProjectSearchPicker } from './pickers'
 import { cleanParts } from './partsLogic'
@@ -39,7 +40,8 @@ import { usePhone } from '@/lib/viewport'
 
 export interface NewTaskDefaults { projectId?: string | null; companyId?: string | null; status?: TaskStatus; columnId?: string | null; phaseId?: string | null; assignees?: string[] }
 
-export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults }) {
+/** from: a draft opened in the normal window. Creating the task removes it; closing keeps the changes in it. */
+export function NewTaskDialog({ open, onOpenChange, defaults = {}, from = null }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: NewTaskDefaults; from?: TaskDraft | null }) {
   const { t, locale } = useT()
   const me = useMe()
   const { byId, active } = usePeople()
@@ -99,35 +101,56 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   const doers = active.filter((p) => canBeDoer(p) && canAssignTo(me, p))
     .sort((a, b) => (load.get(a.id)?.open ?? 0) - (load.get(b.id)?.open ?? 0))
 
+  const addDraft = useAddDrafts()
+  const changeDraft = useUpdateDraft()
+  const note = formOf(from ?? { notes: null }).note
+  const draft = {
+    title: title.trim(), project_id: projectId, company_id: companyId, doers: assignees, owners, due_at: due, priority,
+    approval_required: approval, required_deliverables: needs,
+    // Read in the list, and the description when it is published from there.
+    notes: [note, unsentNotes({ subject: t('task.subject'), steps: t('task.checklist') }, subject, steps.map((s) => s.text))].filter(Boolean).join(' · ') || null,
+    form: packForm({ subject, start, folder, folderId, folderTyped, files, split, parts, steps, fileTypes, note }),
+  }
+
+  // An opened draft as it was filled in, to know whether anything changed since. Null until it is.
+  const asOpened = useRef<string | null>(null)
+  const opened = useRef<'no' | 'filling' | 'yes'>('no')
+  useEffect(() => {
+    if (!open) { opened.current = 'no'; asOpened.current = null } else if (opened.current === 'filling') { opened.current = 'yes'; asOpened.current = JSON.stringify(draft) }
+  })
   useEffect(() => {
     if (!open) return
-    setTitle('')
-    setSubject('')
-    setProjectId(defaults.projectId ?? null)
-    setCompanyId(defaults.companyId ?? null)
-    setFolder(projects.find((p) => p.id === defaults.projectId)?.folder_path ?? '')
-    setFolderId(projects.find((p) => p.id === defaults.projectId)?.folder_id ?? null)
-    setFolderTyped(false)
-    setFiles([])
+    const x = formOf(from ?? { notes: null })
+    const home = projects.find((p) => p.id === (from ? from.project_id : defaults.projectId))
+    setTitle(from?.title ?? '')
+    setSubject(x.subject)
+    setProjectId((from ? from.project_id : defaults.projectId) ?? null)
+    setCompanyId((from ? from.company_id : defaults.companyId) ?? null)
+    setFolder(x.folderTyped ? x.folder : home?.folder_path ?? '')
+    setFolderId(x.folderTyped ? x.folderId : home?.folder_id ?? null)
+    setFolderTyped(x.folderTyped)
+    setFiles(x.files)
     setLocal([])
     // Managers always choose who does it (it used to default to themselves); members do their own.
-    setAssignees(defaults.assignees?.length ? defaults.assignees : assignOthers ? [] : [me.id])
-    setOwners(canBeReviewer(me) ? [me.id] : [])
-    setSplit(false)
-    setParts({})
-    setSteps([])
-    setPriority('medium')
-    setDue(toDueAt(addWorkdays(todayISO(), 2)))
-    setStart(null)
-    setApproval(true)
-    setNeeds([])
-    setFileTypes([])
+    const who = from ? (from.doers ?? []).filter((id) => doers.some((p) => p.id === id)) : defaults.assignees ?? []
+    setAssignees(who.length ? who : assignOthers ? [] : [me.id])
+    const charge = (from?.owners ?? []).filter((id) => managers.some((p) => p.id === id))
+    setOwners(charge.length ? charge : canBeReviewer(me) ? [me.id] : [])
+    setSplit(x.split)
+    setParts(x.parts)
+    setSteps(x.steps)
+    setPriority(from?.priority ?? 'medium')
+    setDue(from ? from.due_at : toDueAt(addWorkdays(todayISO(), 2)))
+    setStart(x.start)
+    setApproval(from?.approval_required ?? true)
+    setNeeds(from?.required_deliverables ?? [])
+    setFileTypes(x.fileTypes)
     setMore(false)
+    opened.current = 'filling'
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Members add tasks only to projects they can see; managers to projects they manage or see.
-  const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === defaults.projectId))
-
+  const usable = projects.filter((p) => !p.archived_at && (assignOthers || managesProject(me, p) || p.id === (from ? from.project_id : defaults.projectId)))
 
   // A task given to someone else must have a deadline (the database refuses it too).
   const forOther = assignees.some((id) => id !== me.id)
@@ -143,26 +166,24 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     }
   }
 
-  const addDraft = useAddDrafts()
-  const draft = {
-    title: title.trim(), project_id: projectId, company_id: companyId, doers: assignees, owners, due_at: due, priority,
-    approval_required: approval, required_deliverables: needs,
-    notes: unsentNotes({ subject: t('task.subject'), steps: t('task.checklist') }, subject, steps.map((s) => s.text)),
-  }
   // Written but not given: closing the form, leaving the page or closing the app moves it to المسودات.
-  // Only the Cancel button throws it away.
-  const unsent = useUnsent({ rows: open && title.trim() ? [draft] : [], files: local.length + files.length > 0,
-    sending: create.isPending || addDraft.isPending, paused: create.isPaused || addDraft.isPaused })
+  // An opened draft keeps its changes the same way. Only the Cancel button throws them away.
+  const changed = !from || (asOpened.current !== null && (JSON.stringify(draft) !== asOpened.current || local.length > 0))
+  const unsent = useUnsent({ rows: open && title.trim() && changed ? [draft] : [], files: local.length > 0, edit: from?.id,
+    sending: create.isPending || addDraft.isPending || changeDraft.isPending, paused: create.isPaused || addDraft.isPaused || changeDraft.isPaused })
   const close = (o: boolean) => { if (!o) unsent.keep(); onOpenChange(o) }
   const saveDraft = () => {
     if (!title.trim()) return
-    addDraft.mutate([draft], { onSuccess: () => { toast.success(t('drafts.saved')); onOpenChange(false) } })
+    const done = { onSuccess: () => { toast.success(t('drafts.saved')); onOpenChange(false) } }
+    if (from) changeDraft.mutate({ id: from.id, ...draft }, done)
+    else addDraft.mutate([draft], done)
   }
 
   const submit = () => {
     if (!title.trim() || missingDue || missingAssignee || startLate) return
     create.mutate({
-      title: title.trim(), subject: subject.trim() || null, project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due, start_at: start,
+      title: from ? draftTitle(from, title.trim()) : title.trim(), ...(note ? { description: noteDoc(note) } : {}), draft_id: from?.id,
+      subject: subject.trim() || null, project_id: projectId, company_id: companyId, phase_id: defaults.phaseId ?? null, priority, due_at: due, start_at: start,
       folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
@@ -291,7 +312,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   </>)
 
   const canSubmit = !!title.trim() && !missingDue && !missingAssignee && !startLate && !create.isPending
-  const canDraft = !!title.trim() && !addDraft.isPending && !local.length && !files.length && !steps.length
+  const canDraft = !!title.trim() && !addDraft.isPending && !changeDraft.isPending && !local.length
 
   if (phone) {
     const first = byId.get(assignees[0] ?? '')?.full_name.split(/\s+/)[0]
@@ -320,8 +341,8 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       footer={<>
         <Button variant="ghost" onClick={() => { unsent.discard(); onOpenChange(false) }}>{t('common.cancel')}</Button>
         {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
-        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0 || steps.length > 0}
-          title={local.length || files.length ? t('drafts.noFiles') : steps.length ? t('drafts.noChecklist') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
+        <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!canDraft}
+          title={t(local.length ? 'drafts.noFiles' : 'drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
         <Button variant="primary" onClick={submit} disabled={!title.trim() || missingDue || missingAssignee || startLate || create.isPending}>{t('common.create')}</Button>
       </>}>
       <div className="relative" {...dropProps}>

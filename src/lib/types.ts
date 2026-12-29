@@ -78,6 +78,8 @@ export interface TaskDraft {
   project_id: string | null; company_id: string | null; section: string | null; sub_section: string | null
   position: number; doers: string[]; owners: string[]; due_at: string | null; priority: Priority
   approval_required: boolean; required_deliverables: ('file' | 'link' | 'answer')[]; created_at: string
+  /** The rest of the new-task window (0055). */
+  form?: import('@/features/drafts/form').DraftForm | null
 }
 
 /** One line of a preset: section, sub-section, what, and who usually does it. */

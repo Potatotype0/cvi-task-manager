@@ -165,14 +165,20 @@ export interface NewTask {
   /** A part for each doer (person id -> text), when the task is split between several. */
   parts?: Record<string, string>
   checklist?: ReturnType<typeof stepsToSave>
+  /** The draft it was made from: gone once the task exists. */
+  draft_id?: string
 }
 
 export function useCreateTask() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ assignees = [], owners = [], parts = {}, checklist = [], pcloud_files = [], ...input }: NewTask) => {
+    mutationFn: async ({ assignees = [], owners = [], parts = {}, checklist = [], pcloud_files = [], draft_id, ...input }: NewTask) => {
       const { data: u } = await supabase.auth.getUser()
       const task = ok(await supabase.from('tasks').insert({ ...input, assignee_id: assignees[0] ?? null, created_by: u.user?.id }).select('id, number').single()) as Pick<Task, 'id' | 'number'>
+      if (draft_id) {
+        const { error } = await supabase.from('task_drafts').delete().eq('id', draft_id)
+        if (error) toast.error(i18n.t('drafts.stillThere'))
+      }
       // Several doers or people in charge: the whole team in one call.
       if (assignees.length > 1 || owners.length) ok(await supabase.rpc('set_task_team', { p_task: task.id, p_doers: assignees, p_owners: owners }))
       // Each doer's own part (silent: they are told about the task itself). A missing 0043 must not lose the task.
@@ -186,7 +192,10 @@ export function useCreateTask() {
       return task
     },
     onError: fail,
-    onSettled: (task) => refreshTasks(qc, [task?.id]),
+    onSettled: (task, _e, v) => {
+      if (v.draft_id) void qc.invalidateQueries({ queryKey: ['drafts'] })
+      return refreshTasks(qc, [task?.id])
+    },
   })
 }
 

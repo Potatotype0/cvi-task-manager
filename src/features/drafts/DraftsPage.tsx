@@ -3,7 +3,7 @@
  * are published, all at once or a few at a time, to the people and deadline chosen then.
  * A preset (like the villa drawing list) drops a whole list of drafts onto a project or company.
  */
-import { EyeOff, LayoutList, Plus, Send, Trash2, X } from 'lucide-react'
+import { EyeOff, LayoutList, Plus, Send, SquarePen, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { EmptyState, Skeleton } from '@/components/ui/bits'
@@ -13,6 +13,7 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { useMe } from '@/features/auth/AuthProvider'
 import { useCompanies } from '@/features/companies/api'
 import { useProjects } from '@/features/projects/api'
+import { NewTaskDialog } from '@/features/tasks/NewTaskDialog'
 import { PeoplePicker, ProjectSearchPicker } from '@/features/tasks/pickers'
 import { DueInput } from '@/features/tasks/TaskWork'
 import { useT } from '@/i18n'
@@ -20,6 +21,7 @@ import { cn } from '@/lib/cn'
 import { canAssignTo, canBeDoer, isManagerRole } from '@/lib/permissions'
 import type { TaskDraft } from '@/lib/types'
 import { presetToDrafts, useAddDrafts, useDeleteDrafts, useDrafts, usePresets, usePublishDrafts, useUpdateDraft } from './api'
+import { needsWindow } from './form'
 import { PresetsDialog } from './PresetsDialog'
 
 export function DraftsPage() {
@@ -34,6 +36,7 @@ export function DraftsPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [publishing, setPublishing] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [opened, setOpened] = useState<TaskDraft | null>(null)
   const [editingPresets, setEditingPresets] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
@@ -102,7 +105,7 @@ export function DraftsPage() {
               return (
                 <div key={d.id}>
                   {showHead && <div className="bg-side px-4 py-1.5 text-xs font-semibold tracking-wide text-muted" dir="ltr">{head}</div>}
-                  <DraftRow draft={d} picked={picked.has(d.id)} onPick={(on) => toggle([d.id], on)} />
+                  <DraftRow draft={d} picked={picked.has(d.id)} onPick={(on) => toggle([d.id], on)} onOpen={() => setOpened(d)} />
                 </div>
               )
             })}
@@ -122,6 +125,7 @@ export function DraftsPage() {
         </div>
       )}
 
+      <NewTaskDialog open={!!opened} onOpenChange={(o) => { if (!o) setOpened(null) }} from={opened} />
       <PublishDialog drafts={chosen} open={publishing} onOpenChange={setPublishing} onDone={() => setPicked(new Set())} />
       <ApplyPresetDialog open={applying} onOpenChange={setApplying} />
       <PresetsDialog open={editingPresets} onOpenChange={setEditingPresets} />
@@ -129,19 +133,20 @@ export function DraftsPage() {
   )
 }
 
-function DraftRow({ draft, picked, onPick }: { draft: TaskDraft; picked: boolean; onPick: (on: boolean) => void }) {
+function DraftRow({ draft, picked, onPick, onOpen }: { draft: TaskDraft; picked: boolean; onPick: (on: boolean) => void; onOpen: () => void }) {
   const { t } = useT()
   const me = useMe()
   const update = useUpdateDraft()
   const del = useDeleteDrafts()
-  const [title, setTitle] = useState(draft.title)
   return (
     <div className={cn('group flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/70 px-4 py-2 last:border-b-0', picked && 'bg-raised')}>
       <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} className="size-4" />
-      <input value={title} dir="auto" onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => title.trim() && title.trim() !== draft.title && update.mutate({ id: draft.id, title: title.trim() })}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        className="bidi min-w-[160px] flex-1 rounded-sm bg-transparent px-1 py-1 text-sm outline-none hover:bg-raised focus:bg-raised" />
+      {/* The normal new-task window, filled with this draft: change anything and create it from there. */}
+      <button type="button" onClick={onOpen} title={t('drafts.openHint')}
+        className="flex min-h-11 min-w-[160px] flex-1 items-center gap-2 rounded-sm px-1 py-1 text-start text-sm font-medium hover:bg-raised md:min-h-8">
+        <span className="bidi min-w-0 flex-1 break-words">{draft.title}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-info"><SquarePen className="size-3.5" />{t('common.open')}</span>
+      </button>
       <PeoplePicker value={draft.doers ?? []} onChange={(ids) => update.mutate({ id: draft.id, doers: ids })}
         filter={(p) => canBeDoer(p) && canAssignTo(me, p)} placeholder={t('drafts.who')} />
       <DueInput compact value={draft.due_at} onChange={(v) => update.mutate({ id: draft.id, due_at: v })} />
@@ -186,6 +191,7 @@ function PublishDialog({ drafts, open, onOpenChange, onDone }: { drafts: TaskDra
         <Field label={t('task.deadline')} hint={t('drafts.keepOwn')}>
           <DueInput value={due} onChange={setDue} />
         </Field>
+        {drafts.some(needsWindow) && <p className="text-sm text-accent-ink">{t('drafts.needsWindow', { list: drafts.filter(needsWindow).map((d) => d.title).join('، ') })}</p>}
         {noOne > 0 && <p className="text-sm text-muted">{t('drafts.noOne', { count: noOne })}</p>}
         {noDue > 0 && <p className="text-sm text-accent-ink">{t('drafts.needDue', { count: noDue })}</p>}
       </div>

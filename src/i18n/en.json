@@ -1260,7 +1260,11 @@
     "autoSaved": "Not sent, so it was saved to Drafts.",
     "recovered": "What you wrote and did not send is now in Drafts.",
     "autoLater": "Not sent. It is kept on this device and moves to Drafts when the connection is back.",
-    "filesNotKept": "Files are not kept with a draft. Add them again.",
+    "filesNotKept": "Files from your device are not kept with a draft. Add them again.",
+    "changed": "Changes saved in the draft.",
+    "openHint": "Open it in the task window and create it from there",
+    "needsWindow": "These hold a checklist, files or details that publishing from here does not fully carry. Open them and create them from their window: {{list}}",
+    "stillThere": "The task was created, but its draft is still in the list. Delete it by hand.",
     "loose": "No project",
     "who": "Who?",
     "picked_one": "1 draft picked",
@@ -1281,8 +1285,7 @@
     "save": "Save as draft",
     "saveHint": "Keep it to yourself and publish later",
     "saved": "Saved to drafts",
-    "noChecklist": "Drafts do not keep a checklist. Create the task, or remove the steps first.",
-    "noFiles": "Drafts do not keep files. Create the task, or remove the files first."
+    "noFiles": "Drafts do not keep files from your device. Create the task, or remove the files first."
   },
   "presets": {
     "manage": "Presets",

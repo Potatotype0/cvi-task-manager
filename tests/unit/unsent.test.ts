@@ -26,7 +26,7 @@ describe('a task that was written but not given', () => {
     const save = vi.fn(async () => {})
     put('ali', 'f1', work('Plan'))
     expect(await moveToDrafts('ali', 'f1', work('Plan'), save)).toBe(true)
-    expect(save).toHaveBeenCalledWith([expect.objectContaining({ id: 'id-Plan', title: 'Plan', project_id: 'p1' })])
+    expect(save).toHaveBeenCalledWith([expect.objectContaining({ id: 'id-Plan', title: 'Plan', project_id: 'p1' })], false)
     expect(list('ali')).toEqual([])
   })
   it('with no signal it stays on the device and moves the next time', async () => {
@@ -41,7 +41,7 @@ describe('a task that was written but not given', () => {
   it('a project deleted meanwhile does not lose the task', async () => {
     const save = vi.fn(async (rows: { project_id?: string | null }[]) => { if (rows[0].project_id) throw { code: '23503' } })
     expect(await moveToDrafts('ali', 'f1', work('Plan'), save)).toBe(true)
-    expect(save).toHaveBeenLastCalledWith([expect.objectContaining({ title: 'Plan', project_id: null, company_id: null })])
+    expect(save).toHaveBeenLastCalledWith([expect.objectContaining({ title: 'Plan', project_id: null, company_id: null })], false)
   })
   it('a form still open is left alone', async () => {
     const save = vi.fn(async () => {})
@@ -50,6 +50,12 @@ describe('a task that was written but not given', () => {
     expect((await recover('ali', save)).moved).toBe(0)
     release()
     expect((await recover('ali', save)).moved).toBe(1)
+  })
+  it('a draft that was opened is changed, not added again, also after a closed page', async () => {
+    const save = vi.fn(async () => {})
+    put('ali', 'f1', { ...work('Plan'), edit: true })
+    await recover('ali', save)
+    expect(save).toHaveBeenCalledWith([expect.objectContaining({ id: 'id-Plan' })], true)
   })
   it('two saves at once send it once', async () => {
     const save = vi.fn(() => new Promise<void>((r) => setTimeout(r, 5)))
