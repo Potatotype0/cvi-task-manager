@@ -5,6 +5,7 @@ import { Avatar } from '@/components/ui/bits'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { useMe } from '@/features/auth/AuthProvider'
 import { usePeople } from '@/features/people/api'
+import { useUnsent } from '@/features/drafts/useUnsent'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
@@ -19,7 +20,7 @@ import { usePeopleGroups } from '@/features/people/teams'
 import { PeoplePicker, ProjectSearchPicker } from './pickers'
 import { findProjects, sortProjects } from '@/features/projects/projectOrder'
 import { useTaskPanel } from './TaskPanel'
-import { toTask, type Picks } from './toTask'
+import { taskToDraft, toTask, type Picks } from './toTask'
 
 type Speech = { start: () => void; stop: () => void; lang: string; interimResults: boolean; continuous: boolean
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
@@ -106,11 +107,17 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
 
   const batchTasks = useMemo(() => (batch ?? []).map((line) => toTask(parse(line, false), picks, me, today, true).task).filter((x) => x.title),
     [batch, picks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [adding, setAdding] = useState(false)
   const submitBatch = async () => {
-    for (const x of batchTasks) await create.mutateAsync(x)
-    toast.success(t('quick.batchAdded', { count: batchTasks.length }))
-    reset()
+    setAdding(true)
+    try {
+      for (const x of batchTasks) await create.mutateAsync(x)
+      toast.success(t('quick.batchAdded', { count: batchTasks.length }))
+      reset()
+    } finally { setAdding(false) }
   }
+  // A line written here and not given moves to المسودات when the page is left or closed.
+  useUnsent({ rows: (batch ? batchTasks : task.title ? [task] : []).map(taskToDraft), sending: create.isPending || adding, paused: create.isPaused })
 
   // The mic: the browser turns speech into text, and the line is read as spoken words.
   const canSpeak = typeof window !== 'undefined' && !!SpeechCtor()

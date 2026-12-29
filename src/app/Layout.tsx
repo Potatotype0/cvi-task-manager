@@ -22,6 +22,7 @@ import { NotifyButton } from '@/features/pwa/NotifyButton'
 import { StorageMeter } from '@/features/tasks/StorageMeter'
 import { mb, useStorageUsage, WARN_AT } from '@/features/tasks/storageUsage'
 import { useDrafts } from '@/features/drafts/api'
+import { useRecoverUnsent } from '@/features/drafts/useUnsent'
 import { pickImage, useSetAvatar } from '@/features/people/avatar'
 import { PersonDialog } from '@/features/people/PersonDialog'
 import { usePeople } from '@/features/people/api'
@@ -92,6 +93,7 @@ export function Layout() {
 
   const isMgr = isManagerRole(me)
   const { data: drafts = [] } = useDrafts()
+  useRecoverUnsent()
   const draftCount = drafts.length
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()

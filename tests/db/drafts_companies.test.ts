@@ -135,3 +135,16 @@ describe('avatars (0037)', () => {
     expect(rows.map((r) => r.avatar_path)).toEqual([`${u.hiba}/2.jpg`, `${u.zaid}/1.jpg`])
   })
 })
+
+describe('a task written but not given is kept as a draft by itself', () => {
+  it('sent twice it is one draft, private to who wrote it', async () => {
+    const db = await freshDb()
+    const [mine, other] = [await addUser(db, 'writer', 'member'), await addUser(db, 'boss2', 'manager')]
+    const id = '00000000-0000-4000-8000-000000000054'
+    const send = (who: string, title: string) => as(db, who, `insert into public.task_drafts (id, title, notes, position, doers) values ($1, $2, 'n', 1, $3) on conflict (id) do nothing`, [id, title, [mine]])
+    await send(mine, 'Unsent')
+    await send(mine, 'Unsent again')
+    expect(await as(db, mine, `select title, created_by from public.task_drafts`)).toEqual([{ title: 'Unsent', created_by: mine }])
+    expect(await as(db, other, `select 1 from public.task_drafts`)).toHaveLength(0)
+  })
+})

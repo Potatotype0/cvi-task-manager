@@ -34,3 +34,9 @@ export function toTask(p: QuickTask, picks: Picks, me: Pick<Profile, 'id' | 'rol
   }
   return { task, suggested }
 }
+
+/** The same line kept as a draft instead (المسودات). */
+export const taskToDraft = (x: NewTask) => ({
+  title: x.title, project_id: x.project_id ?? null, priority: x.priority ?? 'medium' as const, due_at: x.due_at ?? null,
+  doers: x.assignees ?? [], approval_required: x.approval_required ?? true,
+})

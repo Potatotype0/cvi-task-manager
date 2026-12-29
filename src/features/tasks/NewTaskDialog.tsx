@@ -14,6 +14,8 @@ import { useMe } from '@/features/auth/AuthProvider'
 import { useProjects } from '@/features/projects/api'
 import { CompanyPicker, useHasCompanyField } from '@/features/companies/CompanyPicker'
 import { useAddDrafts } from '@/features/drafts/api'
+import { unsentNotes } from '@/features/drafts/unsent'
+import { useUnsent } from '@/features/drafts/useUnsent'
 import { useT } from '@/i18n'
 import { addWorkdays, formatDue, isPastDue, toDueAt, todayISO } from '@/lib/dates'
 import { usePeople } from '@/features/people/api'
@@ -142,12 +144,19 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   }
 
   const addDraft = useAddDrafts()
+  const draft = {
+    title: title.trim(), project_id: projectId, company_id: companyId, doers: assignees, owners, due_at: due, priority,
+    approval_required: approval, required_deliverables: needs,
+    notes: unsentNotes({ subject: t('task.subject'), steps: t('task.checklist') }, subject, steps.map((s) => s.text)),
+  }
+  // Written but not given: closing the form, leaving the page or closing the app moves it to المسودات.
+  // Only the Cancel button throws it away.
+  const unsent = useUnsent({ rows: open && title.trim() ? [draft] : [], files: local.length + files.length > 0,
+    sending: create.isPending || addDraft.isPending, paused: create.isPaused || addDraft.isPaused })
+  const close = (o: boolean) => { if (!o) unsent.keep(); onOpenChange(o) }
   const saveDraft = () => {
     if (!title.trim()) return
-    addDraft.mutate([{
-      title: title.trim(), project_id: projectId, company_id: companyId, doers: assignees, owners, due_at: due, priority,
-      approval_required: approval, required_deliverables: needs,
-    }], { onSuccess: () => { toast.success(t('drafts.saved')); onOpenChange(false) } })
+    addDraft.mutate([draft], { onSuccess: () => { toast.success(t('drafts.saved')); onOpenChange(false) } })
   }
 
   const submit = () => {
@@ -296,7 +305,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       if (p.project) chooseProject(p.project.id)
     }
     return (
-      <PhoneNewTask open={open} onOpenChange={onOpenChange} title={title} onTitle={setTitle} onSpoken={spoken} due={due} onDue={setDue}
+      <PhoneNewTask open={open} onOpenChange={close} title={title} onTitle={setTitle} onSpoken={spoken} due={due} onDue={setDue}
         who={whoField} project={<>{projectField}{companyField}</>} files={<>{attachField}{folderField}</>} steps={stepsField}
         more={<>{subjectField}{ownersField}{startField}{rareFields}</>} dueField={<DueInput compact value={due} onChange={setDue} />}
         warn={missingDue ? t('errors.deadlineRequired') : startLate ? t('errors.startAfterDeadline') : null}
@@ -307,9 +316,9 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t('task.new')}
+    <Dialog open={open} onOpenChange={close} title={t('task.new')}
       footer={<>
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+        <Button variant="ghost" onClick={() => { unsent.discard(); onOpenChange(false) }}>{t('common.cancel')}</Button>
         {/* Not ready to give yet: keep it private in المسودات and publish it later. */}
         <Button variant="ghost" className="me-auto" onClick={saveDraft} disabled={!title.trim() || addDraft.isPending || local.length > 0 || files.length > 0 || steps.length > 0}
           title={local.length || files.length ? t('drafts.noFiles') : steps.length ? t('drafts.noChecklist') : t('drafts.saveHint')}><EyeOff className="size-4" />{t('drafts.save')}</Button>
