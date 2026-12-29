@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseQuickAdd } from '@/features/tasks/parseQuickAdd'
+import { toTask } from '@/features/tasks/toTask'
 
 const people = [
   { id: 'u1', username: 'karrar', full_name: 'كرار علي' },
@@ -71,6 +72,19 @@ describe('quick add', () => {
     expect(r.title).toBe('email @nobody about #nothing')
     expect(r.assignees).toEqual([])
     expect(r.project).toBeNull()
+  })
+})
+
+describe('approval of a quick task (0054)', () => {
+  const employee = { id: 'u1', role: 'member' as const, active: true }
+  const manager = { id: 'm1', role: 'manager' as const, active: true }
+  const line = (s: string) => parseQuickAdd(s, people, projects, today)
+  it("an employee's own task needs approval; the database picks the manager", () => {
+    expect(toTask(line('Print sheets'), {}, employee, today).task).toMatchObject({ assignees: ['u1'], approval_required: true, reviewer_id: null, due_at: null })
+  })
+  it("a manager's own to-do needs none, and what he gives is approved by him", () => {
+    expect(toTask(line('Call the client'), {}, manager, today).task).toMatchObject({ approval_required: false, reviewer_id: null })
+    expect(toTask(line('Plans @sara'), {}, manager, today).task).toMatchObject({ assignees: ['u2'], approval_required: true, reviewer_id: 'm1' })
   })
 })
 

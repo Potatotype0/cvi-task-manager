@@ -175,7 +175,7 @@ export function TaskPanel({ id, pane = false }: { id: string; pane?: boolean }) 
             <>
               <Prop label={t('task.priority')}><PriorityPicker value={task.priority} onChange={(p) => patch({ priority: p })} disabled={!manage} /></Prop>
               <Prop label={t('task.approval')}>
-                <button role="switch" aria-checked={task.approval_required} disabled={!manage} title={t('task.approvalHint')}
+                <button role="switch" aria-checked={task.approval_required} disabled={!manage || !isManagerRole(me)} title={t('task.approvalHint')}
                   onClick={() => patch({ approval_required: !task.approval_required })}
                   className={cn('relative h-6 w-11 rounded-full transition-colors disabled:opacity-60', task.approval_required ? 'bg-fg' : 'bg-line')}>
                   <span className={cn('absolute top-[3px] size-[18px] rounded-full bg-surface transition-all', task.approval_required ? 'end-[3px]' : 'start-[3px]')} />

@@ -8,47 +8,18 @@ import { usePeople } from '@/features/people/api'
 import { useProjects } from '@/features/projects/api'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { addWorkdays, formatDue, toDueAt, todayISO } from '@/lib/dates'
+import { formatDue, todayISO } from '@/lib/dates'
 import { canAssignOthers, canBeDoer } from '@/lib/permissions'
-import { PRIORITIES, type Priority } from '@/lib/types'
-import { useCreateTask, type NewTask } from './api'
+import { PRIORITIES } from '@/lib/types'
+import { useCreateTask } from './api'
 import { DuePicker } from './DuePicker'
 import { NewTaskDialog } from './NewTaskDialog'
-import { norm, parseQuickAdd, type QuickTask } from './parseQuickAdd'
+import { norm, parseQuickAdd } from './parseQuickAdd'
 import { usePeopleGroups } from '@/features/people/teams'
 import { PeoplePicker, ProjectSearchPicker } from './pickers'
 import { findProjects, sortProjects } from '@/features/projects/projectOrder'
 import { useTaskPanel } from './TaskPanel'
-
-/** What was chosen with the buttons; it wins over what was typed. */
-interface Picks { people?: string[]; project?: string | null; dueAt?: string | null; priority?: Priority }
-
-/**
- * The task a parsed line becomes. For the one-line bar the buttons win over the typed
- * words (they were touched last); for pasted lines each line's own words win and the
- * buttons fill the gaps.
- */
-export function toTask(p: QuickTask, picks: Picks, meId: string, today: string, typedFirst = false) {
-  const typedPeople = p.assignees.length ? p.assignees.map((a) => a.id) : undefined
-  const pickedPeople = picks.people?.length ? picks.people : undefined
-  const people = (typedFirst ? typedPeople ?? pickedPeople : pickedPeople ?? typedPeople) ?? [meId]
-  const forMeOnly = people.length === 1 && people[0] === meId
-  const typedDue = p.due ? toDueAt(p.due, p.time ?? undefined) : null
-  const chosen = typedFirst ? typedDue ?? picks.dueAt : picks.dueAt !== undefined ? picks.dueAt : typedDue
-  const typedProject = p.project?.id
-  // Work for someone else needs a deadline: suggest two working days.
-  const suggested = !chosen && !forMeOnly
-  const task: NewTask = {
-    title: p.title,
-    project_id: (typedFirst ? typedProject ?? picks.project : picks.project !== undefined ? picks.project : typedProject) ?? null,
-    priority: (typedFirst ? p.priority ?? picks.priority : picks.priority ?? p.priority) ?? 'medium',
-    due_at: chosen ?? (suggested ? toDueAt(addWorkdays(today, 2)) : null),
-    assignees: people,
-    // A to-do for myself needs no approval; work for someone else does.
-    approval_required: !forMeOnly, reviewer_id: forMeOnly ? null : meId,
-  }
-  return { task, suggested }
-}
+import { toTask, type Picks } from './toTask'
 
 type Speech = { start: () => void; stop: () => void; lang: string; interimResults: boolean; continuous: boolean
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
@@ -92,7 +63,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
   const usable = useMemo(() => projects.filter((p) => !p.archived_at), [projects])
   const parse = (s: string, sp = spoken) => parseQuickAdd(s, people, usable, today, { spoken: sp })
   const parsed = useMemo(() => parse(text), [text, people, usable, spoken]) // eslint-disable-line react-hooks/exhaustive-deps
-  const { task, suggested } = toTask(parsed, picks, me.id, today)
+  const { task, suggested } = toTask(parsed, picks, me, today)
 
   // What the buttons show: the typed words first, then the button choices.
   const shownPeople = task.assignees ?? []
@@ -133,7 +104,7 @@ export const QuickAdd = forwardRef<HTMLInputElement>(function QuickAdd(_, ref) {
     })
   }
 
-  const batchTasks = useMemo(() => (batch ?? []).map((line) => toTask(parse(line, false), picks, me.id, today, true).task).filter((x) => x.title),
+  const batchTasks = useMemo(() => (batch ?? []).map((line) => toTask(parse(line, false), picks, me, today, true).task).filter((x) => x.title),
     [batch, picks]) // eslint-disable-line react-hooks/exhaustive-deps
   const submitBatch = async () => {
     for (const x of batchTasks) await create.mutateAsync(x)

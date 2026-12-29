@@ -27,10 +27,14 @@ export function canManageTask(me: Me, task: Pick<Task, 'given_by' | 'created_by'
   return canSeeEverything(me) || (task.given_by ?? task.created_by) === me.id
 }
 
-/** May approve or send back. */
-export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | 'reviewer_id'> & Pick<Partial<Task>, 'task_team'>) {
-  const owner = task.reviewer_id === me.id || !!task.task_team?.some((m) => m.role === 'owner' && m.user_id === me.id)
-  return me.active && (owner || canManageTask(me, task))
+/** May approve or send back: any manager level, or who is in charge of it. An employee never
+ *  approves a task he made or does himself (0054). */
+export function canReview(me: Me, task: Pick<Task, 'given_by' | 'created_by' | 'reviewer_id'> & Pick<Partial<Task>, 'task_team' | 'assignee_id'>) {
+  if (!me.active) return false
+  if (isManagerRole(me)) return true
+  const on = (role: 'doer' | 'owner') => !!task.task_team?.some((m) => m.role === role && m.user_id === me.id)
+  const mine = (task.given_by ?? task.created_by) === me.id || task.assignee_id === me.id || on('doer')
+  return !mine && (task.reviewer_id === me.id || on('owner'))
 }
 
 /** Every manager level gives tasks to anyone; members only to themselves. */

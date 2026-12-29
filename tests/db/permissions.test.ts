@@ -184,7 +184,8 @@ describe('personal tasks', () => {
       `insert into public.tasks (title, created_by, assignee_id, approval_required) values ('Print A1 sheets', $1, $1, false) returning id`, [u.m2])
     await expect(as(db, u.m2, `update public.tasks set assignee_id = $2 where id = $1`, [t.id, u.m1]))
       .rejects.toThrow(/members can only create tasks for themselves/)
-    await as(db, u.m2, `update public.tasks set status = 'done' where id = $1`, [t.id])
+    // Closed by a manager, like every other task (0054).
+    await expect(as(db, u.m2, `update public.tasks set status = 'done' where id = $1`, [t.id])).rejects.toThrow(/NEEDS_APPROVAL/)
     expect(await see('m1', t.id)).toBe(false)
     expect(await see('mgrA', t.id)).toBe(true) // every manager sees it (0016)
     expect(await see('admin', t.id)).toBe(true)

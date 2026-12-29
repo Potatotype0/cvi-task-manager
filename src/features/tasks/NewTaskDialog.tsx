@@ -117,7 +117,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
     setPriority('medium')
     setDue(toDueAt(addWorkdays(todayISO(), 2)))
     setStart(null)
-    setApproval(assignOthers) // a personal to-do doesn't need approval
+    setApproval(true)
     setNeeds([])
     setFileTypes([])
     setMore(false)
@@ -157,7 +157,7 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
       folder_path: folder.trim() || null, folder_id: folder.trim() ? folderId : null, pcloud_files: files,
       required_deliverables: needs, required_file_types: needs.includes('file') ? fileTypes : [],
       status: defaults.status, column_id: projectId === defaults.projectId ? defaults.columnId ?? null : null,
-      assignees, owners, reviewer_id: approval ? owners[0] ?? me.id : null, approval_required: approval,
+      assignees, owners, reviewer_id: approval ? owners[0] ?? (assignOthers ? me.id : null) : null, approval_required: approval,
       parts: split && assignees.length > 1 ? cleanParts(parts, assignees) : undefined,
       checklist: stepsToSave(steps, assignees),
     }, {
@@ -274,10 +274,11 @@ export function NewTaskDialog({ open, onOpenChange, defaults = {} }: { open: boo
               </Field>
             </div>
             <Field label={t('task.needs')}><NeedsPicker value={needs} onChange={setNeeds} fileTypes={fileTypes} onFileTypes={setFileTypes} /></Field>
-            <label className="flex items-center gap-2 text-sm">
+            {/* An employee's own task always needs a manager's approval (0054), so there is nothing to choose. */}
+            {assignOthers && <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} className="accent-[hsl(var(--gold))]" />
               {t('task.approval')} <InfoTip text={t('task.approvalHint')} />
-            </label>
+            </label>}
   </>)
 
   const canSubmit = !!title.trim() && !missingDue && !missingAssignee && !startLate && !create.isPending

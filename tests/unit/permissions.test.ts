@@ -44,6 +44,14 @@ describe('screen permissions mirror the database', () => {
     expect(canReview(member, t)).toBe(true)
     expect(canManageTask(member, t)).toBe(false)
   })
+  it('an employee never approves a task he made or does himself (0054)', () => {
+    const own = { created_by: 'u1', given_by: 'u1', assignee_id: 'u1', reviewer_id: 's' }
+    expect(canReview(member, own)).toBe(false)
+    expect(canReview(member, { ...own, reviewer_id: 'u1' })).toBe(false)
+    expect(canReview(member, { ...task, assignee_id: 'u1', reviewer_id: 'u1' })).toBe(false)
+    expect(canReview(site, own)).toBe(true)
+    expect(canReview(office, own)).toBe(true)
+  })
   it('lets either person in charge review', () => {
     const t = { ...task, reviewer_id: 'r1', task_team: [{ user_id: 'u1', role: 'owner' as const }] }
     expect(canReview(member, t)).toBe(true)
